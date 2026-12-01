@@ -58,3 +58,9 @@ views: 子视图
 components: 组件
 componentsEmpty: 此文件夹 components 中的组件会在这里一起展示。
 componentDefault: 默认
+variables: 变量
+variablesEmpty: 此文件夹 variables.yaml 中的变量会在这里展示。
+variablesBroken: "variables.yaml 无法读取：{error}"
+variableName: 名称
+variableLight: 浅色
+variableDark: 深色

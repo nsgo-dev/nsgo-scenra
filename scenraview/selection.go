@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo/core"
+
 	"github.com/oneo-me/nsgo-scenra/flowfile"
 )
 
@@ -262,10 +264,27 @@ func problems(files []fileView, parts components, pics assets, keep func(fileVie
 			b.WriteString("- " + l + "\n")
 		}
 	}
+	if lines := variableProblems(pics); len(lines) > 0 {
+		b.WriteString(fmt.Sprintf("Variables of %s that do not work out:\n", flowfile.VariablesFile))
+		for _, l := range lines {
+			b.WriteString("- " + l + "\n")
+		}
+	}
+	section("Modes that are not there:", func(f fileView) []string {
+		var out []string
+		for _, words := range modeWords(f.file) {
+			for _, p := range pics.variables().ModeProblems(words) {
+				if !slices.Contains(out, f.path+": "+p) {
+					out = append(out, f.path+": "+p)
+				}
+			}
+		}
+		return out
+	})
 	section("Classes that draw nothing:", func(f fileView) []string {
 		var classes []string
 		for _, s := range f.file.Screens {
-			for _, c := range unknownClasses(s) {
+			for _, c := range unknownClasses(s, pics.variables()) {
 				if !slices.Contains(classes, c) {
 					classes = append(classes, c)
 				}
@@ -450,4 +469,40 @@ func drawn(els []flowfile.Element, parts components, fn func(flowfile.Element)) 
 		})
 	}
 	visit(els, nil)
+}
+
+// variableProblems are what is wrong with the project's variables: a
+// file that does not read, or values that do not work out in some modes.
+func variableProblems(pics assets) []string {
+	a, ok := pics[flowfile.VariablesFile]
+	if !ok {
+		return nil
+	}
+	if a.err != "" {
+		return []string{a.err}
+	}
+	return a.vars.Problems(themeColors(core.DefaultTheme(), false))
+}
+
+// modeWords are the mode= values of f: its designs', its elements', those
+// uses and variants set and what they change by names.
+func modeWords(f flowfile.File) []string {
+	var out []string
+	add := func(attrs map[string]string) {
+		for _, k := range slices.Sorted(maps.Keys(attrs)) {
+			if k == "mode" || strings.HasSuffix(k, ".mode") {
+				out = append(out, attrs[k])
+			}
+		}
+	}
+	for _, s := range f.Screens {
+		if s.Mode != "" {
+			out = append(out, s.Mode)
+		}
+		walk(s.UI, func(el flowfile.Element) { add(el.Attrs) })
+		for _, v := range s.Variants {
+			add(v.Attrs)
+		}
+	}
+	return out
 }

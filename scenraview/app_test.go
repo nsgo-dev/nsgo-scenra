@@ -787,7 +787,7 @@ func TestExamplesDrawEveryClassAndDrawing(t *testing.T) {
 			t.Fatalf("%s: %v", path, err)
 		}
 		for _, s := range f.Screens {
-			if unknown := unknownClasses(s); len(unknown) > 0 {
+			if unknown := unknownClasses(s, nil); len(unknown) > 0 {
 				t.Errorf("%s: classes that draw nothing: %v", path, unknown)
 			}
 		}

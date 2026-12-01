@@ -50,6 +50,7 @@ var Parameters = map[string][]string{
 	"TapOpens":              {"design"},
 	"TapClosesDesign":       {"design"},
 	"TapShows":              {"panel"},
+	"VariablesBroken":       {"error_"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -69,6 +70,7 @@ type Translation struct {
 	TapOpens              func(design string) string
 	TapClosesDesign       func(design string) string
 	TapShows              func(panel string) string
+	VariablesBroken       func(error_ string) string
 }
 
 var supplied = map[string]Translation{}
@@ -124,6 +126,11 @@ const (
 	textComponents
 	textComponentsEmpty
 	textComponentDefault
+	textVariables
+	textVariablesEmpty
+	textVariableName
+	textVariableLight
+	textVariableDark
 	numTexts
 )
 
@@ -179,6 +186,11 @@ var keyOfText = [numTexts]string{
 	"components",
 	"componentsEmpty",
 	"componentDefault",
+	"variables",
+	"variablesEmpty",
+	"variableName",
+	"variableLight",
+	"variableDark",
 }
 
 // textsEn are the messages without arguments in en.
@@ -231,7 +243,12 @@ var textsEn = i18n.NewTexts(""+
 	"Views"+
 	"Components"+
 	"The components of this folder's components folder show here together."+
-	"Default",
+	"Default"+
+	"Variables"+
+	"The variables of this folder's variables.yaml show here."+
+	"Name"+
+	"Light"+
+	"Dark",
 	[]uint16{
 		6,
 		14,
@@ -282,6 +299,11 @@ var textsEn = i18n.NewTexts(""+
 		10,
 		69,
 		7,
+		9,
+		56,
+		4,
+		5,
+		4,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
@@ -334,7 +356,12 @@ var textsZhHans = i18n.NewTexts(""+
 	"子视图"+
 	"组件"+
 	"此文件夹 components 中的组件会在这里一起展示。"+
-	"默认",
+	"默认"+
+	"变量"+
+	"此文件夹 variables.yaml 中的变量会在这里展示。"+
+	"名称"+
+	"浅色"+
+	"深色",
 	[]uint16{
 		9,
 		18,
@@ -384,6 +411,11 @@ var textsZhHans = i18n.NewTexts(""+
 		9,
 		6,
 		63,
+		6,
+		6,
+		61,
+		6,
+		6,
 		6,
 	})
 
@@ -473,6 +505,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.TapShows != nil {
 		s.TapShows = t.TapShows
+	}
+	if t.VariablesBroken != nil {
+		s.VariablesBroken = t.VariablesBroken
 	}
 	supplied[lang] = s
 	Catalog.Add(lang)
@@ -1110,3 +1145,60 @@ func ComponentDefault(cx *core.Scope) string { return For(cx).ComponentDefault()
 
 // ComponentDefault is the package's ComponentDefault in the language of msgs.
 func (msgs Messages) ComponentDefault() string { return msgs.text(textComponentDefault) }
+
+// Variables says "Variables"
+// in the language the app shows under cx.
+func Variables(cx *core.Scope) string { return For(cx).Variables() }
+
+// Variables is the package's Variables in the language of msgs.
+func (msgs Messages) Variables() string { return msgs.text(textVariables) }
+
+// VariablesEmpty says "The variables of this folder's variables.yaml show here."
+// in the language the app shows under cx.
+func VariablesEmpty(cx *core.Scope) string { return For(cx).VariablesEmpty() }
+
+// VariablesEmpty is the package's VariablesEmpty in the language of msgs.
+func (msgs Messages) VariablesEmpty() string { return msgs.text(textVariablesEmpty) }
+
+// VariablesBroken says "variables.yaml does not read: {error}"
+// in the language the app shows under cx.
+func VariablesBroken(cx *core.Scope, error_ string) string { return For(cx).VariablesBroken(error_) }
+
+// VariablesBroken is the package's VariablesBroken in the language of msgs.
+func (msgs Messages) VariablesBroken(error_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.VariablesBroken(error_))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].VariablesBroken; f != nil {
+			return f(error_)
+		}
+		switch lang {
+		case "", "en":
+			return "variables.yaml does not read: " + msgs.arg(error_)
+		case "zh-Hans":
+			return "variables.yaml 无法读取：" + error_
+		}
+	}
+}
+
+// VariableName says "Name"
+// in the language the app shows under cx.
+func VariableName(cx *core.Scope) string { return For(cx).VariableName() }
+
+// VariableName is the package's VariableName in the language of msgs.
+func (msgs Messages) VariableName() string { return msgs.text(textVariableName) }
+
+// VariableLight says "Light"
+// in the language the app shows under cx.
+func VariableLight(cx *core.Scope) string { return For(cx).VariableLight() }
+
+// VariableLight is the package's VariableLight in the language of msgs.
+func (msgs Messages) VariableLight() string { return msgs.text(textVariableLight) }
+
+// VariableDark says "Dark"
+// in the language the app shows under cx.
+func VariableDark(cx *core.Scope) string { return For(cx).VariableDark() }
+
+// VariableDark is the package's VariableDark in the language of msgs.
+func (msgs Messages) VariableDark() string { return msgs.text(textVariableDark) }

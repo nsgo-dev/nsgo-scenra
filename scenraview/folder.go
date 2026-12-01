@@ -98,6 +98,7 @@ type scanned struct {
 	file  *flowfile.File
 	data  []byte
 	msgs  flowfile.Messages
+	vars  *flowfile.Variables
 	err   string
 }
 
@@ -122,17 +123,18 @@ func (parts components) find(name string) (flowfile.Part, bool) {
 
 // assets are the files of the open folder designs draw from, by their
 // path in the folder with slashes: the pictures of its assets folder and
-// the catalogs of its locales folder.
+// the catalogs of its locales folder, and its variables.
 type assets map[string]asset
 
-// asset is a picture's bytes, or a catalog's messages or why they do not
-// read, and the version of its file they are, which tells them apart
+// asset is a picture's bytes, a catalog's messages or the variables, or
+// why they do not read, and the version of its file they are, which tells them apart
 // without comparing them. The bytes stay the same slice while the file
 // does, so NSGo keeps the picture it decoded.
 type asset struct {
 	stamp stamp
 	data  []byte
 	msgs  flowfile.Messages
+	vars  *flowfile.Variables
 	err   string
 }
 
@@ -184,7 +186,7 @@ func skipped(name string) bool { return strings.HasPrefix(name, ".") || name == 
 
 // scan finds the Scenra files under root, those outside the project's
 // layout too, which the server tells of, and the pictures of its assets
-// folder and catalogs of its locales folder, reading again only those that changed since the scan whose
+// folder, catalogs of its locales folder and its variables, reading again only those that changed since the scan whose
 // files were cache, and returns the Scenra files, the components and
 // designs uses draw, the pictures, the cache of this one and the files
 // of designs.
@@ -242,6 +244,21 @@ func scan(root string, cache map[string]scanned) ([]entry, components, assets, m
 			}
 			next[p] = c
 			pics[rel] = asset{stamp: c.stamp, msgs: c.msgs, err: c.err}
+			return nil
+		}
+		if rel == flowfile.VariablesFile {
+			st := stampOf(p)
+			c, ok := cache[p]
+			if !ok || c.stamp != st {
+				c = scanned{stamp: st}
+				if data, err := os.ReadFile(p); err != nil {
+					c.err = err.Error()
+				} else if c.vars, err = flowfile.ParseVariables(data); err != nil {
+					c.err = err.Error()
+				}
+			}
+			next[p] = c
+			pics[rel] = asset{stamp: c.stamp, vars: c.vars, err: c.err}
 			return nil
 		}
 		if !strings.HasSuffix(d.Name(), ".scenra") {

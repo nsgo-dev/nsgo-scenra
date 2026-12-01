@@ -48,6 +48,7 @@
 //	icon x tap="close window"          # closes the window it shows in; see Tap
 //
 //	design in="main#content"         # fills main.scenra's outlet content
+//	design mode="tea compact"        # modes of variables.yaml; see VariablesFile
 //	design class="bg-zinc-50 rounded-none border-0"   # its frame's look
 //
 //	component width=fill preview=360 backdrop="bg-muted > bg-black/5"   # in components/tab-bar.scenra
@@ -122,7 +123,11 @@
 // placeholder its text describes.
 // A text's key names its message in the catalogs of the locales folder
 // at the top of the project, a file per language named as NSGo's are;
-// see LocalesDir.
+// see LocalesDir. The colors, lengths and words designs share are
+// variables of the project's variables file, which classes name as a
+// theme's roles and tokens, such as bg-brand and p-(--gutter), and whose
+// values change by modes, as Figma's, which mode= shows on a design, an
+// element, a use or a variant; see VariablesFile.
 // Any element may carry a comment, a change the user asks the
 // assistant for, which stays until the assistant resolves it, and a note,
 // which says what the design cannot show, such as when it changes. The

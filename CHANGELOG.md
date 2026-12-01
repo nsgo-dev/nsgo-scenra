@@ -8,6 +8,7 @@
 - Open a folder or a Scenra file by dropping it on the home page.
 - Drop recent folders that no longer exist from the home page.
 - Choose a light or dark theme, or follow the system, in **Settings** → **General**.
+- Add design variables in a folder's `variables.yaml`, as Figma's: colors, lengths and words that classes name as `bg-brand` or `p-(--gutter)`, CSS values with `calc()`, `color-mix()`, relative colors and generated `shades()`, and modes such as brands or densities beside light and dark that designs, elements, uses and variants show with `mode=`, each component drawn beside it in the other modes, and a **Variables** page listing their values in light and dark in the modes picked there.
 - Support Liquid Glass on design boxes, slots and component uses with `glass=regular`, `glass=clear`, `glass=none` and optional `interactive`.
 - Add `OnElementMenu` and `OnNodeMenu` to `scenraview.Options`, telling the host app of right clicks on a design's elements and a flow chart's nodes, such as to open its own menus there.
 - Add default visual, layout, multilingual, light/dark mode and render-check design guidelines to the bundled `scenra` and `scenra-app` skills so the assistant draws cleaner, adaptive interfaces by default.

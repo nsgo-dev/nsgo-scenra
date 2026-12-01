@@ -42,6 +42,7 @@ Scenra is a coined word: *scene*, the screens an app is made of, joined by *-ra*
 - Pieces screens share, such as a tab bar, are components in the folder's `components/`, which designs draw with `use`, so changing one changes every screen; as with Figma's instances, a use can pick the component's variants, change the texts, icons, styles and taps of the elements its component names, and fill the slots it leaves with elements of its own, components inside included. **Components** atop the list shows them all together, grouped by their names as files are, small ones scaled up to stay legible.
 - Pictures a design shows live in the folder's `assets/`, where the assistant copies the ones you give it, and images name them with `src="assets/…"`.
 - A design's words can live in the folder's `locales/`, a catalog per language named as NSGo's are, such as `en.yaml` and `zh-Hans.yaml`; texts name their messages with `key=`, and show in Scenra's language.
+- Colors, lengths and fonts designs share live in the folder's `variables.yaml`, as Figma's variables: classes name them as `bg-brand` or `p-(--gutter)`, values are CSS such as `calc()`, `color-mix()` and relative colors, and modes such as brands or densities, beside light and dark, show on any design, element or component with `mode=`. **Variables** in the sidebar lists their values in light and dark in the modes you pick.
 - Designs are plain-text `.scenra` files you can read, diff and edit by hand.
 - Runs on macOS, Windows and Linux, in English and Simplified Chinese.
 

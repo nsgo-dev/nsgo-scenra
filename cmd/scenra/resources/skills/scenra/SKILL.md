@@ -12,7 +12,7 @@ Scenra files (`.scenra`) are plain text, and each holds one kind of thing: desig
 - `flows/` holds the flow charts.
 - `components/` holds the pieces designs share.
 
-Let a design show what happens on it, as the user sees it there: taps opening the screens it leads to, outlets showing a window's pages inside it, as Windows and outlets says, and notes on elements for what the drawing cannot show, such as when a block appears. Never draw a flow for one screen. A flow is a workflow of its own, a process that spans screens or runs without them, such as checkout or an agent working on an issue, in `flows/`, named in English for what it does, such as `flows/checkout.scenra`, never after a screen; the editor lists flows apart from designs, and a design's note may name the flow it starts. Draw one design or one flow in a file: give another screen, a screen's other state or another flow a file of its own, and put several designs or several flows in one file only when the user asks for them together. Keep every file directly in its place, never in folders of their own, such as `views/settings/theme.scenra`, which the editor does not show; as the app grows, group designs by their names instead: the first design's `name=` may start with one group and `/`, such as `design name="Orders/Order detail"`, and the editor lists the file under that group by the rest, so never repeat the group in it: write `Settings/Workflows`, not `Settings/Settings · Workflows`. Groups do not nest, so write one `/` at most. Flows and views take no groups: the editor lists each kind in a group of its own, under the components, by their whole names, so give views names that say their window, such as `Settings/Theme`. When the user only wants a flow chart, make only a flow file, still in `flows/`. Put the pieces several screens share, such as a tab bar, a navigation bar or a card, in components, which live in one folder, `components/`, at the top of the open folder, without folders of their own; group them by name as designs are, such as `component name="Forms/Text field"`, and the editor shows each group's components together. Put the pictures designs show in one folder, `assets/`, beside it, and the words of designs in several languages in `locales/`.
+Let a design show what happens on it, as the user sees it there: taps opening the screens it leads to, outlets showing a window's pages inside it, as Windows and outlets says, and notes on elements for what the drawing cannot show, such as when a block appears. Never draw a flow for one screen. A flow is a workflow of its own, a process that spans screens or runs without them, such as checkout or an agent working on an issue, in `flows/`, named in English for what it does, such as `flows/checkout.scenra`, never after a screen; the editor lists flows apart from designs, and a design's note may name the flow it starts. Draw one design or one flow in a file: give another screen, a screen's other state or another flow a file of its own, and put several designs or several flows in one file only when the user asks for them together. Keep every file directly in its place, never in folders of their own, such as `views/settings/theme.scenra`, which the editor does not show; as the app grows, group designs by their names instead: the first design's `name=` may start with one group and `/`, such as `design name="Orders/Order detail"`, and the editor lists the file under that group by the rest, so never repeat the group in it: write `Settings/Workflows`, not `Settings/Settings · Workflows`. Groups do not nest, so write one `/` at most. Flows and views take no groups: the editor lists each kind in a group of its own, under the components, by their whole names, so give views names that say their window, such as `Settings/Theme`. When the user only wants a flow chart, make only a flow file, still in `flows/`. Put the pieces several screens share, such as a tab bar, a navigation bar or a card, in components, which live in one folder, `components/`, at the top of the open folder, without folders of their own; group them by name as designs are, such as `component name="Forms/Text field"`, and the editor shows each group's components together. Put the pictures designs show in one folder, `assets/`, beside it, the words of designs in several languages in `locales/`, and the colors, lengths and modes designs share in `variables.yaml`.
 
 ## Working on files
 
@@ -107,7 +107,7 @@ An icon takes the name of any Lucide icon (lucide.dev), by its current name or a
 
 Unless the user asks for another style, density or palette, keep designs clean with these defaults:
 
-- **Light and dark mode in one design**: build every screen and component to work in both light and dark mode in a single file—never duplicate a design or component for light and dark, and never add light/dark variants. Prefer theme colors (`bg-background`, `bg-card`, `bg-muted`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary`, `text-primary-foreground`), and pair any fixed palette color with `dark:*` (such as `bg-amber-50 dark:bg-amber-950/40` or `text-amber-700 dark:text-amber-400`) so both appearances stay legible.
+- **Light and dark mode in one design**: build every screen and component to work in both light and dark mode in a single file—never duplicate a design or component for light and dark, and never add light/dark variants. Prefer the project's variables and theme colors (`bg-background`, `bg-card`, `bg-muted`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary`, `text-primary-foreground`), and pair any fixed palette color with `dark:*` (such as `bg-amber-50 dark:bg-amber-950/40` or `text-amber-700 dark:text-amber-400`) so both appearances stay legible.
 - **Multilingual by default**: put interface labels in `locales/` catalogs and reference them with `key=`—providing both the user's language and English (`en.yaml`), or `en.yaml` alone when the user writes in English; keep sample data such as names, emails or prices inline.
 - **No boxes inside boxes**: avoid nested cards, redundant borders and extra dividers; separate groups with alignment and spacing instead.
 - **No filler copy**: leave out taglines, subtitles, secondary labels and explanatory text that restate a heading or explain the interface unless requested.
@@ -143,6 +143,43 @@ welcome: 欢迎回来
 - Give a component's texts keys, and change them where it is used with `<name>.key="…"`, as Components says.
 - Keep realistic sample data (such as names, emails, dates or prices) as inline text rather than catalog keys unless it needs translation.
 - The editor reports keys a catalog lacks and catalogs it cannot read.
+
+## Variables
+
+Keep the values designs share, such as the brand's colors, spacing and radii, as variables in `variables.yaml` at the top of the open folder, as Figma's and Sketch's variables, when the user asks for a design system, a theme, tokens, brands or modes, or when the same values repeat across files: a change there reaches every design. Each variable is a theme color or token classes name: a color `brand` draws with `bg-brand`, `text-brand/60` or `border-(--brand)`, as `bg-primary` does, and a length or number `gutter` with `p-(--gutter)`, `gap-(--gutter)` or `rounded-(--radius)`.
+
+```
+# variables.yaml
+modes:
+  brand: [coffee, tea]             # the first of each axis shows by default
+  density: [comfortable, compact]
+variables:
+  hue:
+    coffee: 55
+    tea: 150
+  brand:                           # a value of each mode
+    light: oklch(0.55 0.15 var(--hue))
+    dark: oklch(0.78 0.13 var(--hue))
+  brand-foreground: white
+  accent: shades(#2563eb)          # accent-50 … accent-950 too
+  surface: color-mix(in oklch, var(--brand) 8%, var(--background))
+  gutter:
+    default: 16px
+    compact: calc(var(--gutter-base) * 0.75)
+  gutter-base: 16px
+  space:                           # a group: space-sm, space-md
+    sm: 8px
+    md: 16px
+  radius: 10px
+  font-sans: Inter, sans-serif
+```
+
+- A value is a CSS value: a color by hex, a Tailwind color such as `amber-500`, `rgb()`, `hsl()`, `oklch()`, `oklab()`, a relative color such as `oklch(from var(--brand) calc(l + 0.1) c h)`, or `color-mix()`; a length in `px` or `rem`, or a number, worked out with `calc()`, `min()`, `max()`, `clamp()` and `round()`; or words, such as a font family. Quote a hex color, as `#` starts a YAML comment.
+- `var(--name)` names another variable, or one of the theme's, such as `var(--primary)` or `var(--background)`; `shade(var(--brand), 600)` is a color at the lightness of Tailwind's shade, and a variable whose value is `shades(color)` makes `<name>-50` to `<name>-950` besides itself, as Tailwind's palette.
+- A mapping whose keys are names, such as `space:` above, is a group; one whose keys are modes gives a value in each: `light`, `dark`, the modes under `modes:`, several apart by spaces such as `tea dark`, and `default`. The key naming the most modes shown wins. Only colors change between `light` and `dark`.
+- A design, component, element, use or variant shows other modes with `mode="…"`, such as `design mode=tea`, `box mode="tea compact"`, `use card mode=dark` or `variant dense mode=compact`, and `<name>.mode="…"` on a use; everything inside follows, so draw a brand's or density's screens as designs of one file each showing its modes. The editor draws each component beside it in the modes it does not show.
+- Keep `dark:` classes for one-off fixed colors; a color that changes with the brand or appearance belongs in a variable.
+- The editor reports variables that do not work out in some modes, modes no axis has, and classes that name no variable.
 
 ## Components
 

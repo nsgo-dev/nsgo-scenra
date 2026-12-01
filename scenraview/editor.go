@@ -137,9 +137,10 @@ type Editor struct {
 	active  *core.Signal[*document]
 	// blank stands for the document shown while none is open.
 	blank *document
-	// showcase says the folder's components show together in place of
-	// the document, which stays open beneath them.
-	showcase *core.Signal[bool]
+	// page is the page of the folder shown in place of the document,
+	// which stays open beneath it: its components together, or its
+	// variables; "" for none.
+	page *core.Signal[string]
 	// camera shows the flows of the file shown, and charts their
 	// diagrams' states by index.
 	camera *camera.State
@@ -191,7 +192,7 @@ func New(cx *core.Scope, opts Options) *Editor {
 		changes: core.NewSignalFunc(cx, changes(nil), sameChanges),
 		active:  core.NewSignal[*document](cx, nil),
 		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), outlinesHidden: core.NewSignal(cx, false), rescan: make(chan struct{}, 1),
-		focus: core.NewSignal(cx, focusing{}), showcase: core.NewSignal(cx, false), probe: core.NewSignal[*probe](cx, nil)}
+		focus: core.NewSignal(cx, focusing{}), page: core.NewSignal(cx, ""), probe: core.NewSignal[*probe](cx, nil)}
 	e.blank = e.newDocument(flowfile.File{}, "")
 	e.a = newAssistant(cx, e)
 	e.watch()
@@ -343,7 +344,7 @@ func (e *Editor) empty() bool { return e.active.Get() == nil }
 func (e *Editor) show(d *document) {
 	e.cx.Batch(func() {
 		e.active.Set(d)
-		e.showcase.Set(false)
+		e.page.Set("")
 		e.focusOn("")
 	})
 	e.cx.Post(e.camera.Fit)
@@ -408,7 +409,7 @@ func (e *Editor) openFolder(dir string) bool {
 	e.trail = nil
 	e.cx.Batch(func() {
 		e.active.Set(nil)
-		e.showcase.Set(false)
+		e.page.Set("")
 		e.setFolder(dir)
 	})
 	return true
@@ -465,7 +466,7 @@ func (e *Editor) OpenPath(path string) error {
 // open shows the file at path, which the sidebar chose.
 func (e *Editor) open(path string) {
 	if e.shown().path == path {
-		e.showcase.Set(false)
+		e.page.Set("")
 		return
 	}
 	e.trail = nil
@@ -768,11 +769,14 @@ func (e *Editor) Contains(path string) bool {
 }
 
 // Title is the name the document shown gives itself, or else its file
-// name without the extension, "" while none is open; or the components'
-// while they show.
+// name without the extension, "" while none is open; or the page's
+// while one shows.
 func (e *Editor) Title() string {
-	if e.showcase.Get() {
+	switch e.page.Get() {
+	case pageComponents:
 		return locales.For(e.cx).Components()
+	case pageVariables:
+		return locales.For(e.cx).Variables()
 	}
 	if name := e.cur().doc.Get().Title(); name != "" {
 		return name
@@ -862,10 +866,31 @@ func (e *Editor) ToggleOutlines()      { e.outlinesHidden.Set(!e.outlinesHidden.
 // Showcase says they show; choosing a file shows it again.
 func (e *Editor) ShowComponents() {
 	if e.folder.GetUntracked() != "" {
-		e.showcase.Set(true)
+		e.page.Set(pageComponents)
 	}
 }
-func (e *Editor) Showcase() bool { return e.showcase.Get() }
+func (e *Editor) Showcase() bool { return e.page.Get() == pageComponents }
+
+// The pages of a folder shown in place of the document.
+const (
+	pageComponents = "components"
+	pageVariables  = "variables"
+)
+
+// ShowVariables shows the open folder's variables, and VariablesShown
+// says they show; choosing a file shows it again.
+func (e *Editor) ShowVariables() {
+	if e.folder.GetUntracked() != "" {
+		e.page.Set(pageVariables)
+	}
+}
+func (e *Editor) VariablesShown() bool { return e.page.Get() == pageVariables }
+
+// HasVariables says the open folder has a variables file.
+func (e *Editor) HasVariables() bool {
+	_, ok := e.assets.Get()[flowfile.VariablesFile]
+	return ok
+}
 
 // HasComponents says the open folder has components.
 func (e *Editor) HasComponents() bool { return len(componentEntries(e.files.Get())) > 0 }

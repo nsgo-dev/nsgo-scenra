@@ -63,6 +63,9 @@ type selection struct {
 	// stand is the use the element drawn is drawn in place of, nil for
 	// any other.
 	stand *standIn
+	// modes are the modes of the project's variables the element drawn
+	// shows, as the design and the elements around it set them.
+	modes []string
 }
 
 // standIn is a use whose component's element at its top draws in its
@@ -496,8 +499,15 @@ func (pl *player) showTab(name string, screen int) {
 // stack in its frame, which clips what overflows. A component is drawn
 // bare rather than as a card, on its backdrop when it sets one, a dashed
 // line marking its bounds unless sel is bare, and is as large as it needs where it sets no
-// size.
+// size. It shows the modes of the project's variables its line sets.
 func screenView(cx *core.Scope, f flowfile.File, i int, sel selection) core.Node {
+	vars := sel.assets.variables()
+	sel.modes = vars.WithModes(vars.Defaults(), f.Screens[i].Mode)
+	return modal(screenFrame(cx, f, i, sel), vars, sel.modes, f.Screens[i].Mode)
+}
+
+// screenFrame is screenView's drawing, in the modes sel shows.
+func screenFrame(cx *core.Scope, f flowfile.File, i int, sel selection) core.Node {
 	colors := ui.ColorsOf(cx)
 	w, h := sizeOf(f, i, sel.hosted)
 	sel.screen, sel.scope = i, sel.top(i)
@@ -522,6 +532,9 @@ func screenView(cx *core.Scope, f flowfile.File, i int, sel selection) core.Node
 		// The backdrop's layers draw from the bottom, each over the one
 		// holding it.
 		layers := f.Screens[i].Layers()
+		for j := range layers {
+			layers[j] = sel.classes(layers[j])
+		}
 		bottom, layerID, componentID := "", "backdrop-layer", "component-"+strconv.Itoa(i)
 		if sel.unseen {
 			layerID, componentID, outline.TestID = "", "", ""
@@ -553,7 +566,7 @@ func screenView(cx *core.Scope, f flowfile.File, i int, sel selection) core.Node
 	if host, ok := sel.hosted[i]; ok {
 		frame = strings.TrimSpace("bg-background text-foreground " + host.look)
 	}
-	if class := f.Screens[i].Class; class != "" {
+	if class := sel.classes(f.Screens[i].Class); class != "" {
 		frame += " " + class
 	}
 	frameID := "frame-" + strconv.Itoa(i)
@@ -584,9 +597,24 @@ func elements(cx *core.Scope, els []flowfile.Element, parent []int, sel selectio
 // component with what it changes, in the use's place when it has one
 // element at its top, and the elements of a component select the use; a slot draws what the use's fill of it holds, which
 // selects itself, or else its own, and in the component's own file an
-// empty slot shows where it is.
+// empty slot shows where it is. An element, or the component a use
+// draws, shows the modes its mode= names, and all it holds with it.
 func element(cx *core.Scope, el flowfile.Element, path []int, sel selection) core.Node {
-	class := el.Attr("class")
+	words := el.Attr("mode")
+	if part, ok := sel.parts[el.Text]; ok && el.Kind == "use" {
+		words = flowfile.UseMode(el, part)
+	}
+	if words == "" {
+		return elementBody(cx, el, path, sel)
+	}
+	vars := sel.assets.variables()
+	sel.modes = vars.WithModes(sel.modes, words)
+	return modal(elementBody(cx, el, path, sel), vars, sel.modes, words)
+}
+
+// elementBody is element's drawing, in the modes sel shows.
+func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection) core.Node {
+	class := sel.classes(el.Attr("class"))
 	key := sel.prefix + flowfile.FormatPath(path)
 	stand := sel.stand
 	sel.stand = nil
@@ -707,7 +735,7 @@ func element(cx *core.Scope, el flowfile.Element, path []int, sel selection) cor
 		inner := sel
 		inner.scope, inner.holder = in, key
 		if !flowfile.Rooted(els) {
-			return core.View{Class: flowfile.UseClass(el, sel.parts[el.Text]), Style: glassStyle(flowfile.UseGlass(el, sel.parts[el.Text])), Label: el.Text, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide, Selected: selected,
+			return core.View{Class: sel.classes(flowfile.UseClass(el, sel.parts[el.Text])), Style: glassStyle(flowfile.UseGlass(el, sel.parts[el.Text])), Label: el.Text, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide, Selected: selected,
 				Children: elements(cx, els, under, inner)}
 		}
 		// The component's element at its top, which took the use's
@@ -802,12 +830,13 @@ func componentProblems(s flowfile.Screen, self string, parts components) []strin
 }
 
 // unknownClasses are the classes of a design's frame and elements, of a
-// component's backdrop and of what its variants add that draw nothing.
-func unknownClasses(s flowfile.Screen) []string {
+// component's backdrop and of what its variants add that draw nothing,
+// those naming the project's variables vars drawing.
+func unknownClasses(s flowfile.Screen, vars *flowfile.Variables) []string {
 	var out []string
 	add := func(class string) {
 		for _, c := range core.UnknownClasses(class) {
-			if !slices.Contains(out, c) {
+			if !slices.Contains(out, c) && !knownByVariables(c, vars) {
 				out = append(out, c)
 			}
 		}

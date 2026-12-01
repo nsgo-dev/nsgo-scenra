@@ -45,13 +45,13 @@ func header(cx *core.Scope, e *Editor, isTitleBar bool) core.Node {
 					Style:     ui.TypeBody.Merge(core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}),
 					StyleFunc: ui.Colored(colors.Muted)}
 			}},
-			core.Show{When: func() bool { return e.folder.Get() != "" && (!e.empty() || e.showcase.Get()) }, Then: func(*core.Scope) core.Node {
+			core.Show{When: func() bool { return e.folder.Get() != "" && (!e.empty() || e.page.Get() != "") }, Then: func(*core.Scope) core.Node {
 				return core.Text{Content: "/", Style: ui.TypeBody.Merge(core.Style{FlexShrink: 0}), StyleFunc: ui.Colored(colors.Muted)}
 			}},
 			core.Text{ContentFunc: e.Title, MaxLines: 1, TestID: "file-name",
 				Style:     ui.TypeBody.Merge(core.Style{FontWeight: ui.Medium, FlexShrink: 1, MinWidth: core.Pt(0)}),
 				StyleFunc: ui.Colored(colors.Text)},
-			core.Show{When: func() bool { return e.cur().dirty.Get() && !e.showcase.Get() }, Then: func(*core.Scope) core.Node {
+			core.Show{When: func() bool { return e.cur().dirty.Get() && e.page.Get() == "" }, Then: func(*core.Scope) core.Node {
 				return core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 3.5, FlexShrink: 0},
 					StyleFunc: ui.Filled(colors.Muted), Label: tr.Edited(), TestID: "file-edited"}
 			}},

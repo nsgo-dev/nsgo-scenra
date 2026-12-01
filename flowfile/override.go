@@ -35,9 +35,9 @@ import (
 
 // OverrideAttrs are the attributes of a named element a use may change
 // besides its text: classes, which add to its own, glass, those replacing its
-// own, a text's message key, the note the using file keeps on it, and the variants and states
+// own, the modes it shows, a text's message key, the note the using file keeps on it, and the variants and states
 // of what it draws.
-var OverrideAttrs = []string{"class", "glass", "key", "src", "tap", "panel", "note", "variant", "state"}
+var OverrideAttrs = []string{"class", "glass", "mode", "key", "src", "tap", "panel", "note", "variant", "state"}
 
 // useAttrs are the attributes a use takes besides the common ones and
 // what it changes by names: the variants of its component it draws,
@@ -131,6 +131,8 @@ func checkUseAttr(attr, value string) string {
 		if !ValidKey(value) {
 			return keyHelp(value)
 		}
+	case "mode":
+		return checkMode(value)
 	case "panel":
 		if !ValidID(value) {
 			return fmt.Sprintf("panel %q is not a name of letters, digits, _, - or .", value)
@@ -254,6 +256,9 @@ func settings(attrs map[string]string, part Part, picking []string) []setting {
 	if glass, ok := attrs["glass"]; ok {
 		out = append(out, setting{"glass", glass})
 	}
+	if mode, ok := attrs["mode"]; ok {
+		out = append(out, setting{"mode", mode})
+	}
 	for _, key := range overrideKeys(attrs) {
 		out = append(out, setting{key, attrs[key]})
 	}
@@ -284,7 +289,7 @@ func joins(key string) bool {
 	if !strings.Contains(key, ".") {
 		attr = key
 	}
-	return attr == "class" || attr == "variant" || attr == "state"
+	return attr == "class" || attr == "variant" || attr == "state" || attr == "mode"
 }
 
 // UseClass is the classes use gives the component it draws, those of the
@@ -295,6 +300,10 @@ func UseClass(use Element, part Part) string { return Settled(use, part)["class"
 // UseGlass is the Liquid Glass effect use gives the component it draws,
 // from its variants and itself, the last winning.
 func UseGlass(use Element, part Part) string { return Settled(use, part)["glass"] }
+
+// UseMode is the modes use shows the component it draws in, from its
+// variants and itself, a later mode of an axis winning.
+func UseMode(use Element, part Part) string { return Settled(use, part)["mode"] }
 
 // Instance returns the elements of part, the component use draws, as it
 // draws them: changed by the variants it picks, in order, then by what it
@@ -317,6 +326,8 @@ func Instance(use Element, part Part) []Element {
 			if Rooted(out) {
 				out[0].setAttr("class", "class", s.value)
 			}
+		case "mode":
+			// The use shows its modes around what it draws; see UseMode.
 		case "glass":
 			if Rooted(out) && (out[0].Kind == "box" || out[0].Kind == "slot" || out[0].Kind == "use") {
 				out[0].setAttr("glass", "glass", s.value)

@@ -42,9 +42,13 @@ func entryIcon(en entry) func() *core.SVG {
 	return lucide.FileX
 }
 
-// componentsItem is the sidebar's ID of the row showing the components
-// together, which no file's path can be.
-const componentsItem = "\x00components"
+// componentsItem and variablesItem are the sidebar's IDs of the rows
+// showing the components together and the variables, which no file's
+// path can be.
+const (
+	componentsItem = "\x00components"
+	variablesItem  = "\x00variables"
+)
 
 // sidebar is a row showing the open folder's components together, which
 // the list leaves out, over its flows and its views in groups of their
@@ -77,6 +81,16 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 				core.Text{ContentFunc: func() string { return strconv.Itoa(len(componentEntries(e.files.Get()))) },
 					Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
 			}}}
+	variables := ui.SidebarItem{ID: variablesItem, Text: tr.Variables(), TestID: "sidebar-variables",
+		Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)},
+			Children: []core.Node{
+				ui.IconOf(lucide.Palette, 14, colors.Muted),
+				core.Text{Content: tr.Variables(), MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}),
+					StyleFunc: ui.Colored(colors.Text)},
+				core.View{Style: core.Style{FlexGrow: 1}},
+				core.Text{ContentFunc: func() string { return strconv.Itoa(len(e.assets.Get().variables().Names)) },
+					Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
+			}}}
 	sections := func() []ui.SidebarSection {
 		gs := groups.Get()
 		fs := flows.Get()
@@ -104,7 +118,7 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 			}
 			out = append(out, ui.SidebarSection{Title: g.name, Items: items, Collapsible: true, TestID: "group-" + g.name})
 		}
-		if len(out[0].Items) == 0 && len(gs) == 0 && len(fs) == 0 && len(vs) == 0 && !e.HasComponents() {
+		if len(out[0].Items) == 0 && len(gs) == 0 && len(fs) == 0 && len(vs) == 0 && !e.HasComponents() && !e.HasVariables() {
 			out[0].Note = core.Text{Content: tr.FilesEmpty(), Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)}
 		}
 		// An empty section would still take the gap between sections.
@@ -112,8 +126,15 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 			out = out[1:]
 		}
 		var head []ui.SidebarSection
+		var pages []ui.SidebarItem
 		if e.HasComponents() {
-			head = append(head, ui.SidebarSection{TestID: "files-components", Items: []ui.SidebarItem{components}})
+			pages = append(pages, components)
+		}
+		if e.HasVariables() {
+			pages = append(pages, variables)
+		}
+		if len(pages) > 0 {
+			head = append(head, ui.SidebarSection{TestID: "files-components", Items: pages})
 		}
 		if len(fs) > 0 {
 			head = append(head, flowSection)
@@ -123,11 +144,15 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 		}
 		return append(head, out...)
 	}
-	// The list marks the file shown, or the components while they or one
-	// of them show, and choosing a file shows it.
+	// The list marks the file shown, the variables while they show, or the
+	// components while they or one of them show, and choosing a file
+	// shows it.
 	selected := func() string {
 		d := e.cur()
-		if e.showcase.Get() || d != e.blank && isComponentFile(e.rel(d.path)) {
+		if e.page.Get() == pageVariables {
+			return variablesItem
+		}
+		if e.page.Get() == pageComponents || d != e.blank && isComponentFile(e.rel(d.path)) {
 			return componentsItem
 		}
 		if d == e.blank {
@@ -136,8 +161,12 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 		return e.rel(d.path)
 	}
 	choose := func(id string) {
-		if id == componentsItem {
+		switch id {
+		case componentsItem:
 			e.ShowComponents()
+			return
+		case variablesItem:
+			e.ShowVariables()
 			return
 		}
 		e.open(filepath.Join(e.root.GetUntracked(), filepath.FromSlash(id)))
@@ -186,7 +215,7 @@ func changeCounts(cx *core.Scope, of func() (change, bool)) core.Node {
 
 // workspacePane is the file shown: a design, or a flow chart; or a way to
 // open a folder, or what to do in the one open; or the folder's
-// components together.
+// components together, or its variables.
 func workspacePane(cx *core.Scope, e *Editor) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
@@ -212,7 +241,7 @@ func workspacePane(cx *core.Scope, e *Editor) core.Node {
 				Children: []core.Node{backdrop(e, colors.Background), brokenPane(cx, e, e.a.ask())}}
 		}},
 	}}
-	// The components cover the document while they show, which stays, as
+	// The components and the variables cover the document while they show, which stays, as
 	// its flow pane must.
 	// What floats over the workspace covers its backdrop, which the
 	// canvases draw on beyond their frames, laid out clear of it.
@@ -231,9 +260,13 @@ func workspacePane(cx *core.Scope, e *Editor) core.Node {
 						}}
 				},
 				Else: func(*core.Scope) core.Node { return body }},
-			core.Show{When: func() bool { return e.showcase.Get() && e.folder.Get() != "" }, Then: func(cx *core.Scope) core.Node {
+			core.Show{When: func() bool { return e.page.Get() == pageComponents && e.folder.Get() != "" }, Then: func(cx *core.Scope) core.Node {
 				return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)},
 					Children: []core.Node{showcasePane(cx, e)}}
+			}},
+			core.Show{When: func() bool { return e.page.Get() == pageVariables && e.folder.Get() != "" }, Then: func(cx *core.Scope) core.Node {
+				return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)},
+					Children: []core.Node{variablesPane(cx, e)}}
 			}},
 		}}}}
 }

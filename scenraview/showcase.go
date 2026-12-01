@@ -107,10 +107,13 @@ func stillSelection(cx *core.Scope, screens []flowfile.Screen, parts components,
 
 // withVariants is drawing, of the component that is f's design at i,
 // with its variants beside it, each over its ID and drawn from still,
-// as only the component itself selects; drawing alone without any.
+// as only the component itself selects, then the component in each mode
+// of the project's axes other than the one it shows; drawing alone
+// without any.
 func withVariants(cx *core.Scope, f flowfile.File, i int, drawing core.Node, still selection) core.Node {
 	variants := f.Screens[i].Variants
-	if len(variants) == 0 {
+	modes := modesBeside(f, i, still.assets)
+	if len(variants) == 0 && len(modes) == 0 {
 		return drawing
 	}
 	tr := locales.For(cx)
@@ -123,8 +126,18 @@ func withVariants(cx *core.Scope, f flowfile.File, i int, drawing core.Node, sti
 	for _, v := range variants {
 		vf := f
 		vf.Screens = slices.Clone(f.Screens)
-		vf.Screens[i].UI = flowfile.Instance(v.Use(f.Screens[i].ID), flowfile.Part{UI: f.Screens[i].UI, Variants: variants})
+		part := flowfile.Part{UI: f.Screens[i].UI, Variants: variants}
+		vf.Screens[i].UI = flowfile.Instance(v.Use(f.Screens[i].ID), part)
+		vf.Screens[i].Mode = strings.TrimSpace(f.Screens[i].Mode + " " + flowfile.UseMode(v.Use(f.Screens[i].ID), part))
 		states = append(states, state(v.ID, screenView(cx, vf, i, still), "variant-"+v.ID))
+	}
+	// Then the component in each other mode of the project's axes, as
+	// Figma shows a variable's modes side by side.
+	for _, m := range modes {
+		vf := f
+		vf.Screens = slices.Clone(f.Screens)
+		vf.Screens[i].Mode = strings.TrimSpace(f.Screens[i].Mode + " " + m)
+		states = append(states, state(m, screenView(cx, vf, i, still), "mode-"+m))
 	}
 	return core.View{Style: core.Style{Direction: core.Row, Gap: variantGap, AlignItems: core.AlignStart}, Children: states}
 }
@@ -444,4 +457,23 @@ func (s Showcase) Render(cx *core.Scope) core.Node {
 	board := showcaseBoard(cx, func() []entry { return read.Get().files }, func() components { return read.Get().parts },
 		func() assets { return read.Get().pics }, bare, one, nil, "showcase")
 	return core.View{TestID: s.TestID, Style: core.Style{AlignItems: core.AlignStart}.Merge(s.Style), Children: []core.Node{board}}
+}
+
+// modesBeside are the modes of the project's axes the component that is
+// f's design at i draws beside it: those it does not show, in order.
+func modesBeside(f flowfile.File, i int, pics assets) []string {
+	vars := pics.variables()
+	if vars == nil || f.Kind != flowfile.Component {
+		return nil
+	}
+	shown := vars.WithModes(vars.Defaults(), f.Screens[i].Mode)
+	var out []string
+	for _, a := range vars.Axes {
+		for _, m := range a.Modes {
+			if !slices.Contains(shown, m) {
+				out = append(out, m)
+			}
+		}
+	}
+	return out
 }

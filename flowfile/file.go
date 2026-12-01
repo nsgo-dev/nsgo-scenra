@@ -78,6 +78,9 @@ type File struct {
 // classes of what it is drawn on, such as the sidebar a row sits in, in
 // layers from the bottom apart by >, and Variants the states drawn
 // beside it.
+//
+// Mode, set by mode=, is the modes of the project's variables the design
+// or component shows, each in place of its axis's default.
 type Screen struct {
 	ID, Name      string
 	Device        string
@@ -87,6 +90,7 @@ type Screen struct {
 	Fill          bool
 	Preview       int
 	Backdrop      string
+	Mode          string
 	UI            []Element
 	Variants      []Variant
 }
@@ -225,12 +229,13 @@ var fillAttrs = []string{"comment", "note"}
 // the component it is in changes it by, the classes that shape it, what pressing it does and the tab panel it is, a user's
 // comment on it, which asks the assistant for a change until the
 // assistant resolves it, and a note, which says what the design cannot
-// show and stays.
-var commonAttrs = []string{"name", "class", "tap", "panel", "comment", "note"}
+// show and stays. mode= shows the modes of the project's variables it
+// names in all the element holds.
+var commonAttrs = []string{"name", "class", "mode", "tap", "panel", "comment", "note"}
 
 // attrOrder is the order Format writes attributes in.
 // What a use changes in its component goes before the comment.
-var attrOrder = []string{"name", "key", "variant", "state", "src", "class", "glass", "tap", "panel", "outlet", "comment", "note"}
+var attrOrder = []string{"name", "key", "variant", "state", "src", "class", "glass", "mode", "tap", "panel", "outlet", "comment", "note"}
 
 // Spec returns the spec of the element kind.
 func Spec(kind string) (ElementSpec, bool) {
@@ -377,6 +382,11 @@ func checkElement(el Element) string {
 	if panel, ok := el.Attrs["panel"]; ok && !ValidID(panel) {
 		return fmt.Sprintf("panel %q is not a name of letters, digits, _, - or .", panel)
 	}
+	if mode, ok := el.Attrs["mode"]; ok {
+		if msg := checkMode(mode); msg != "" {
+			return msg
+		}
+	}
 	switch el.Kind {
 	case "icon":
 		if _, ok := IconName(el.Text); !ok {
@@ -397,6 +407,20 @@ func checkElement(el Element) string {
 	case "slot", "fill":
 		if el.Text != "" && (!ValidID(el.Text) || strings.Contains(el.Text, ".")) {
 			return fmt.Sprintf("%s %q is not a name of letters, digits, _ or -", el.Kind, el.Text)
+		}
+	}
+	return ""
+}
+
+// checkMode says what is wrong with the words of a mode=, which name
+// modes of the project's variables.
+func checkMode(words string) string {
+	if len(strings.Fields(words)) == 0 {
+		return "mode= names the modes it shows, such as mode=dark or mode=\"tea compact\""
+	}
+	for _, w := range strings.Fields(words) {
+		if !ValidName(w) {
+			return fmt.Sprintf("mode %q is not a name of letters, digits, _ or -", w)
 		}
 	}
 	return ""
@@ -532,12 +556,16 @@ func (s *Screen) variant(toks []token) string {
 		case !ok:
 			return fmt.Sprintf("unexpected %q; a variant changes the component as a use does, such as label.class=\"…\", variant= or state=", t.text)
 		case key == "class":
+		case key == "mode":
+			if msg := checkMode(value); msg != "" {
+				return msg
+			}
 		case slices.Contains(useAttrs, key):
 			if msg := checkUseAttr(key, value); msg != "" {
 				return msg
 			}
 		case slices.Contains(commonAttrs, key):
-			return fmt.Sprintf("a variant takes no %s; give it class, variant=, state= and what a use changes by names", key)
+			return fmt.Sprintf("a variant takes no %s; give it class, mode=, variant=, state= and what a use changes by names", key)
 		default:
 			if _, msg := parseOverride(key, value); msg != "" {
 				return msg
@@ -629,6 +657,11 @@ func (f *File) header(toks []token, first bool) string {
 			s.In = value
 		case f.Kind == Design && key == "class":
 			s.Class = strings.TrimSpace(value)
+		case f.Kind != Chart && key == "mode":
+			if msg := checkMode(value); msg != "" {
+				return msg
+			}
+			s.Mode = strings.Join(strings.Fields(value), " ")
 		case f.Kind == Component && key == "backdrop":
 			s.Backdrop = strings.TrimSpace(value)
 		case f.Kind != Chart && (key == "width" || key == "height"):
@@ -649,9 +682,9 @@ func (f *File) header(toks []token, first bool) string {
 				return fmt.Sprintf("unknown direction %q; use down or right", value)
 			}
 		case f.Kind == Component:
-			return fmt.Sprintf("unknown attribute %q; a component takes name, device, width, preview, height and backdrop", key)
+			return fmt.Sprintf("unknown attribute %q; a component takes name, device, width, preview, height, backdrop and mode", key)
 		case f.Kind != Chart:
-			return fmt.Sprintf("unknown attribute %q; a %s takes name, device, width, height, in and class", key, f.Kind)
+			return fmt.Sprintf("unknown attribute %q; a %s takes name, device, width, height, in, class and mode", key, f.Kind)
 		default:
 			return fmt.Sprintf("unknown attribute %q; a flow takes name and direction", key)
 		}
@@ -760,11 +793,14 @@ func (f File) Format() string {
 		if s.Backdrop != "" {
 			fmt.Fprintf(&b, " backdrop=%s", quote(s.Backdrop))
 		}
+		if s.Mode != "" {
+			fmt.Fprintf(&b, " mode=%s", quote(s.Mode))
+		}
 		b.WriteByte('\n')
 		formatUI(&b, s.UI, "")
 		for _, v := range s.Variants {
 			b.WriteString("variant " + v.ID)
-			for _, key := range []string{"variant", "state", "class", "glass"} {
+			for _, key := range []string{"variant", "state", "class", "glass", "mode"} {
 				if value, ok := v.Attrs[key]; ok {
 					fmt.Fprintf(&b, " %s=%s", key, quote(value))
 				}

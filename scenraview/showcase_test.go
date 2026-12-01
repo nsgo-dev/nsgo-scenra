@@ -102,7 +102,7 @@ func TestTheComponentsShowTogether(t *testing.T) {
 	app.WaitFor("id:showcase-tab-bar", time.Second)
 	app.PressAt("id:showcase-camera-pointer", showcasePoint(app, "tab-bar"))
 	app.Advance(time.Second)
-	if !e.showcase.GetUntracked() {
+	if !(e.page.GetUntracked() == pageComponents) {
 		t.Fatal("pressing a component left the showcase")
 	}
 }

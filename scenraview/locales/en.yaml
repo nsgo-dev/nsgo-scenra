@@ -58,3 +58,9 @@ views: Views
 components: Components
 componentsEmpty: The components of this folder's components folder show here together.
 componentDefault: Default
+variables: Variables
+variablesEmpty: The variables of this folder's variables.yaml show here.
+variablesBroken: "variables.yaml does not read: {error}"
+variableName: Name
+variableLight: Light
+variableDark: Dark

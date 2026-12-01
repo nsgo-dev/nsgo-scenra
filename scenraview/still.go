@@ -151,7 +151,7 @@ func (s Still) Render(cx *core.Scope) core.Node {
 			s := sel
 			s.screen = i
 			w, h := f.Size(i)
-			if len(f.Screens[i].Variants) > 0 {
+			if len(f.Screens[i].Variants) > 0 || len(modesBeside(f, i, s.assets)) > 0 {
 				w, h = 0, 0
 			}
 			return withVariants(cx, f, i, screenView(cx, f, i, s), s), w, h

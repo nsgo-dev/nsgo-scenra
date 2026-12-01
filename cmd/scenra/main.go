@@ -109,7 +109,7 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 				title = e.Title()
 			}
 			switch {
-			case e == nil, e.Showcase():
+			case e == nil, e.Showcase(), e.VariablesShown():
 			case e.Empty():
 				title = filepath.Base(e.Folder())
 			case e.Edited():
@@ -304,6 +304,7 @@ func menu(cx *core.Scope, t *tabs, settings func()) []desktop.MenuItem {
 			{Separator: true},
 			{Label: w.HidePanels(), Shortcut: "mod+b", Checkable: true, Checked: is((*scenraview.Editor).PanelsHidden), Disabled: home, OnSelect: do((*scenraview.Editor).TogglePanels)},
 			{Label: w.Components(), Shortcut: "mod+shift+k", Disabled: !is((*scenraview.Editor).HasComponents), OnSelect: do((*scenraview.Editor).ShowComponents)},
+			{Label: w.Variables(), Disabled: !is((*scenraview.Editor).HasVariables), OnSelect: do((*scenraview.Editor).ShowVariables)},
 			{Label: w.HideOutlines(), Checkable: true, Checked: is((*scenraview.Editor).OutlinesHidden), Disabled: home, OnSelect: do((*scenraview.Editor).ToggleOutlines)},
 			{Separator: true},
 			{Label: w.LeftToRight(), Checkable: true, Checked: is((*scenraview.Editor).LeftToRight), Disabled: !is((*scenraview.Editor).FlowOpen), OnSelect: do((*scenraview.Editor).ToggleDirection)},
