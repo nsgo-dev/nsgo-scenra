@@ -34,7 +34,7 @@ func (c Cover) Render(cx *core.Scope) core.Node {
 	read := core.NewSignalFunc(cx, project{}, func(a, b project) bool { return false })
 	go func() {
 		root := projectDir(c.Folder)
-		entries, parts, pics, _, _ := scan(root, nil)
+		entries, parts, pics, _, _, _ := scan(root, nil)
 		if f, ok := coverFile(root, c.File, entries); ok {
 			cx.Post(func() { read.Set(project{f, parts, pics}) })
 		}

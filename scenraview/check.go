@@ -28,7 +28,7 @@ func Check(path string) (string, error) {
 		dir = ProjectOf(path)
 	}
 	root := projectDir(dir)
-	found, parts, pics, _, _ := scan(root, nil)
+	found, parts, pics, _, _, nested := scan(root, nil)
 	var files []fileView
 	for _, en := range found {
 		files = append(files, fileViewOf(root, en))
@@ -41,6 +41,7 @@ func Check(path string) (string, error) {
 		} else {
 			fmt.Fprintf(&b, "These are the problems of the Scenra files of %s, whose project is in %s, as it has none of its own; the paths below are relative to %[2]s.\n", path, root)
 		}
+		b.WriteString(nesting(root, nested))
 		if len(files) == 0 {
 			b.WriteString("It has no Scenra files.\n")
 			return b.String(), nil

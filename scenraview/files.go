@@ -75,8 +75,9 @@ func (e *Editor) watch() {
 			var parts components
 			var pics assets
 			var docs designs
+			var nested []string
 			root := projectDir(dir)
-			files, parts, pics, cache, docs = scan(root, cache)
+			files, parts, pics, cache, docs, nested = scan(root, cache)
 			first := root != last
 			last = root
 			// Git runs less often than the scan, as commits change what
@@ -85,7 +86,7 @@ func (e *Editor) watch() {
 				diffs, diffed = gitChanges(root), time.Now()
 			}
 			found := diffs
-			e.cx.Post(func() { e.scannedFiles(dir, root, files, parts, docs, pics, found, first) })
+			e.cx.Post(func() { e.scannedFiles(dir, root, files, nested, parts, docs, pics, found, first) })
 		}
 	}()
 }
@@ -175,7 +176,7 @@ func (e *Editor) viewNoting(notes string) string {
 		return "No folder is open in Scenra.\n"
 	}
 	root, files, parts, pics := e.readFolder(dir)
-	return view(dir, root, files, parts, pics, notes)
+	return view(dir, root, e.nested.GetUntracked(), files, parts, pics, notes)
 }
 
 // viewLaidOut has done hear what viewNoting tells, and what is wrong
@@ -189,7 +190,7 @@ func (e *Editor) viewLaidOut(notes string, read, done func(string)) {
 		return
 	}
 	root, files, parts, pics := e.readFolder(dir)
-	text := view(dir, root, files, parts, pics, notes)
+	text := view(dir, root, e.nested.GetUntracked(), files, parts, pics, notes)
 	read(text)
 	ds := e.allDesigns()
 	var targets []layoutTarget
@@ -272,8 +273,8 @@ func (e *Editor) readFolder(dir string) (string, []fileView, components, assets)
 	// What the agent just wrote counts.
 	e.reload(e.shown())
 	root := projectDir(dir)
-	found, parts, pics, _, docs := scan(root, nil)
-	e.scannedFiles(dir, root, found, parts, docs, pics, e.changes.GetUntracked(), false)
+	found, parts, pics, _, docs, nested := scan(root, nil)
+	e.scannedFiles(dir, root, found, nested, parts, docs, pics, e.changes.GetUntracked(), false)
 	shown := e.shown()
 	for _, en := range found {
 		path := filepath.Join(root, filepath.FromSlash(en.path))

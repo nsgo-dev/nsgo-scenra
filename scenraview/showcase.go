@@ -448,7 +448,7 @@ func (s Showcase) Render(cx *core.Scope) core.Node {
 	})
 	if s.Project != "" {
 		go func() {
-			files, parts, pics, _, _ := scan(s.Project, nil)
+			files, parts, pics, _, _, _ := scan(s.Project, nil)
 			cx.Post(func() { read.Set(project{files, parts, pics}) })
 		}()
 	}

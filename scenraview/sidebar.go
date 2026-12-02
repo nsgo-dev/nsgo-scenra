@@ -3,6 +3,7 @@ package scenraview
 import (
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
@@ -49,6 +50,10 @@ const (
 	componentsItem = "\x00components"
 	variablesItem  = "\x00variables"
 )
+
+// projectItem prefixes the sidebar's IDs of the rows of the projects
+// nested in the open one, which no file's path can start with.
+const projectItem = "\x00project:"
 
 // sidebar is a row showing the open folder's components together, which
 // the list leaves out, over its flows and its views in groups of their
@@ -118,7 +123,7 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 			}
 			out = append(out, ui.SidebarSection{Title: g.name, Items: items, Collapsible: true, TestID: "group-" + g.name})
 		}
-		if len(out[0].Items) == 0 && len(gs) == 0 && len(fs) == 0 && len(vs) == 0 && !e.HasComponents() && !e.HasVariables() {
+		if len(out[0].Items) == 0 && len(gs) == 0 && len(fs) == 0 && len(vs) == 0 && !e.HasComponents() && !e.HasVariables() && len(e.nested.Get()) == 0 {
 			out[0].Note = core.Text{Content: tr.FilesEmpty(), Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)}
 		}
 		// An empty section would still take the gap between sections.
@@ -142,7 +147,21 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 		if len(vs) > 0 {
 			head = append(head, viewSection)
 		}
-		return append(head, out...)
+		out = append(head, out...)
+		if nested := e.nested.Get(); len(nested) > 0 {
+			projects := ui.SidebarSection{Title: tr.Projects(), Collapsible: true, TestID: "files-projects"}
+			for _, rel := range nested {
+				projects.Items = append(projects.Items, ui.SidebarItem{ID: projectItem + rel, Text: rel, TestID: "project",
+					Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)},
+						Children: []core.Node{
+							ui.IconOf(lucide.Folder, 14, colors.Muted),
+							core.Text{Content: rel, MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}),
+								StyleFunc: ui.Colored(colors.Text)},
+						}}})
+			}
+			out = append(out, projects)
+		}
+		return out
 	}
 	// The list marks the file shown, the variables while they show, or the
 	// components while they or one of them show, and choosing a file
@@ -167,6 +186,10 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 			return
 		case variablesItem:
 			e.ShowVariables()
+			return
+		}
+		if rel, ok := strings.CutPrefix(id, projectItem); ok {
+			e.openProject(rel)
 			return
 		}
 		e.open(filepath.Join(e.root.GetUntracked(), filepath.FromSlash(id)))

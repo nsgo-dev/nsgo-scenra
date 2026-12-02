@@ -115,12 +115,14 @@ func TestShowsTheFolderInGroups(t *testing.T) {
 	// at the top whatever their names.
 	app.Find("id:group-Shop >> label:Shopping cart")
 	app.Find("id:files-flows >> label:Shop/Pay")
-	// Files in folders are not the project's.
-	for _, name := range []string{"old", "screens", "secret", "pkg", "notes", "empty", "cart"} {
+	// Files in folders are not the project's: a folder holding Scenra
+	// files is a project of its own, listed to open apart.
+	for _, name := range []string{"old", "secret", "pkg", "notes", "empty", "cart"} {
 		if app.Exists("id:files >> label:" + name) {
 			t.Errorf("the sidebar shows %s", name)
 		}
 	}
+	app.Find("id:files-projects >> label:screens")
 	// Choosing a file shows it in place of the one shown.
 	app.Press("id:files >> label:plan")
 	app.WaitFor("flow >> label:Research", time.Second)
@@ -436,7 +438,7 @@ func TestDesignsDrawOtherDesignsAsComponents(t *testing.T) {
 		"views/order-list.scenra": "design in=\"home#content\"\nbox class=\"gap-2\"\n  text \"Orders\" name=title\nend\n",
 		"components/card.scenra":  "component\ntext \"Card component\"\n",
 	})
-	_, parts, _, _, _ := scan(dir, nil)
+	_, parts, _, _, _, _ := scan(dir, nil)
 	if parts["order-list"].Path != "views/order-list.scenra" || parts["card"].Path != "components/card.scenra" {
 		t.Fatalf("parts %v", parts)
 	}
@@ -766,7 +768,7 @@ func TestTapsAUseGivesShowThePanelsOfItsDesign(t *testing.T) {
 }
 
 func TestExamplesDrawEveryClassAndDrawing(t *testing.T) {
-	files, parts, _, _, _ := scan("../examples/coffee-shop", nil)
+	files, parts, _, _, _, _ := scan("../examples/coffee-shop", nil)
 	for _, en := range files {
 		f, _ := readFile(filepath.Join("../examples/coffee-shop", en.path))
 		self, _ := flowfile.ComponentName(en.path)
@@ -776,12 +778,18 @@ func TestExamplesDrawEveryClassAndDrawing(t *testing.T) {
 			}
 		}
 	}
-	files, _, _, _, _ = scan("../examples", nil)
-	if len(files) < 2 {
-		t.Fatalf("examples %v", files)
+	top, _, _, _, _, nested := scan("../examples", nil)
+	if len(top) == 0 || !slices.Equal(nested, []string{"coffee-shop"}) {
+		t.Fatalf("examples %v, nested %v", top, nested)
+	}
+	var paths []string
+	for _, en := range top {
+		paths = append(paths, filepath.Join("../examples", en.path))
 	}
 	for _, en := range files {
-		path := filepath.Join("../examples", en.path)
+		paths = append(paths, filepath.Join("../examples/coffee-shop", en.path))
+	}
+	for _, path := range paths {
 		f, err := readFile(path)
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)

@@ -70,6 +70,8 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 			Remember: "editor",
 			OnSend:   stats.sent,
 			Folder:   dir,
+			// A project nested in the folder opens in a tab of its own.
+			OpenProject: func(dir string) { t.openFolder(dir) },
 		})
 		if srv != nil {
 			srv.Attach(e)

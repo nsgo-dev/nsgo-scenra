@@ -55,6 +55,11 @@ type Options struct {
 	// elsewhere on the canvas are not heard.
 	OnElementMenu func(ElementMenuEvent)
 	OnNodeMenu    func(NodeMenuEvent)
+	// OpenProject, when set, opens the folder of a project nested in the
+	// open one, which the sidebar lists, as an app showing an editor per
+	// folder opens it beside this one; without it the editor opens the
+	// folder in place of its own.
+	OpenProject func(dir string)
 }
 
 // ElementMenuEvent is a secondary click on the element at Path of the
@@ -126,10 +131,12 @@ type Editor struct {
 	// folder; files are the Scenra files found in root, parts the
 	// components among them, designs the files of designs, by name, and
 	// assets the pictures of its assets folder; changes are what Git says
-	// changed in its files.
+	// changed in its files; nested are the folders of the projects nested
+	// in root's, relative to it with slashes, which open apart.
 	folder  *core.Signal[string]
 	root    *core.Signal[string]
 	files   *core.Signal[[]entry]
+	nested  *core.Signal[[]string]
 	parts   *core.Signal[components]
 	designs *core.Signal[designs]
 	assets  *core.Signal[assets]
@@ -187,7 +194,7 @@ func New(cx *core.Scope, opts Options) *Editor {
 	if toasts == nil {
 		toasts = ui.NewToaster(cx)
 	}
-	e := &Editor{cx: cx, opts: opts, folder: core.NewSignal(cx, ""), root: core.NewSignal(cx, ""), files: core.NewSignalFunc(cx, []entry(nil), slices.Equal[[]entry]),
+	e := &Editor{cx: cx, opts: opts, folder: core.NewSignal(cx, ""), root: core.NewSignal(cx, ""), files: core.NewSignalFunc(cx, []entry(nil), slices.Equal[[]entry]), nested: core.NewSignalFunc(cx, []string(nil), slices.Equal[[]string]),
 		parts: core.NewSignalFunc(cx, components(nil), sameComponents), designs: core.NewSignalFunc(cx, designs(nil), sameDesigns), assets: core.NewSignalFunc(cx, assets(nil), sameAssets),
 		changes: core.NewSignalFunc(cx, changes(nil), sameChanges),
 		active:  core.NewSignal[*document](cx, nil),
@@ -356,14 +363,14 @@ func (e *Editor) focusOn(id string) {
 	e.focus.Set(focusing{id, e.focus.GetUntracked().n + 1})
 }
 
-// inside says path is in the open project.
+// inside says path is in the open project, not in one nested in it.
 func (e *Editor) inside(path string) bool {
 	dir := e.root.GetUntracked()
 	if dir == "" {
 		return false
 	}
 	rel, err := filepath.Rel(dir, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && nestedIn(dir, filepath.ToSlash(rel)) == ""
 }
 
 // rel is path relative to the open project, with slashes.
@@ -388,6 +395,7 @@ func (e *Editor) setFolder(dir string) {
 		e.folder.Set(dir)
 		e.root.Set(projectDir(dir))
 		e.files.Set(nil)
+		e.nested.Set(nil)
 		e.parts.Set(nil)
 		e.designs.Set(nil)
 		e.assets.Set(nil)
@@ -413,6 +421,17 @@ func (e *Editor) openFolder(dir string) bool {
 		e.setFolder(dir)
 	})
 	return true
+}
+
+// openProject opens the folder of the project nested in the open one at
+// rel, relative to it with slashes.
+func (e *Editor) openProject(rel string) {
+	dir := filepath.Join(e.root.GetUntracked(), filepath.FromSlash(rel))
+	if e.opts.OpenProject != nil {
+		e.opts.OpenProject(dir)
+		return
+	}
+	e.openFolder(dir)
 }
 
 // OpenFolder asks for a folder and opens it.

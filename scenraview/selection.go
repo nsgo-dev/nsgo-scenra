@@ -36,18 +36,19 @@ const (
 )
 
 // view tells an agent what the user sees of the folder dir, whose
-// project is root, and the problems of its files: the file shown and what is selected in it, the
+// project is root, with the projects nested in it, and the problems of its files: the file shown and what is selected in it, the
 // components designs can use, the user's comments, the notes of the
 // files notes says, the files that do not parse, the components missing
 // or used in a loop, the pictures missing and the classes that draw
 // nothing.
-func view(dir, root string, files []fileView, parts components, pics assets, notes string) string {
+func view(dir, root string, nested []string, files []fileView, parts components, pics assets, notes string) string {
 	var b strings.Builder
 	if root == dir {
 		fmt.Fprintf(&b, "The open folder is %s; the paths below are relative to it.\n", dir)
 	} else {
 		fmt.Fprintf(&b, "The open folder is %s, whose Scenra files are in %s, as it has none of its own; the paths below are relative to %[2]s.\n", dir, root)
 	}
+	b.WriteString(nesting(root, nested))
 	if len(files) == 0 {
 		b.WriteString("It has no Scenra files yet.\n")
 	}
@@ -79,7 +80,8 @@ func view(dir, root string, files []fileView, parts components, pics assets, not
 	}
 	var names []string
 	for _, name := range slices.Sorted(maps.Keys(parts)) {
-		if isComponentFile(parts[name].Path) {
+		// A component of a project root's is nested in counts too.
+		if p := parts[name].Path; isComponentFile(strings.TrimLeft(p, "./")) {
 			names = append(names, name)
 		}
 	}
@@ -127,6 +129,20 @@ func view(dir, root string, files []fileView, parts components, pics assets, not
 		return out
 	})
 	b.WriteString(problems(files, parts, pics, func(fileView) bool { return true }))
+	return b.String()
+}
+
+// nesting tells of the project root's is nested in, and of those nested
+// in it, as a project draws what it lacks of its own from the one it is
+// nested in.
+func nesting(root string, nested []string) string {
+	var b strings.Builder
+	if up := parentProject(root); up != "" {
+		fmt.Fprintf(&b, "Its project is nested in the project in %s, whose components, pictures, messages and variables it draws where it has none of its own.\n", up)
+	}
+	if len(nested) > 0 {
+		fmt.Fprintf(&b, "Projects nested in it, in their own folders, which open apart and draw from it the components, pictures, messages and variables they lack: %s.\n", strings.Join(nested, ", "))
+	}
 	return b.String()
 }
 

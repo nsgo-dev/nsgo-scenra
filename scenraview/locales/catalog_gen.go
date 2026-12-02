@@ -123,6 +123,7 @@ const (
 	textShowTaps
 	textFlows
 	textViews
+	textProjects
 	textComponents
 	textComponentsEmpty
 	textComponentDefault
@@ -183,6 +184,7 @@ var keyOfText = [numTexts]string{
 	"showTaps",
 	"flows",
 	"views",
+	"projects",
 	"components",
 	"componentsEmpty",
 	"componentDefault",
@@ -241,6 +243,7 @@ var textsEn = i18n.NewTexts(""+
 	"Show What Can Be Tapped and Notes"+
 	"Flows"+
 	"Views"+
+	"Projects"+
 	"Components"+
 	"The components of this folder's components folder show here together."+
 	"Default"+
@@ -296,6 +299,7 @@ var textsEn = i18n.NewTexts(""+
 		33,
 		5,
 		5,
+		8,
 		10,
 		69,
 		7,
@@ -354,6 +358,7 @@ var textsZhHans = i18n.NewTexts(""+
 	"显示可点击的区域和备注"+
 	"流程"+
 	"子视图"+
+	"子项目"+
 	"组件"+
 	"此文件夹 components 中的组件会在这里一起展示。"+
 	"默认"+
@@ -408,6 +413,7 @@ var textsZhHans = i18n.NewTexts(""+
 		12,
 		33,
 		6,
+		9,
 		9,
 		6,
 		63,
@@ -1124,6 +1130,13 @@ func Views(cx *core.Scope) string { return For(cx).Views() }
 
 // Views is the package's Views in the language of msgs.
 func (msgs Messages) Views() string { return msgs.text(textViews) }
+
+// Projects says "Projects"
+// in the language the app shows under cx.
+func Projects(cx *core.Scope) string { return For(cx).Projects() }
+
+// Projects is the package's Projects in the language of msgs.
+func (msgs Messages) Projects() string { return msgs.text(textProjects) }
 
 // Components says "Components"
 // in the language the app shows under cx.

@@ -68,7 +68,7 @@ func (s Still) Render(cx *core.Scope) core.Node {
 	})
 	if s.Project != "" {
 		go func() {
-			_, parts, pics, _, docs := scan(s.Project, nil)
+			_, parts, pics, _, docs, _ := scan(s.Project, nil)
 			cx.Post(func() { read.Set(project{parts, pics, docs, true}) })
 		}()
 	}

@@ -17,7 +17,7 @@ func TestTextsSayTheirMessagesInTheLanguageShown(t *testing.T) {
 		"locales/zh-Hans.yaml": "hi: 你好\nbye: 再见\n",
 		"locales/de.yaml":      "hi: Hallo\n",
 	})
-	_, _, pics, _, _ := scan(dir, nil)
+	_, _, pics, _, _, _ := scan(dir, nil)
 	for _, c := range []struct{ shown, key, text, want string }{
 		{"en", "hi", "", "Hello"},
 		{"en-GB", "hi", "", "Hello"},

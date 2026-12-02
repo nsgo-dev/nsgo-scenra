@@ -8,11 +8,11 @@ import (
 
 func TestCheckTellsTheProblemsWithoutAnEditor(t *testing.T) {
 	dir := folderOfFiles(t, map[string]string{
-		"home.scenra":           "design\nbox\n  text \"Go\" tap=\"open nowhere\" class=\"text-glow\"\n  use card\n  image src=\"assets/logo.png\"\nend\n",
-		"settings.scenra":       "design\nbox\n  text \"Back\" tap=\"open gone\"\nend\n",
-		"flows/broken.scenra":   "flow\nnode a \"A\nnode b\n",
-		"misc/stray.scenra":     "design\ntext \"Stray\"\n",
-		"components/tab.scenra": "component\ntext \"Tab\" comment=\"Make it larger\"\n",
+		"home.scenra":            "design\nbox\n  text \"Go\" tap=\"open nowhere\" class=\"text-glow\"\n  use card\n  image src=\"assets/logo.png\"\nend\n",
+		"settings.scenra":        "design\nbox\n  text \"Back\" tap=\"open gone\"\nend\n",
+		"flows/broken.scenra":    "flow\nnode a \"A\nnode b\n",
+		"views/old/stray.scenra": "design\ntext \"Stray\"\n",
+		"components/tab.scenra":  "component\ntext \"Tab\" comment=\"Make it larger\"\n",
 	})
 	all, err := Check(dir)
 	if err != nil {
@@ -22,7 +22,7 @@ func TestCheckTellsTheProblemsWithoutAnEditor(t *testing.T) {
 		`home.scenra: tap "open nowhere": there is no design nowhere`,
 		`settings.scenra: tap "open gone"`,
 		"flows/broken.scenra: line ",
-		"- misc/stray.scenra\n",
+		"- views/old/stray.scenra\n",
 		`home.scenra: use "card": there is no components/card.scenra`,
 		`home.scenra: src "assets/logo.png": there is no assets/logo.png`,
 		"home.scenra: text-glow",

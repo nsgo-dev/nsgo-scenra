@@ -55,6 +55,7 @@ tapShows: "显示 {panel}"
 showTaps: 显示可点击的区域和备注
 flows: 流程
 views: 子视图
+projects: 子项目
 components: 组件
 componentsEmpty: 此文件夹 components 中的组件会在这里一起展示。
 componentDefault: 默认

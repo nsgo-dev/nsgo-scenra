@@ -12,6 +12,7 @@
 - Support Liquid Glass on design boxes, slots and component uses with `glass=regular`, `glass=clear`, `glass=none` and optional `interactive`.
 - Add `OnElementMenu` and `OnNodeMenu` to `scenraview.Options`, telling the host app of right clicks on a design's elements and a flow chart's nodes, such as to open its own menus there.
 - Add default visual, layout, multilingual, light/dark mode and render-check design guidelines to the bundled `scenra` and `scenra-app` skills so the assistant draws cleaner, adaptive interfaces by default.
+- Open a folder of a project that holds Scenra files, such as `design/mobile/`, as a project of its own from the sidebar's **Projects**, drawing the components, messages, pictures and variables it lacks from the project around it, in the editor and `Check` alike, instead of reporting its files as in folders, with `scenraview.Options.OpenProject` opening it where the host chooses, such as in a tab of its own.
 - Fix `scenraview.Still`, and so `Preview` and `Thumbnail`, drawing a view that fills an outlet inside its host instead of alone at the outlet's size and in its look, as the editor does, without first showing it at its device's size.
 
 ## [0.3.0] - 2026-11-24
