@@ -165,10 +165,10 @@ func remarkCard(cx *core.Scope, e *Editor, o remarkOptions) core.Node {
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
 				core.Text{ContentFunc: func() string { return element().Kind + " " + keyLabel(e.cur().doc.Get(), o.path()) }, MaxLines: 1,
-					Style: ui.TypeCaption.Merge(core.Style{FlexShrink: 1}), StyleFunc: ui.Colored(colors.Muted)},
+					Style: ui.TypeCaption.Merge(core.Style{FlexShrink: core.Shrink(1)}), StyleFunc: ui.Colored(colors.Muted)},
 				ui.Spacer{},
 				core.Show{When: func() bool { _, ok := tapping(); return ok }, Then: func(*core.Scope) core.Node {
-					return core.View{TestID: "comment-tap", Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, FlexShrink: 1}, Children: []core.Node{
+					return core.View{TestID: "comment-tap", Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, FlexShrink: core.Shrink(1)}, Children: []core.Node{
 						ui.Icon(lucide.MousePointerClick, 12, colors.Muted),
 						core.Text{ContentFunc: func() string { t, _ := tapping(); return tapLabel(tr, t) }, MaxLines: 1,
 							Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},

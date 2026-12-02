@@ -210,7 +210,7 @@ func tabBar(cx *core.Scope, t *tabs, titleBar bool, settings func()) core.Node {
 	}
 	label := func(text func() string, shown func() bool) core.Node {
 		return core.Text{ContentFunc: text, MaxLines: 1,
-			Style: ui.TypeBody.Merge(core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}),
+			Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}),
 			StyleFunc: func() core.Style {
 				if shown() {
 					return core.Style{Color: colors.Text()}
@@ -222,7 +222,7 @@ func tabBar(cx *core.Scope, t *tabs, titleBar bool, settings func()) core.Node {
 	// A tab takes the pointer from the bar, which drags the window.
 	own := func(n core.Node) core.Node {
 		return core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff},
-			Style: core.Style{MinWidth: core.Pt(0), FlexShrink: 1}, Children: []core.Node{n}}
+			Style: core.Style{MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}, Children: []core.Node{n}}
 	}
 	home := func() bool { return t.shown.Get() == nil }
 	homeTab := own(ui.Press{OnPress: func() { t.shown.Set(nil) }, Label: tr.Home(), TestID: "tab-home", Selected: home, Scale: 1,
@@ -239,7 +239,7 @@ func tabBar(cx *core.Scope, t *tabs, titleBar bool, settings func()) core.Node {
 				ui.Icon(lucide.Folder, 14, colors.Muted),
 				name,
 				core.Show{When: tb.e.Edited, Then: func(*core.Scope) core.Node {
-					return core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 3.5, FlexShrink: 0},
+					return core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 3.5, FlexShrink: core.Shrink(0)},
 						StyleFunc: ui.Filled(colors.Muted), Label: words.For(cx).Edited(), TestID: "tab-edited"}
 				}},
 				ui.Spacer{},
@@ -249,12 +249,12 @@ func tabBar(cx *core.Scope, t *tabs, titleBar bool, settings func()) core.Node {
 	return core.View{TestID: "tabs", Label: tr.Tabs(), Desktop: core.DesktopViewProps{WindowDrag: drag},
 		StyleFunc: func() core.Style {
 			b := bar()
-			return core.Style{Direction: core.Row, AlignItems: core.AlignStretch, FlexShrink: 0,
+			return core.Style{Direction: core.Row, AlignItems: core.AlignStretch, FlexShrink: core.Shrink(0),
 				Height: core.Pt(max(scenraview.HeaderHeight, b.Top)), Padding: core.Edges{Left: b.Left, Right: b.Right + 8},
 				Background: ui.Chrome(cx), Borders: core.Edges{Bottom: 1}, BorderColors: core.EdgeColors{Bottom: colors.Line()}}
 		},
 		Children: []core.Node{homeTab, folders, ui.Spacer{},
-			core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff}, Style: core.Style{FlexShrink: 0, JustifyContent: core.JustifyCenter}, Children: []core.Node{
+			core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff}, Style: core.Style{FlexShrink: core.Shrink(0), JustifyContent: core.JustifyCenter}, Children: []core.Node{
 				ui.IconButton{Icon: lucide.Settings, Label: tr.SettingsTitle(), Size: 28, Tint: colors.Muted, OnPress: settings, TestID: "open-settings"},
 			}}}}
 }

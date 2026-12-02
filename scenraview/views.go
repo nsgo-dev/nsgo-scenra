@@ -107,7 +107,7 @@ func (w Window) Render(cx *core.Scope) core.Node {
 					core.View{Style: ui.FillRest.Merge(through).Merge(core.Style{Direction: core.Row}), Children: []core.Node{
 						core.View{StyleFunc: func() core.Style {
 							if shown() {
-								return core.Style{Direction: core.Row, FlexShrink: 0, Padding: core.Edges{Left: floatGap, Top: floatGap, Bottom: floatGap}}
+								return core.Style{Direction: core.Row, FlexShrink: core.Shrink(0), Padding: core.Edges{Left: floatGap, Top: floatGap, Bottom: floatGap}}
 							}
 							return core.Style{Display: core.DisplayNone}
 						}, Children: []core.Node{floatingCard(cx, colors.Surface, sidebar(cx, e, true))}},

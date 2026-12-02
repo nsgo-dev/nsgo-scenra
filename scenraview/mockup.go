@@ -513,7 +513,7 @@ func screenFrame(cx *core.Scope, f flowfile.File, i int, sel selection) core.Nod
 	sel.screen, sel.scope = i, sel.top(i)
 	kids := elements(cx, f.Screens[i].UI, nil, sel)
 	if f.Kind == flowfile.Component {
-		st := core.Style{FlexShrink: 0, AlignSelf: core.AlignStart, FontSize: 15}
+		st := core.Style{FlexShrink: core.Shrink(0), AlignSelf: core.AlignStart, FontSize: 15}
 		if w != 0 {
 			st.Width = core.Pt(core.Points(w))
 		}
@@ -573,7 +573,7 @@ func screenFrame(cx *core.Scope, f flowfile.File, i int, sel selection) core.Nod
 	if sel.unseen {
 		frameID = ""
 	}
-	return core.View{Class: frame, TestID: frameID, Style: core.Style{Width: core.Pt(core.Points(w)), Height: height, FlexShrink: 0,
+	return core.View{Class: frame, TestID: frameID, Style: core.Style{Width: core.Pt(core.Points(w)), Height: height, FlexShrink: core.Shrink(0),
 		BorderCurve: core.BorderCurveContinuous, Overflow: core.Hidden, FontSize: 15},
 		Children: kids}
 }

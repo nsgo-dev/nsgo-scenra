@@ -136,7 +136,7 @@ func card(cx *core.Scope, n flowfile.Node) core.Node {
 		tile, icon = colors.Muted, lucide.StickyNote
 	}
 	card := uiflow.Card{Title: n.Label, Description: n.Note,
-		Leading: core.View{Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), CornerRadius: 8, FlexShrink: 0,
+		Leading: core.View{Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), CornerRadius: 8, FlexShrink: core.Shrink(0),
 			AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
 			StyleFunc: func() core.Style { return core.Style{Background: tile().Faded(.16)} },
 			Children:  []core.Node{ui.Icon(icon, 16, tile)}}}

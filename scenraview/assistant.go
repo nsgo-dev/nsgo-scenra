@@ -439,7 +439,7 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar bool) core.Node {
 		actions = append(actions, ui.IconButton{Icon: lucide.Settings, Label: tr.Settings(), OnPress: open, TestID: "open-settings"})
 	}
 	header := core.View{Desktop: core.DesktopViewProps{WindowDrag: drag},
-		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexShrink: 0, Borders: core.Edges{Bottom: 1}},
+		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexShrink: core.Shrink(0), Borders: core.Edges{Bottom: 1}},
 		StyleFunc: func() core.Style {
 			bar, _ := chrome(cx, titleBar)
 			return core.Style{Height: core.Pt(max(HeaderHeight, bar.Top)), Padding: core.Edges{Left: 12, Right: 8 + bar.Right},
@@ -527,8 +527,8 @@ func chatPicker(cx *core.Scope, a *assistant) core.Node {
 		name := ui.Textf(func() string { return label(a.m.Conversation(a.agent.Get())) }, 13, ui.Semibold, colors.Text)
 		name.MaxLines = 1
 		name.TestID = "chat-title"
-		name.Style = name.Style.Merge(core.Style{FlexShrink: 1, MinWidth: core.Pt(0)})
-		face := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, MinWidth: core.Pt(0), FlexShrink: 1,
+		name.Style = name.Style.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})
+		face := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1),
 			Padding: core.Symmetric(3, 6), CornerRadius: ui.RadiusControl},
 			StyleFunc: func() core.Style { return core.Style{Hover: &core.Style{Background: ui.Alpha(colors.Text(), .08)}} },
 			Children:  []core.Node{name, ui.Icon(lucide.ChevronDown, 14, colors.Muted)}}

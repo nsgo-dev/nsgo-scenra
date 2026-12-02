@@ -67,30 +67,30 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 	flows := core.NewMemoFunc(cx, func() []entry { return flowEntries(e.files.Get()) }, func(a, b []entry) bool { return false })
 	views := core.NewMemoFunc(cx, func() []entry { return viewEntries(e.files.Get()) }, func(a, b []entry) bool { return false })
 	row := func(cx *core.Scope, en entry, name string) core.Node {
-		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)},
+		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			Children: []core.Node{
 				ui.IconOf(entryIcon(en), 14, colors.Muted),
 				core.Text{Content: name, MaxLines: 1,
-					Style: ui.TypeBody.Merge(core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Text)},
+					Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Text)},
 				core.View{Style: core.Style{FlexGrow: 1}},
 				changeCounts(cx, func() (change, bool) { c, ok := e.changes.Get()[en.path]; return c, ok }),
 			}}
 	}
 	components := ui.SidebarItem{ID: componentsItem, Text: tr.Components(), TestID: "sidebar-components",
-		Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)},
+		Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			Children: []core.Node{
 				ui.IconOf(lucide.LayoutGrid, 14, colors.Muted),
-				core.Text{Content: tr.Components(), MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}),
+				core.Text{Content: tr.Components(), MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}),
 					StyleFunc: ui.Colored(colors.Text)},
 				core.View{Style: core.Style{FlexGrow: 1}},
 				core.Text{ContentFunc: func() string { return strconv.Itoa(len(componentEntries(e.files.Get()))) },
 					Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
 			}}}
 	variables := ui.SidebarItem{ID: variablesItem, Text: tr.Variables(), TestID: "sidebar-variables",
-		Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)},
+		Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			Children: []core.Node{
 				ui.IconOf(lucide.Palette, 14, colors.Muted),
-				core.Text{Content: tr.Variables(), MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}),
+				core.Text{Content: tr.Variables(), MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}),
 					StyleFunc: ui.Colored(colors.Text)},
 				core.View{Style: core.Style{FlexGrow: 1}},
 				core.Text{ContentFunc: func() string { return strconv.Itoa(len(e.assets.Get().variables().Names)) },
@@ -152,10 +152,10 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 			projects := ui.SidebarSection{Title: tr.Projects(), Collapsible: true, TestID: "files-projects"}
 			for _, rel := range nested {
 				projects.Items = append(projects.Items, ui.SidebarItem{ID: projectItem + rel, Text: rel, TestID: "project",
-					Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: 1, MinWidth: core.Pt(0)},
+					Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 						Children: []core.Node{
 							ui.IconOf(lucide.Folder, 14, colors.Muted),
-							core.Text{Content: rel, MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexShrink: 1, MinWidth: core.Pt(0)}),
+							core.Text{Content: rel, MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}),
 								StyleFunc: ui.Colored(colors.Text)},
 						}}})
 			}
@@ -199,7 +199,7 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 		core.Text{Content: tr.NoFolder(), Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
 		ui.Button{Text: tr.OpenFolder(), Icon: lucide.FolderOpen, Variant: ui.ButtonOutline, OnPress: e.OpenFolder, TestID: "sidebar-open-folder"},
 	}}
-	style := core.Style{Width: core.Pt(sidebarWidth), FlexShrink: 0, Padding: core.Edges{Top: 8}}
+	style := core.Style{Width: core.Pt(sidebarWidth), FlexShrink: core.Shrink(0), Padding: core.Edges{Top: 8}}
 	if floating {
 		// A card stacks its content, which must fill the card's height,
 		// not its own, for the files to scroll.
@@ -227,10 +227,10 @@ func changeCounts(cx *core.Scope, of func() (change, bool)) core.Node {
 	count := func(sign string, n func(change) int, color func() core.Color, testID string) core.Node {
 		return core.Show{When: func() bool { c, ok := of(); return ok && n(c) > 0 }, Then: func(*core.Scope) core.Node {
 			return core.Text{ContentFunc: func() string { c, _ := of(); return sign + strconv.Itoa(n(c)) }, TestID: testID,
-				Style: ui.TypeCaption.Merge(core.Style{FlexShrink: 0, FontVariant: core.FontTabularNums}), StyleFunc: ui.Colored(color)}
+				Style: ui.TypeCaption.Merge(core.Style{FlexShrink: core.Shrink(0), FontVariant: core.FontTabularNums}), StyleFunc: ui.Colored(color)}
 		}}
 	}
-	return core.View{Style: core.Style{Direction: core.Row, Gap: 4, FlexShrink: 0}, Children: []core.Node{
+	return core.View{Style: core.Style{Direction: core.Row, Gap: 4, FlexShrink: core.Shrink(0)}, Children: []core.Node{
 		count("+", func(c change) int { return c.added }, colors.Up, "change-added"),
 		count("−", func(c change) int { return c.removed }, colors.Down, "change-removed"),
 	}}
