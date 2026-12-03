@@ -1,7 +1,10 @@
 package scenraview
 
 import (
+	"io/fs"
 	"maps"
+	"path"
+	"path/filepath"
 	"slices"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -26,9 +29,14 @@ const stillName = "\x00still"
 // beside another without opening an Editor, at the size it takes on a
 // canvas of their own. Source that does not parse draws nothing, which
 // Drawable tells.
+//
+// Files, when set, holds the project in place of the local disk, which
+// Still then never reads, such as the files ProjectFiles reads on the
+// machine keeping them: Project is then a path in Files, "" for its top.
 type Still struct {
 	Source  string
 	Project string
+	Files   fs.FS
 	TestID  string
 	Style   core.Style
 }
@@ -66,9 +74,14 @@ func (s Still) Render(cx *core.Scope) core.Node {
 	read := core.NewSignalFunc(cx, project{}, func(a, b project) bool {
 		return a.read == b.read && sameComponents(a.parts, b.parts) && sameAssets(a.pics, b.pics) && sameDesigns(a.docs, b.docs)
 	})
-	if s.Project != "" {
+	reads := s.Project != "" || s.Files != nil
+	if reads {
+		t, root := disk, s.Project
+		if s.Files != nil {
+			t, root = tree{files: s.Files}, path.Clean(filepath.ToSlash(root))
+		}
 		go func() {
-			_, parts, pics, _, docs, _ := scan(s.Project, nil)
+			_, parts, pics, _, docs, _ := t.scan(root, nil)
 			cx.Post(func() { read.Set(project{parts, pics, docs, true}) })
 		}()
 	}
@@ -109,7 +122,7 @@ func (s Still) Render(cx *core.Scope) core.Node {
 			if _, in := f.HostOf(i); !in {
 				return false
 			}
-			if s.Project != "" && !p.read {
+			if reads && !p.read {
 				return true
 			}
 			hops, msg := ds.hosts(place{stillName, i})

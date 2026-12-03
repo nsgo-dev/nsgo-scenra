@@ -190,11 +190,16 @@ func projectDir(dir string) string {
 
 // hasProject says the folder dir has a Scenra file at its top or in its
 // flows, views or components folder.
-func hasProject(dir string) bool {
+func hasProject(dir string) bool { return disk.hasProject(dir) }
+
+func (t tree) hasProject(dir string) bool {
 	for _, sub := range []string{"", flowsDir, viewsDir, flowfile.ComponentsDir} {
-		entries, _ := os.ReadDir(filepath.Join(dir, sub))
+		entries, _ := t.readDir(t.join(dir, sub))
 		for _, en := range entries {
 			if !en.IsDir() && strings.HasSuffix(en.Name(), ".scenra") && !skipped(en.Name()) {
+				if t.found != nil {
+					t.found(t.join(dir, sub, en.Name()))
+				}
 				return true
 			}
 		}
@@ -223,12 +228,16 @@ func nestable(rel string) bool {
 // file is root's own. A scan of root leaves that folder out, as a
 // project of its own.
 func nestedIn(root, rel string) string {
+	return disk.nestedIn(root, rel)
+}
+
+func (t tree) nestedIn(root, rel string) string {
 	dirs := strings.Split(rel, "/")
 	if len(dirs) < 2 || !nestable(rel) {
 		return ""
 	}
 	for i := range len(dirs) - 1 {
-		if dir := strings.Join(dirs[:i+1], "/"); hasProject(filepath.Join(root, filepath.FromSlash(dir))) {
+		if dir := strings.Join(dirs[:i+1], "/"); t.hasProject(t.join(root, dir)) {
 			return dir
 		}
 	}
@@ -238,18 +247,21 @@ func nestedIn(root, rel string) string {
 // parentProject is the folder of the project the project at dir is
 // nested in: the nearest folder above dir holding a project, unless dir
 // is not nestable in it; "" for none.
-func parentProject(dir string) string {
-	if abs, err := filepath.Abs(dir); err == nil {
-		dir = abs
+func parentProject(dir string) string { return disk.parentProject(dir) }
+
+func (t tree) parentProject(dir string) string {
+	dir = t.abs(dir)
+	if t.dir(dir) == dir {
+		return ""
 	}
-	for up := filepath.Dir(dir); ; up = filepath.Dir(up) {
-		if hasProject(up) {
-			if rel, err := filepath.Rel(up, dir); err == nil && nestable(filepath.ToSlash(rel)) {
+	for up := t.dir(dir); ; up = t.dir(up) {
+		if t.hasProject(up) {
+			if rel, ok := t.rel(up, dir); ok && nestable(rel) {
 				return up
 			}
 			return ""
 		}
-		if filepath.Dir(up) == up {
+		if t.dir(up) == up {
 			return ""
 		}
 	}
@@ -258,12 +270,15 @@ func parentProject(dir string) string {
 // scanner reads the files a scan finds, reading again only those that
 // changed since the scan whose files were cache, and keeps what it read
 // in next for the following scan.
-type scanner struct{ cache, next map[string]scanned }
+type scanner struct {
+	tree
+	cache, next map[string]scanned
+}
 
 // read is what the scan reads of the file at p, which parse reads when
 // the cache has no version of it.
 func (s scanner) read(p string, parse func(c *scanned)) scanned {
-	st := stampOf(p)
+	st, _ := s.stat(p)
 	c, ok := s.cache[p]
 	if !ok || c.stamp != st {
 		c = scanned{stamp: st}
@@ -282,13 +297,13 @@ func (s scanner) asset(p, rel string) (asset, bool) {
 	case flowfile.IsAsset(rel):
 		c := s.read(p, func(c *scanned) {
 			if c.stamp.size > 0 && c.stamp.size <= assetLimit {
-				c.data, _ = os.ReadFile(p)
+				c.data, _ = s.readFile(p)
 			}
 		})
 		return asset{stamp: c.stamp, data: c.data}, len(c.data) > 0
 	case flowfile.IsLocale(rel):
 		c := s.read(p, func(c *scanned) {
-			if data, err := os.ReadFile(p); err != nil {
+			if data, err := s.readFile(p); err != nil {
 				c.err = err.Error()
 			} else if c.msgs, err = flowfile.ParseLocale(data); err != nil {
 				c.err = err.Error()
@@ -297,7 +312,7 @@ func (s scanner) asset(p, rel string) (asset, bool) {
 		return asset{stamp: c.stamp, msgs: c.msgs, err: c.err}, true
 	case rel == flowfile.VariablesFile:
 		c := s.read(p, func(c *scanned) {
-			if data, err := os.ReadFile(p); err != nil {
+			if data, err := s.readFile(p); err != nil {
 				c.err = err.Error()
 			} else if c.vars, err = flowfile.ParseVariables(data); err != nil {
 				c.err = err.Error()
@@ -312,7 +327,11 @@ func (s scanner) asset(p, rel string) (asset, bool) {
 // first design, a design's file too and a component's elements.
 func (s scanner) scenra(p string) scanned {
 	return s.read(p, func(c *scanned) {
-		f, err := readFile(p)
+		data, err := s.readFile(p)
+		if err != nil {
+			return
+		}
+		f, err := flowfile.Parse(string(data))
 		if err != nil {
 			return
 		}
@@ -341,15 +360,19 @@ func (s scanner) scenra(p string) scanned {
 // root's project lacks of these it draws from the projects it is nested
 // in.
 func scan(root string, cache map[string]scanned) ([]entry, components, assets, map[string]scanned, designs, []string) {
+	return disk.scan(root, cache)
+}
+
+func (t tree) scan(root string, cache map[string]scanned) ([]entry, components, assets, map[string]scanned, designs, []string) {
 	var out []entry
 	var nested []string
 	parts := components{}
 	docs := designs{}
 	docPaths := map[string]string{}
 	pics := assets{}
-	s := scanner{cache, map[string]scanned{}}
+	s := scanner{t, cache, map[string]scanned{}}
 	seen := 0
-	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	t.walk(root, func(p string, d fs.DirEntry, err error) error {
 		if seen++; seen > scanLimit {
 			return fs.SkipAll
 		}
@@ -362,10 +385,9 @@ func scan(root string, cache map[string]scanned) ([]entry, components, assets, m
 			}
 			return nil
 		}
-		rel, _ := filepath.Rel(root, p)
-		rel = filepath.ToSlash(rel)
+		rel, _ := t.rel(root, p)
 		if d.IsDir() {
-			if nestable(rel) && hasProject(p) {
+			if nestable(rel) && t.hasProject(p) {
 				nested = append(nested, rel)
 				return fs.SkipDir
 			}
@@ -410,9 +432,9 @@ func scan(root string, cache map[string]scanned) ([]entry, components, assets, m
 // beside the desktop's, shares its parent's. Its components keep their
 // paths relative to root.
 func (s scanner) inherit(root string, parts components, pics assets) {
-	for up := parentProject(root); up != ""; up = parentProject(up) {
+	for up := s.parentProject(root); up != ""; up = s.parentProject(up) {
 		for _, sub := range []string{flowfile.ComponentsDir, flowfile.AssetsDir, flowfile.LocalesDir} {
-			filepath.WalkDir(filepath.Join(up, sub), func(p string, d fs.DirEntry, err error) error {
+			s.walk(s.join(up, sub), func(p string, d fs.DirEntry, err error) error {
 				if err != nil || skipped(d.Name()) {
 					if d != nil && d.IsDir() {
 						return fs.SkipDir
@@ -422,8 +444,7 @@ func (s scanner) inherit(root string, parts components, pics assets) {
 				if d.IsDir() {
 					return nil
 				}
-				rel, _ := filepath.Rel(up, p)
-				rel = filepath.ToSlash(rel)
+				rel, _ := s.rel(up, p)
 				if a, ok := s.asset(p, rel); ok {
 					pics.inherit(rel, a)
 					return nil
@@ -433,14 +454,13 @@ func (s scanner) inherit(root string, parts components, pics assets) {
 					return nil
 				}
 				if c := s.scenra(p); c.entry.kind == flowfile.Component {
-					shared, _ := filepath.Rel(root, p)
-					c.part.Path = filepath.ToSlash(shared)
+					c.part.Path, _ = s.rel(root, p)
 					parts[name] = c.part
 				}
 				return nil
 			})
 		}
-		if p := filepath.Join(up, flowfile.VariablesFile); stampOf(p) != (stamp{}) {
+		if p := s.join(up, flowfile.VariablesFile); s.exists(p) {
 			if a, ok := s.asset(p, flowfile.VariablesFile); ok {
 				pics.inherit(flowfile.VariablesFile, a)
 			}
