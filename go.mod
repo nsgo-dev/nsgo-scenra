@@ -1,16 +1,17 @@
 module github.com/oneo-me/nsgo-scenra
 
-go 1.27.3
+go 1.27.4
 
 require (
-	github.com/nsgo-dev/nsgo v0.4.1-nightly.20261201.0.20261202112007-56bd8d3a2e9f
-	github.com/oneo-me/nsgo-agio v0.3.1-0.20261202132438-ecc0519c4148
+	github.com/nsgo-dev/nsgo v0.5.0
+	github.com/oneo-me/nsgo-agio v0.4.0
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/text v0.44.0
 )
 
 require (
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
+	github.com/MoeForge/moejs v0.1.1 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
