@@ -1,0 +1,49 @@
+# Editor
+
+An editor is one folder's tab: the document shown, its history, its conversations and the views drawing them. The user and the agent share it only through the folder's files, so the editor's job is to show those files faithfully, let the user point at parts of them, and tell the agent what it cannot see.
+
+## Tabs and documents
+
+- Each tab is an editor made in a scope of its own, so a folder keeps its document, history and conversations while another shows, and closing the tab ends them.
+- A folder opens in one tab, which opening it again shows. Hidden tabs stay laid out, as canvases and charts must, and only hide.
+- The tabs name the folders, so Scenra leaves out the editor's `Header`.
+- An editor has one document open, so leaving it, for another file, by closing the tab or the window, saves it instead of asking. Undo history goes with it.
+- A file an agent leaves unparsable keeps the last version that parsed, and the server tells the agent why.
+- A file that never parsed shows its error with an offer to ask the agent to fix it, and is never saved over.
+- A recent folder's cover is a design drawn small by `Cover`, so the Home tab tells projects apart without images of its own.
+
+## Canvas
+
+- A design lays out at its device's size or the size its line sets, so agents can change it; a flow lays out at the size its diagram takes.
+- The panes compose NSGo's `camera.View` with their content, since NSGo's zooming scroll views exist only on Apple platforms and its flow diagram has no camera.
+- A file's designs or flows pack in rows, in order and the file's gap apart, where the whole fits a landscape pane at the largest scale.
+- Platforms hit-test views without the camera's transform, so the camera hands the pointer on in content points and the panes find the element from the elements' frames.
+- Elements are named by their paths, which the selection and the server use. A use's elements are hit-tested by keys joining the use's path and theirs, so their taps play while they select the use.
+- The flow pane keeps a diagram per flow index, following the document instead of remounting per file, and the design covers it while a design shows.
+- The chart fits only once a change's batch is over: remounting it, or fitting it while it takes new data, trips NSGo's commit check on macOS.
+
+## Playing and annotating
+
+- A design plays as the app would: a tap opens another design, moving the camera there, and a close returns along the editor's trail of opened designs.
+- Taps are the press of the design, so its card opens where the pointer rests, and pressing selects only elements without a tap, or any with Alt.
+- The tab shown is the pane's state, not the file's, and resets when another file shows. What can be tapped flashes when a design shows or is read again.
+- A comment or a note is an attribute of its element, so it saves with the file and follows the element through edits where paths shift.
+- A comment asks for a change, which the skill tells agents to remove once resolved; a note stays as part of the design.
+- The components page draws each component as its file does, beside its variants, packed per group to waste the least of a landscape pane. Small ones scale up to stay legible.
+- The document stays open beneath the components page, as the flow pane must, and choosing any file leaves the page.
+
+## Agents and the server
+
+- A folder's conversations work in it with Agio's full access, as a design and its flows are made together.
+- Agio persists nothing, so the editor keeps by folder what resumes conversations whose agents started a session. Leaving the folder or closing its tab stops their agents.
+- Editors under the same storage prefix read the kept conversations again before writing them, since each tab keeps only its own folder's.
+- One MCP server serves every tab's agents, so each call names its editor by an ID from the conversation's system prompt. The ID comes from the folder, so a resumed conversation still names it.
+- Agents cannot see the canvas, and NSGo neither lays out nor captures views outside a window. The workspace keeps an unseen layer laying out the folder as the canvas would, and the server reports from those frames.
+- `Check` tells hosts without an editor the server's problems of a folder or file, and so never how designs lay out.
+- Classes NSGo does not know reach the agent through the server, since a design is a draft of a few primitives shaped by Tailwind CSS classes rather than ready-made controls.
+
+## Git and icons
+
+- The sidebar shows each file's changed lines by running the user's Git, so Scenra reads no repository itself.
+- The scan runs Git every few seconds, since commits change its answer without changing files, and never takes locks the user's Git commands need.
+- `flowfile` names icons by their Lucide names, or older ones it maps to them, as it cannot import NSGo. Run `go generate` after updating NSGo to regenerate the lists.

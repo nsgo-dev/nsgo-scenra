@@ -20,6 +20,11 @@ jobs:
       - name: Check out
         uses: actions/checkout@v5
 
+      - name: Check changelog fragments
+        run: |
+          left=$(find changelog.d -maxdepth 1 -type f -name '*.md' ! -name README.md -exec basename {} \; | tr '\n' ' ')
+          [ -z "$left" ] || { echo "Uncollected changelog fragments: $left"; exit 1; }
+
       - name: Extract release notes
         run: |
           version="${GITHUB_REF_NAME#v}"

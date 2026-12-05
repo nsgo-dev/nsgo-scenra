@@ -1,8 +1,9 @@
 <p align="center">
-  <img src="cmd/scenra/assets/Icon.png" alt="Scenra" width="128">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/banner/en-dark.webp">
+    <img src=".github/banner/en-light.webp" alt="Scenra: design app screens and flows with an AI assistant" width="100%">
+  </picture>
 </p>
-
-<h1 align="center">Scenra</h1>
 
 <p align="center">
   <strong>English</strong> |
@@ -30,21 +31,13 @@ Scenra is a coined word: *scene*, the screens an app is made of, joined by *-ra*
 
 ## Features
 
-- Scenra works in a folder: the left lists its Scenra files, each holding designs or flow charts, the windows and screens kept at the folder's top and grouped by names such as `Orders/Detail` under the components, a Flows group holding the flows of `flows/` and a Views group holding the pages of `views/` that fill those windows, the file you choose shows beside it, and the conversation runs the window's height on the right; ⌘B hides both sides to give the canvas the whole window. ⌘1 shows the canvas at its actual size, ⌘2 fits it to the window, and ⌘+ and ⌘- zoom in and out. In a Git repository, each file shows the lines it added and removed since the last commit.
-- A screen shows what happens on it in its own design, through taps, outlets and notes; flows in `flows/` are workflows of their own, such as checkout, named for what they do rather than for a screen.
-- Each folder opens in a tab of its own, with its own conversations, beside the Home tab, which shows the folders opened lately, each by one of its designs. Choosing another file saves the one shown, as does ⌘S, closing a tab (⌘W) saves its file, and the tabs and their files reopen at the next start.
-- Phone, tablet and desktop designs are drawn from boxes, texts, icons, images and SVG shaped by Tailwind CSS classes, so a draft can look like anything; zoom, pan and select its elements as in the flow charts.
-- The assistant is a coding agent you have installed, such as Claude Code, Codex, pi or CodeBuddy Code: it asks what it needs, then writes and makes the folder's files as the Scenra skill teaches, and each redraws as it writes.
-- Designs play as the app would: pressing an element opens another screen, closes the one shown or switches tabs, and a tab bar marks the screen shown. A screen can fill a window's content area, so playing the window swaps only its content and its sidebar stays.
-- Resting the pointer on an element shows its comment and note: a comment asks the assistant for a change, and a note records what the design cannot show.
-- The assistant works on what you select, resolves your comments, keeps the notes true, and works in the open folder, so it can chart how the code there works.
-- Sending a message saves your changes; while the assistant works the files stay as it leaves them, and each of its turns undoes as one step.
-- Pieces screens share, such as a tab bar, are components in the folder's `components/`, which designs draw with `use`, so changing one changes every screen; as with Figma's instances, a use can pick the component's variants, change the texts, icons, styles and taps of the elements its component names, and fill the slots it leaves with elements of its own, components inside included. The sidebar lists screens of each platform, flows, views and components in icon tabs, each grouped by their names.
-- Pictures a design shows live in the folder's `assets/`, where the assistant copies the ones you give it, and images name them with `src="assets/…"`.
-- A design's words can live in the folder's `locales/`, a catalog per language named as NSGo's are, such as `en.yaml` and `zh-Hans.yaml`; texts name their messages with `key=`, and show in Scenra's language.
-- Colors, lengths and fonts designs share live in the folder's `variables.yaml`, as Figma's variables: classes name them as `bg-brand` or `p-(--gutter)`, values are CSS such as `calc()`, `color-mix()` and relative colors, and modes such as brands or densities, beside light and dark, show on any design, element or component with `mode=`. **Variables** in the sidebar lists their values in light and dark in the modes you pick.
-- Designs are plain-text `.scenra` files you can read, diff and edit by hand.
-- Runs on macOS, Windows and Linux, in English and Simplified Chinese.
+- Work in a folder, in a tab of its own: the sidebar lists its screens by platform, its flows, views and components, and each file's Git changes.
+- Draw phone, tablet and desktop designs from boxes, texts, icons, images and SVG shaped by Tailwind CSS classes, so a draft can look like anything.
+- Talk to a coding agent you already use, such as Claude Code, Codex, pi or CodeBuddy Code; it asks what it needs, then writes the files as they redraw.
+- Select elements, leave comments for the assistant to resolve and notes for what a design cannot show; each assistant turn undoes as one step.
+- Play designs as the app would: taps open, close and switch screens, and a screen can fill a window's content area.
+- Share components with variants, overrides and slots, pictures in `assets/`, words in `locales/` catalogs and variables with modes in `variables.yaml`.
+- Keep designs and flow charts as plain-text `.scenra` files on macOS, Windows and Linux, in English and Simplified Chinese.
 
 ## Install
 
@@ -73,11 +66,12 @@ On macOS, `.scenra` files open with the app from the Finder; on Windows and Linu
 
 ## Getting started
 
-1. Install and sign in to a coding agent such as [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex); **Settings**, the gear at the end of the title bar (⌘,), shows the agents Scenra found and turns them or their models on or off, and under **Conversation titles** takes a model behind an OpenAI-compatible API, which names each new conversation from its first message.
-2. Open a folder (⌘O), such as a project's, which the assistant works in, or `examples/coffee-shop` to start from an example; it opens in a new tab, and again from **Recent** on the Home tab.
-3. Describe an app or a process in the assistant, such as "Design the sign-in screen of a coffee shop app" or "Chart how we handle an order".
-4. Answer its questions and watch it make and draw the designs and flows; pick one in the list on the left.
-5. Start another conversation with ⌘N; new conversations keep the agent, model and settings chosen last.
+1. Install and sign in to a coding agent such as [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex); **Settings** (⌘,) shows the agents Scenra found.
+2. Optionally set an OpenAI-compatible model under **Settings** → **Conversation titles** to name new conversations.
+3. Open a folder (⌘O), such as a project's, which the assistant works in, or `examples/coffee-shop` to start from an example; it opens in a new tab, and again from **Recent** on the Home tab.
+4. Describe an app or a process in the assistant, such as "Design the sign-in screen of a coffee shop app" or "Chart how we handle an order".
+5. Answer its questions and watch it make and draw the designs and flows; pick one in the list on the left.
+6. Start another conversation with ⌘N; new conversations keep the agent, model and settings chosen last.
 
 The [`flowfile` package comment](flowfile/) describes the file format.
 
@@ -87,7 +81,11 @@ Release builds send anonymous usage statistics to Umami: how often and how long 
 
 ## Use in your app
 
-`scenraview` gives other NSGo apps Scenra's editor for `.scenra` files: an `Editor` of a folder and the file shown, and views of it, the `Window` as Scenra shows it, or a `Header`, `Sidebar`, `Workspace` and `Assistant` to lay out themselves. The assistant runs the agents of an [Agio](https://github.com/oneo-me/nsgo-agio) backend; give them the skill in `cmd/scenra/resources/skills/scenra`, which teaches the format, `scenra-app` beside it, which teaches the `Server`, and the `Server` that tells them what the user sees, which tells several editors apart by the ID each conversation's instructions give. `Cover` draws a project small, as Scenra's recent folders show, and `Still` and `Showcase` draw a file or a project's components as the editor does, without editing, on a canvas of the app's own.
+`scenraview` gives other NSGo apps Scenra's editor for `.scenra` files: an `Editor` of a folder, shown whole by `Window` or laid out from `Header`, `Sidebar`, `Workspace` and `Assistant`.
+
+- The assistant runs the agents of an [Agio](https://github.com/oneo-me/nsgo-agio) backend. Give them the `Server` and the skills in `cmd/scenra/resources/skills/`: `scenra` teaches the format, `scenra-app` the server.
+- `Still`, `Showcase`, `Cover`, `Preview` and `Thumbnail` draw files, components and projects read-only on a canvas of the app's own.
+- `Check` reports a folder's problems without an editor, such as for an agent's check tool.
 
 ```sh
 go get github.com/oneo-me/nsgo-scenra
@@ -116,7 +114,7 @@ go tool nsgo test           # tests, headless against a scripted agent
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [AGENTS.md](AGENTS.md) for the rules contributors follow.
 
-See [CHANGELOG.md](CHANGELOG.md) for changes.
+See [GitHub Releases](https://github.com/oneo-me/nsgo-scenra/releases) for changes.
 
 ## License
 
