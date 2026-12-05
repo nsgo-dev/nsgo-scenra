@@ -39,8 +39,8 @@ func TestTheComponentsShowTogether(t *testing.T) {
 	})
 	app, e := startEditor(t)
 	openPath(t, app, e, filepath.Join(dir, "home.scenra"))
-	app.WaitFor("id:sidebar-components", 5*time.Second)
-	app.Press("id:sidebar-components")
+	app.WaitUntil(5*time.Second, e.HasComponents)
+	app.Post(e.ShowComponents)
 	app.WaitFor("id:showcase >> text:Orders", time.Second)
 	if got := shownName(app); got != "Components" {
 		t.Fatalf("the header names %q", got)
@@ -98,7 +98,7 @@ func TestTheComponentsShowTogether(t *testing.T) {
 		t.Fatal("the components still show")
 	}
 	// Pressing a component only shows it.
-	app.Press("id:sidebar-components")
+	app.Post(e.ShowComponents)
 	app.WaitFor("id:showcase-tab-bar", time.Second)
 	app.PressAt("id:showcase-camera-pointer", showcasePoint(app, "tab-bar"))
 	app.Advance(time.Second)

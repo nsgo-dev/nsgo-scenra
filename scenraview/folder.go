@@ -188,6 +188,20 @@ func projectDir(dir string) string {
 	return dir
 }
 
+// projectRoot is the folder of the project at sub, relative to the
+// project of the folder dir with slashes, that one for "" or when sub no
+// longer holds a project.
+func projectRoot(dir, sub string) string {
+	root := projectDir(dir)
+	if sub == "" {
+		return root
+	}
+	if p := filepath.Join(root, filepath.FromSlash(sub)); hasProject(p) {
+		return p
+	}
+	return root
+}
+
 // hasProject says the folder dir has a Scenra file at its top or in its
 // flows, views or components folder.
 func hasProject(dir string) bool { return disk.hasProject(dir) }
@@ -264,6 +278,68 @@ func (t tree) parentProject(dir string) string {
 		if t.dir(up) == up {
 			return ""
 		}
+	}
+}
+
+// projectsIn is the folders of the projects nested in the project at
+// root, and of those nested in them, relative to root with slashes, each
+// before those nested in it, so the editor can switch between them.
+func projectsIn(root string) []string { return disk.projectsIn(root) }
+
+func (t tree) projectsIn(root string) []string {
+	var out []string
+	seen := 0
+	var in func(dir, prefix string)
+	in = func(dir, prefix string) {
+		var found []string
+		t.walk(dir, func(p string, d fs.DirEntry, err error) error {
+			if seen++; seen > scanLimit {
+				return fs.SkipAll
+			}
+			if p == dir || err != nil || !d.IsDir() {
+				return nil
+			}
+			rel, _ := t.rel(dir, p)
+			if !nestable(rel) {
+				return fs.SkipDir
+			}
+			if t.hasProject(p) {
+				found = append(found, rel)
+				return fs.SkipDir
+			}
+			return nil
+		})
+		for _, rel := range found {
+			out = append(out, prefix+rel)
+			in(t.join(dir, rel), prefix+rel+"/")
+		}
+	}
+	in(root, "")
+	return out
+}
+
+// projectHolding is the folder, relative to the project at root with
+// slashes, of the project holding the file at path: "" for root's own,
+// or that of a project nested in it, however deep; false when path is
+// outside root.
+func projectHolding(root, path string) (string, bool) {
+	rel, err := filepath.Rel(root, path)
+	if err != nil || !filepath.IsLocal(rel) {
+		return "", false
+	}
+	rel = filepath.ToSlash(rel)
+	var out string
+	for {
+		sub := nestedIn(root, rel)
+		if sub == "" {
+			return out, true
+		}
+		if out != "" {
+			out += "/"
+		}
+		out += sub
+		root = filepath.Join(root, filepath.FromSlash(sub))
+		rel = strings.TrimPrefix(rel, sub+"/")
 	}
 }
 
@@ -417,22 +493,49 @@ func (t tree) scan(root string, cache map[string]scanned) ([]entry, components, 
 		}
 		return nil
 	})
-	s.inherit(root, parts, pics)
+	s.inherit(root, parts, pics, docs, docPaths)
 	for name, f := range docs {
 		if _, taken := parts[name]; !taken && len(f.Screens) > 0 && flowfile.ValidComponentName(name) {
 			parts[name] = flowfile.Part{Path: docPaths[name], UI: f.Screens[0].UI}
 		}
 	}
+	// The views a project shares fill the outlets of the screens of the
+	// projects nested in it, which their in= names.
+	for _, rel := range nested {
+		entries, _ := t.readDir(t.join(root, rel))
+		for _, en := range entries {
+			name, ok := strings.CutSuffix(en.Name(), ".scenra")
+			if _, taken := docs[name]; en.IsDir() || !ok || taken || skipped(en.Name()) {
+				continue
+			}
+			if c := s.scenra(t.join(root, rel, en.Name())); c.file != nil {
+				docs[name] = *c.file
+			}
+		}
+	}
 	return out, parts, pics, s.next, docs, nested
 }
 
-// inherit gives the project at root the components, pictures, messages
-// and variables it lacks of its own from the projects it is nested in,
-// the nearest first, so a project of a folder, such as a phone app's
-// beside the desktop's, shares its parent's. Its components keep their
-// paths relative to root.
-func (s scanner) inherit(root string, parts components, pics assets) {
+// inherit gives the project at root the components, views, pictures,
+// messages and variables it lacks of its own from the projects it is
+// nested in, the nearest first, so a project of a folder, such as a
+// phone app's beside the desktop's, keeps only its screens and shares
+// the rest. Its components and views keep their paths relative to root
+// in parts and paths, which docs, the files of designs, are drawn from.
+func (s scanner) inherit(root string, parts components, pics assets, docs designs, paths map[string]string) {
 	for up := s.parentProject(root); up != ""; up = s.parentProject(up) {
+		entries, _ := s.readDir(s.join(up, viewsDir))
+		for _, en := range entries {
+			name, ok := strings.CutSuffix(en.Name(), ".scenra")
+			if _, taken := docs[name]; en.IsDir() || !ok || taken || skipped(en.Name()) {
+				continue
+			}
+			p := s.join(up, viewsDir, en.Name())
+			if c := s.scenra(p); c.file != nil {
+				docs[name] = *c.file
+				paths[name], _ = s.rel(root, p)
+			}
+		}
 		for _, sub := range []string{flowfile.ComponentsDir, flowfile.AssetsDir, flowfile.LocalesDir} {
 			s.walk(s.join(up, sub), func(p string, d fs.DirEntry, err error) error {
 				if err != nil || skipped(d.Name()) {
@@ -480,9 +583,15 @@ func (e *Editor) scanNow() {
 // dir, found and what Git says changed in them, and opens those the
 // agent made in its turn: a component only when it made nothing else, so
 // the screen using it shows.
-func (e *Editor) scannedFiles(dir, root string, files []entry, nested []string, parts components, docs designs, pics assets, diffs changes, first bool) {
-	if e.folder.GetUntracked() != dir {
+func (e *Editor) scannedFiles(dir, sub, root string, files []entry, nested []string, tabs []sideTab, parts components, docs designs, pics assets, diffs changes, first bool) {
+	if e.folder.GetUntracked() != dir || e.project.GetUntracked() != sub {
 		return
+	}
+	if tabs != nil {
+		e.takeTabs(tabs)
+		if e.project.GetUntracked() != sub {
+			return
+		}
 	}
 	// A project the folder only now has, or no longer has, opens no
 	// files.
@@ -568,9 +677,6 @@ type fileGroup struct {
 func groupFiles(files []entry) []fileGroup {
 	groups := map[string][]entry{}
 	for _, f := range files {
-		if strings.Contains(f.path, "/") {
-			continue
-		}
 		g, _ := groupOf(f.title())
 		groups[g] = append(groups[g], f)
 	}

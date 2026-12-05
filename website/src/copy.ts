@@ -245,7 +245,7 @@ const en = {
       {
         value: 'components/ · views/',
         title: 'What screens share',
-        body: 'Components are drawn together under Components; views fill the outlets of their windows and play inside them.',
+        body: 'Screens, flows, views and components each have a tab, grouped by name; views fill the outlets of their windows and play inside them.',
       },
       {
         value: 'flows/ · assets/',
@@ -542,7 +542,7 @@ const zh: typeof en = {
       {
         value: 'components/ · views/',
         title: '界面共享的部分',
-        body: '组件在“组件”中集中展示；子视图填充窗口的出口，在窗口里演示。',
+        body: '界面、流程、子视图和组件各占一个标签，按名称分组；子视图填充窗口的出口，在窗口里演示。',
       },
       {
         value: 'flows/ · assets/',

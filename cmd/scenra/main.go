@@ -70,8 +70,6 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 			Remember: "editor",
 			OnSend:   stats.sent,
 			Folder:   dir,
-			// A project nested in the folder opens in a tab of its own.
-			OpenProject: func(dir string) { t.openFolder(dir) },
 		})
 		if srv != nil {
 			srv.Attach(e)
@@ -305,7 +303,6 @@ func menu(cx *core.Scope, t *tabs, settings func()) []desktop.MenuItem {
 			{Label: w.ZoomOut(), Shortcut: "mod+-", Disabled: home, OnSelect: do((*scenraview.Editor).ZoomOut)},
 			{Separator: true},
 			{Label: w.HidePanels(), Shortcut: "mod+b", Checkable: true, Checked: is((*scenraview.Editor).PanelsHidden), Disabled: home, OnSelect: do((*scenraview.Editor).TogglePanels)},
-			{Label: w.Components(), Shortcut: "mod+shift+k", Disabled: !is((*scenraview.Editor).HasComponents), OnSelect: do((*scenraview.Editor).ShowComponents)},
 			{Label: w.Variables(), Disabled: !is((*scenraview.Editor).HasVariables), OnSelect: do((*scenraview.Editor).ShowVariables)},
 			{Label: w.HideOutlines(), Checkable: true, Checked: is((*scenraview.Editor).OutlinesHidden), Disabled: home, OnSelect: do((*scenraview.Editor).ToggleOutlines)},
 			{Separator: true},

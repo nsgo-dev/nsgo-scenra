@@ -56,6 +56,13 @@ showTaps: Show What Can Be Tapped and Notes
 flows: Flows
 views: Views
 projects: Projects
+screens: Screens
+flowsEmpty: No flows yet.
+viewsEmpty: No views yet.
+componentsNone: No components yet.
+desktopScreens: Desktop
+phoneScreens: Phone
+tabletScreens: Tablet
 components: Components
 componentsEmpty: The components of this folder's components folder show here together.
 componentDefault: Default

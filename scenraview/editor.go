@@ -55,11 +55,6 @@ type Options struct {
 	// elsewhere on the canvas are not heard.
 	OnElementMenu func(ElementMenuEvent)
 	OnNodeMenu    func(NodeMenuEvent)
-	// OpenProject, when set, opens the folder of a project nested in the
-	// open one, which the sidebar lists, as an app showing an editor per
-	// folder opens it beside this one; without it the editor opens the
-	// folder in place of its own.
-	OpenProject func(dir string)
 }
 
 // ElementMenuEvent is a secondary click on the element at Path of the
@@ -127,21 +122,29 @@ type Editor struct {
 	cx   *core.Scope
 	opts Options
 	// folder is the open folder, "" before one is, which the assistant
-	// works in, and root the project in it, the folder or its design
-	// folder; files are the Scenra files found in root, parts the
+	// works in, and root the project shown, the folder's own, in it or
+	// its design folder, or one nested in that, whose folder relative to
+	// it with slashes is project, "" for the folder's own; tab is the key
+	// of the sidebar's tab shown, of the tabs; files are the Scenra files found in root, parts the
 	// components among them, designs the files of designs, by name, and
 	// assets the pictures of its assets folder; changes are what Git says
 	// changed in its files; nested are the folders of the projects nested
-	// in root's, relative to it with slashes, which open apart.
+	// in root's, relative to it with slashes.
 	folder  *core.Signal[string]
 	root    *core.Signal[string]
+	project *core.Signal[string]
+	tab     *core.Signal[string]
+	tabs    *core.Signal[[]sideTab]
 	files   *core.Signal[[]entry]
 	nested  *core.Signal[[]string]
-	parts   *core.Signal[components]
-	designs *core.Signal[designs]
-	assets  *core.Signal[assets]
-	changes *core.Signal[changes]
-	active  *core.Signal[*document]
+	// lastShown is the file each tab, by its key, showed when another
+	// was shown, which showing it again shows.
+	lastShown map[string]string
+	parts     *core.Signal[components]
+	designs   *core.Signal[designs]
+	assets    *core.Signal[assets]
+	changes   *core.Signal[changes]
+	active    *core.Signal[*document]
 	// blank stands for the document shown while none is open.
 	blank *document
 	// page is the page of the folder shown in place of the document,
@@ -180,11 +183,12 @@ type Editor struct {
 	probe   *core.Signal[*probe]
 	probes  []*probe
 	probing int
-	// scanning is the folder the scan reads, shared with its goroutine,
-	// and rescan asks it to read the folder now.
-	mu       sync.Mutex
-	scanning string
-	rescan   chan struct{}
+	// scanning is the folder the scan reads and sub the project in it
+	// shown, shared with its goroutine, and rescan asks it to read the
+	// folder now.
+	mu            sync.Mutex
+	scanning, sub string
+	rescan        chan struct{}
 }
 
 // New is an editor with no folder open, or with the one opts.Remember
@@ -194,7 +198,7 @@ func New(cx *core.Scope, opts Options) *Editor {
 	if toasts == nil {
 		toasts = ui.NewToaster(cx)
 	}
-	e := &Editor{cx: cx, opts: opts, folder: core.NewSignal(cx, ""), root: core.NewSignal(cx, ""), files: core.NewSignalFunc(cx, []entry(nil), slices.Equal[[]entry]), nested: core.NewSignalFunc(cx, []string(nil), slices.Equal[[]string]),
+	e := &Editor{cx: cx, opts: opts, folder: core.NewSignal(cx, ""), root: core.NewSignal(cx, ""), project: core.NewSignal(cx, ""), tab: core.NewSignal(cx, screensTab("")), tabs: core.NewSignalFunc(cx, []sideTab(nil), slices.Equal[[]sideTab]), files: core.NewSignalFunc(cx, []entry(nil), slices.Equal[[]entry]), nested: core.NewSignalFunc(cx, []string(nil), slices.Equal[[]string]),
 		parts: core.NewSignalFunc(cx, components(nil), sameComponents), designs: core.NewSignalFunc(cx, designs(nil), sameDesigns), assets: core.NewSignalFunc(cx, assets(nil), sameAssets),
 		changes: core.NewSignalFunc(cx, changes(nil), sameChanges),
 		active:  core.NewSignal[*document](cx, nil),
@@ -286,9 +290,10 @@ func (e *Editor) restore(folderKey, fileKey string) {
 	}
 	e.setFolder(dir)
 	path, _ := st.GetItem(fileKey)
-	if path == "" || !e.inside(path) {
+	if path == "" || e.tabOf(path) == "" {
 		return
 	}
+	e.follow(path)
 	if d, err := e.load(path); err == nil {
 		e.active.Set(d)
 	}
@@ -374,8 +379,11 @@ func (e *Editor) inside(path string) bool {
 }
 
 // rel is path relative to the open project, with slashes.
-func (e *Editor) rel(path string) string {
-	rel, err := filepath.Rel(e.root.GetUntracked(), path)
+func (e *Editor) rel(path string) string { return e.relTo(e.root.GetUntracked(), path) }
+
+// relTo is path relative to dir, with slashes.
+func (e *Editor) relTo(dir, path string) string {
+	rel, err := filepath.Rel(dir, path)
 	if err != nil {
 		return path
 	}
@@ -389,11 +397,15 @@ func (e *Editor) setFolder(dir string) {
 		dir = abs
 	}
 	e.mu.Lock()
-	e.scanning = dir
+	e.scanning, e.sub = dir, ""
 	e.mu.Unlock()
+	e.lastShown = nil
 	e.cx.Batch(func() {
 		e.folder.Set(dir)
 		e.root.Set(projectDir(dir))
+		e.project.Set("")
+		e.tab.Set(screensTab(""))
+		e.tabs.Set(nil)
 		e.files.Set(nil)
 		e.nested.Set(nil)
 		e.parts.Set(nil)
@@ -423,15 +435,35 @@ func (e *Editor) openFolder(dir string) bool {
 	return true
 }
 
-// openProject opens the folder of the project nested in the open one at
-// rel, relative to it with slashes.
-func (e *Editor) openProject(rel string) {
-	dir := filepath.Join(e.root.GetUntracked(), filepath.FromSlash(rel))
-	if e.opts.OpenProject != nil {
-		e.opts.OpenProject(dir)
-		return
+// setProject shows the project at sub, relative to the open folder's
+// own with slashes, "" for that one, in place of the project shown,
+// whose files the scan then finds.
+func (e *Editor) setProject(sub string) {
+	e.mu.Lock()
+	e.sub = sub
+	e.mu.Unlock()
+	e.cx.Batch(func() {
+		e.project.Set(sub)
+		e.root.Set(projectRoot(e.folder.GetUntracked(), sub))
+		e.files.Set(nil)
+		e.nested.Set(nil)
+		e.parts.Set(nil)
+		e.designs.Set(nil)
+		e.assets.Set(nil)
+		e.changes.Set(nil)
+	})
+	e.scanNow()
+}
+
+// projectOf is the folder, relative to the open folder's own project with
+// slashes, of the project holding the file at path: "" for that one's,
+// or one nested in it; false when path is in none.
+func (e *Editor) projectOf(path string) (string, bool) {
+	dir := e.folder.GetUntracked()
+	if dir == "" || path == "" {
+		return "", false
 	}
-	e.openFolder(dir)
+	return projectHolding(projectDir(dir), path)
 }
 
 // OpenFolder asks for a folder and opens it.
@@ -475,10 +507,11 @@ func (e *Editor) OpenPath(path string) error {
 	if err != nil {
 		return err
 	}
-	if e.inside(path) || e.openFolder(ProjectOf(path)) {
-		e.trail = nil
-		e.openDoc(d)
+	if _, ok := e.projectOf(path); !ok && !e.openFolder(ProjectOf(path)) {
+		return nil
 	}
+	e.trail = nil
+	e.openDoc(d)
 	return nil
 }
 
@@ -503,7 +536,12 @@ func (e *Editor) openDoc(d *document) {
 	if e.shown().path == d.path || !e.SaveChanges() {
 		return
 	}
-	e.show(d)
+	// A file of another tab, such as a shared view a tap opens, shows
+	// that tab.
+	e.cx.Batch(func() {
+		e.follow(d.path)
+		e.show(d)
+	})
 }
 
 // designName is the name of the file of designs at path, which taps open
@@ -522,6 +560,33 @@ func (e *Editor) designFile(name string) string {
 		return top
 	}
 	return viewPath(name)
+}
+
+// designPath is the path of the file of designs named name: the project
+// shown's own, else a view of a project it is nested in, which it shares,
+// else a screen of a project nested in it, which its views fill.
+func (e *Editor) designPath(name string) string {
+	root := e.root.GetUntracked()
+	own := filepath.Join(root, filepath.FromSlash(e.designFile(name)))
+	if _, err := os.Stat(own); err == nil {
+		return own
+	}
+	for up := parentProject(root); up != ""; up = parentProject(up) {
+		if p := filepath.Join(up, filepath.FromSlash(viewPath(name))); fileExists(p) {
+			return p
+		}
+	}
+	for _, rel := range e.nested.GetUntracked() {
+		if p := filepath.Join(root, filepath.FromSlash(rel), name+".scenra"); fileExists(p) {
+			return p
+		}
+	}
+	return own
+}
+
+func fileExists(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && !info.IsDir()
 }
 
 // tapOpen shows the design t opens, as a tap in the design at index
@@ -545,7 +610,7 @@ func (e *Editor) tapOpen(t flowfile.Tap, screen int) {
 		e.focusOn(id)
 		return
 	}
-	path := filepath.Join(e.root.GetUntracked(), filepath.FromSlash(e.designFile(name)))
+	path := e.designPath(name)
 	d, err := e.load(path)
 	if err == nil && d.broken.GetUntracked() == "" {
 		if _, ok := d.doc.GetUntracked().Screen(id); !ok {
@@ -778,13 +843,17 @@ func (e *Editor) Empty() bool { return e.empty() }
 func (e *Editor) Name() string { return e.cur().name() }
 func (e *Editor) Path() string { return e.cur().path }
 
-// Contains says path is in the open folder's project, where OpenPath
-// shows a file without opening another folder.
+// Contains says path is in the open folder's project or one nested in
+// it, where OpenPath shows a file without opening another folder.
 func (e *Editor) Contains(path string) bool {
 	if abs, err := filepath.Abs(path); err == nil {
 		path = abs
 	}
-	return e.root.Get() != "" && e.inside(path)
+	if e.root.Get() == "" {
+		return false
+	}
+	_, ok := e.projectOf(path)
+	return ok
 }
 
 // Title is the name the document shown gives itself, or else its file

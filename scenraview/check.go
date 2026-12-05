@@ -28,7 +28,7 @@ func Check(path string) (string, error) {
 		dir = ProjectOf(path)
 	}
 	root := projectDir(dir)
-	found, parts, pics, _, _, nested := scan(root, nil)
+	found, parts, pics, _, docs, nested := scan(root, nil)
 	var files []fileView
 	for _, en := range found {
 		files = append(files, fileViewOf(root, en))
@@ -55,7 +55,7 @@ func Check(path string) (string, error) {
 		keep = func(f fileView) bool { return f.path == rel }
 		fmt.Fprintf(&b, "%s is %s of the project in %s; the paths below are relative to it.\n", path, rel, root)
 	}
-	if p := problems(files, parts, pics, keep); p != "" {
+	if p := problems(files, parts, pics, docs, keep); p != "" {
 		b.WriteString(p)
 	} else {
 		b.WriteString("No problems found.\n")

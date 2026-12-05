@@ -108,21 +108,24 @@ func TestShowsTheFolderInGroups(t *testing.T) {
 	if got := app.Find("id:header >> id:folder-name").Text; got != filepath.Base(dir) {
 		t.Fatalf("the header names the folder %q", got)
 	}
-	if got := fileNames(app); !slices.Equal(got, []string{"Shop/Pay", "A/B/Deep", "broken", "home", "plan", "Shopping cart"}) {
+	if got := fileNames(app); !slices.Equal(got, []string{"A/B/Deep", "broken", "home", "plan", "Shopping cart"}) {
 		t.Fatalf("the sidebar lists %v", got)
 	}
-	// A name's group holds a design, while flows stay in their own group
-	// at the top whatever their names.
+	// A name's group holds a design, while flows list in a tab of their
+	// own, grouped by their names too.
 	app.Find("id:group-Shop >> label:Shopping cart")
-	app.Find("id:files-flows >> label:Shop/Pay")
+	app.Press("id:tab-flows")
+	app.WaitFor("id:group-Shop >> label:Pay", time.Second)
+	app.Press("id:tab-screens")
+	app.WaitFor("id:files >> label:plan", time.Second)
 	// Files in folders are not the project's: a folder holding Scenra
-	// files is a project of its own, listed to open apart.
+	// files is a project of its own, which the sidebar's tabs switch to.
 	for _, name := range []string{"old", "secret", "pkg", "notes", "empty", "cart"} {
 		if app.Exists("id:files >> label:" + name) {
 			t.Errorf("the sidebar shows %s", name)
 		}
 	}
-	app.Find("id:files-projects >> label:screens")
+	app.Find("id:tab-screens-screens")
 	// Choosing a file shows it in place of the one shown.
 	app.Press("id:files >> label:plan")
 	app.WaitFor("flow >> label:Research", time.Second)
@@ -185,7 +188,7 @@ func TestAFolderWithoutAProjectOpensItsDesignFolder(t *testing.T) {
 	app, e := startEditor(t)
 	openPath(t, app, e, dir)
 	app.WaitFor("id:files >> label:home", time.Second)
-	if got := fileNames(app); !slices.Equal(got, []string{"start", "home", "settings"}) {
+	if got := fileNames(app); !slices.Equal(got, []string{"home", "settings"}) {
 		t.Fatalf("the sidebar lists %v", got)
 	}
 	if got := core.Untracked(e.cx, e.Folder); got != dir {
@@ -300,8 +303,10 @@ func TestAFlowOpensFromTheFlowsGroupAlone(t *testing.T) {
 	app, e := startEditor(t)
 	openPath(t, app, e, filepath.Join(dir, "checkout.scenra"))
 	// A flow named as a design is still a workflow of its own, opened
-	// only from the Flows group.
-	app.Press("id:files-flows >> label:checkout")
+	// only from the Flows tab.
+	app.Press("id:tab-flows")
+	app.WaitFor("id:files >> label:checkout", time.Second)
+	app.Press("id:files >> label:checkout")
 	app.Settle()
 	if got := e.rel(e.cur().path); got != "flows/checkout.scenra" {
 		t.Fatalf("the Flows group opened %q", got)
@@ -607,43 +612,58 @@ func TestADesignIsDrawnAtTheSizeItSets(t *testing.T) {
 	app.WaitUntil(5*time.Second, func() bool { return app.Find("id:design").Frame.Size.Width == 600 })
 }
 
-func TestTheSidebarKeepsFlowsUnderTheComponents(t *testing.T) {
+func TestTheSidebarListsEachKindInATab(t *testing.T) {
 	dir := folderOfFiles(t, map[string]string{
 		"sign-in.scenra": "design\n", "flows/sign-in.scenra": "flow name=\"Sign in\"\n", "flows/about.scenra": "flow\n",
-		"about.scenra": "design\n", "components/card.scenra": "component\n", "views/general.scenra": "design name=\"Settings/General\" in=\"about#content\"\n",
+		"about.scenra": "design\n", "components/card.scenra": "component name=\"Cards/Card\"\n", "views/general.scenra": "design name=\"Settings/General\" in=\"about#content\"\n",
 	})
 	app, e := startEditor(t)
 	openPath(t, app, e, dir)
 	app.WaitFor("id:files >> label:sign-in", time.Second)
-	if got := fileNames(app); !slices.Equal(got, []string{"about", "Sign in", "Settings/General", "about", "sign-in"}) {
-		t.Fatalf("the sidebar lists %v", got)
+	if got := fileNames(app); !slices.Equal(got, []string{"about", "sign-in"}) {
+		t.Fatalf("the screens tab lists %v", got)
 	}
-	components, flows := app.Find("id:sidebar-components").Bounds(), app.Find("id:files-flows").Bounds()
-	views, designs := app.Find("id:files-views").Bounds(), app.Find("id:files >> label:sign-in").Bounds()
-	if components.Origin.Y >= flows.Origin.Y || flows.Origin.Y >= views.Origin.Y || views.Origin.Y >= designs.Origin.Y {
-		t.Fatalf("the components at %v, the flows group at %v, the views at %v and the designs at %v are out of order", components, flows, views, designs)
+	var keys []string
+	for _, v := range app.Query("id:sidebar-tabs >> role:tab") {
+		keys = append(keys, v.Props.TestID)
 	}
-	// A view opens from its group, by its whole name.
-	app.Press("id:files-views >> label:Settings/General")
+	if !slices.Equal(keys, []string{"tab-screens", "tab-flows", "tab-views", "tab-components"}) {
+		t.Fatalf("the tabs are %v", keys)
+	}
+	// A view opens from its tab, under the group its name gives it.
+	app.Press("id:tab-views")
+	app.Press("id:group-Settings >> label:General")
 	app.Settle()
 	if got := e.rel(e.cur().path); got != "views/general.scenra" {
-		t.Fatalf("the Views group opened %q", got)
+		t.Fatalf("the views tab opened %q", got)
 	}
-	app.Find("id:files-flows >> label:Sign in")
+	// A component opens as a file of its own.
+	app.Press("id:tab-components")
+	app.Press("id:group-Cards >> label:Card")
+	app.Settle()
+	if got := e.rel(e.cur().path); got != "components/card.scenra" {
+		t.Fatalf("the components tab opened %q", got)
+	}
+	app.Press("id:tab-flows")
+	app.WaitFor("id:files >> label:Sign in", time.Second)
+	// A screen opened shows its tab.
+	if err := e.OpenPath(filepath.Join(dir, "about.scenra")); err != nil {
+		t.Fatal(err)
+	}
+	app.WaitUntil(time.Second, func() bool { return e.tab.GetUntracked() == screensTab("") })
 }
 
 func TestTheSidebarSpacesItsGroupsEvenly(t *testing.T) {
 	dir := folderOfFiles(t, map[string]string{
-		"pay.scenra": "design name=\"Shop/Pay\"\n", "settings.scenra": "design name=\"Me/Settings\"\n",
-		"flows/about.scenra": "flow\n", "components/card.scenra": "component\n",
+		"pay.scenra": "design name=\"Shop/Pay\"\n", "settings.scenra": "design name=\"Me/Settings\"\n", "home.scenra": "design\n",
 	})
 	app, e := startEditor(t)
 	openPath(t, app, e, dir)
 	app.WaitFor("id:group-Shop", time.Second)
-	flows, me, shop := app.Find("id:files-flows").Bounds(), app.Find("id:group-Me").Bounds(), app.Find("id:group-Shop").Bounds()
+	top, me, shop := app.Find("id:files-top").Bounds(), app.Find("id:group-Me").Bounds(), app.Find("id:group-Shop").Bounds()
 	after := func(a, b core.Bounds) core.Points { return b.Origin.Y - a.Origin.Y - a.Size.Height }
-	if gap, between := after(flows, me), after(me, shop); gap != between {
-		t.Fatalf("the flows group sits %v above the designs, whose groups sit %v apart", gap, between)
+	if gap, between := after(top, me), after(me, shop); gap != between {
+		t.Fatalf("the ungrouped designs sit %v above the groups, which sit %v apart", gap, between)
 	}
 }
 
@@ -1161,6 +1181,7 @@ func TestTheHostHearsSecondaryClicksOnElementsAndNodes(t *testing.T) {
 		t.Fatalf("the click selected %q", got)
 	}
 
+	app.Press("id:tab-flows")
 	app.Press("id:files >> label:pay")
 	app.WaitFor("flow >> label:Charge card", time.Second)
 	app.WaitUntil(5*time.Second, func() bool { return e.chart(0).Ready() })

@@ -106,6 +106,9 @@ func TestTheVariablesShowOnAPageOfTheirOwn(t *testing.T) {
 	})
 	app, e := startEditor(t)
 	openPath(t, app, e, filepath.Join(dir, "home.scenra"))
+	// The variables show atop the components.
+	app.WaitFor("id:tab-components", 5*time.Second)
+	app.Press("id:tab-components")
 	app.WaitFor("id:sidebar-variables", 5*time.Second)
 	app.Press("id:sidebar-variables")
 	app.WaitFor("id:variables >> id:variable-brand", time.Second)
@@ -131,6 +134,8 @@ func TestTheVariablesShowOnAPageOfTheirOwn(t *testing.T) {
 	app.Press("id:variables-axis-density >> text:compact")
 	app.WaitFor("id:variable-space-sm-light >> text:4px", time.Second)
 	// Choosing a file shows it again.
+	app.Press("id:tab-screens")
+	app.WaitFor("id:files >> label:home", time.Second)
 	app.Press("id:files >> label:home")
 	app.WaitForGone("id:variables", time.Second)
 }

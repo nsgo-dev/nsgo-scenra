@@ -2,8 +2,8 @@ package scenraview
 
 import (
 	"path/filepath"
+	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
@@ -43,29 +43,18 @@ func entryIcon(en entry) func() *core.SVG {
 	return lucide.FileX
 }
 
-// componentsItem and variablesItem are the sidebar's IDs of the rows
-// showing the components together and the variables, which no file's
-// path can be.
-const (
-	componentsItem = "\x00components"
-	variablesItem  = "\x00variables"
-)
+// variablesItem is the sidebar's ID of the row showing the variables,
+// which no file's path can be.
+const variablesItem = "\x00variables"
 
-// projectItem prefixes the sidebar's IDs of the rows of the projects
-// nested in the open one, which no file's path can start with.
-const projectItem = "\x00project:"
-
-// sidebar is a row showing the open folder's components together, which
-// the list leaves out, over its flows and its views in groups of their
-// own and its other designs in the groups their names give them; in
-// which choosing a file shows it, with the lines Git says each changed;
-// or, while no folder is open, a way to open one.
+// sidebar is the tabs of the open folder's kinds of files over the files
+// of the tab shown, in the groups their names give them, in which
+// choosing a file shows it, with the lines Git says each changed; or,
+// while no folder is open, a way to open one.
 func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
-	groups := core.NewMemoFunc(cx, func() []fileGroup { return groupFiles(e.files.Get()) }, func(a, b []fileGroup) bool { return false })
-	flows := core.NewMemoFunc(cx, func() []entry { return flowEntries(e.files.Get()) }, func(a, b []entry) bool { return false })
-	views := core.NewMemoFunc(cx, func() []entry { return viewEntries(e.files.Get()) }, func(a, b []entry) bool { return false })
+	groups := core.NewMemoFunc(cx, func() []fileGroup { return groupFiles(tabFiles(e.tab.Get(), e.files.Get())) }, func(a, b []fileGroup) bool { return false })
 	row := func(cx *core.Scope, en entry, name string) core.Node {
 		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			Children: []core.Node{
@@ -76,16 +65,6 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 				changeCounts(cx, func() (change, bool) { c, ok := e.changes.Get()[en.path]; return c, ok }),
 			}}
 	}
-	components := ui.SidebarItem{ID: componentsItem, Text: tr.Components(), TestID: "sidebar-components",
-		Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
-			Children: []core.Node{
-				ui.IconOf(lucide.LayoutGrid, 14, colors.Muted),
-				core.Text{Content: tr.Components(), MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}),
-					StyleFunc: ui.Colored(colors.Text)},
-				core.View{Style: core.Style{FlexGrow: 1}},
-				core.Text{ContentFunc: func() string { return strconv.Itoa(len(componentEntries(e.files.Get()))) },
-					Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
-			}}}
 	variables := ui.SidebarItem{ID: variablesItem, Text: tr.Variables(), TestID: "sidebar-variables",
 		Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			Children: []core.Node{
@@ -96,21 +75,21 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 				core.Text{ContentFunc: func() string { return strconv.Itoa(len(e.assets.Get().variables().Names)) },
 					Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
 			}}}
+	// The variables show atop the components, or atop the folder's own
+	// files when it has none.
+	showsVariables := func() bool {
+		if !e.HasVariables() {
+			return false
+		}
+		key := e.tab.Get()
+		return key == tabComponents || tabProject(key) == "" && !slices.ContainsFunc(e.tabs.Get(), func(t sideTab) bool { return t.key == tabComponents })
+	}
 	sections := func() []ui.SidebarSection {
 		gs := groups.Get()
-		fs := flows.Get()
-		vs := views.Get()
-		// whole lists files by their whole names, as flows and views are
-		// in no groups of their own.
-		whole := func(s ui.SidebarSection, files []entry) ui.SidebarSection {
-			for _, en := range files {
-				s.Items = append(s.Items, ui.SidebarItem{ID: en.path, Text: en.title(), TestID: "file", Content: row(cx, en, en.title())})
-			}
-			return s
-		}
-		flowSection := whole(ui.SidebarSection{Title: tr.Flows(), Collapsible: true, TestID: "files-flows"}, fs)
-		viewSection := whole(ui.SidebarSection{Title: tr.Views(), Collapsible: true, TestID: "files-views"}, vs)
 		out := []ui.SidebarSection{{TestID: "files-top"}}
+		if showsVariables() {
+			out[0].Items = append(out[0].Items, variables)
+		}
 		for _, g := range gs {
 			var items []ui.SidebarItem
 			for _, en := range g.files {
@@ -123,56 +102,30 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 			}
 			out = append(out, ui.SidebarSection{Title: g.name, Items: items, Collapsible: true, TestID: "group-" + g.name})
 		}
-		if len(out[0].Items) == 0 && len(gs) == 0 && len(fs) == 0 && len(vs) == 0 && !e.HasComponents() && !e.HasVariables() && len(e.nested.Get()) == 0 {
-			out[0].Note = core.Text{Content: tr.FilesEmpty(), Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)}
+		if len(out) == 1 && len(out[0].Items) == 0 {
+			note := tr.FilesEmpty()
+			switch e.tab.Get() {
+			case tabFlows:
+				note = tr.FlowsEmpty()
+			case tabViews:
+				note = tr.ViewsEmpty()
+			case tabComponents:
+				note = tr.ComponentsNone()
+			}
+			out[0].Note = core.Text{Content: note, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)}
 		}
 		// An empty section would still take the gap between sections.
 		if len(out[0].Items) == 0 && out[0].Note == nil {
 			out = out[1:]
 		}
-		var head []ui.SidebarSection
-		var pages []ui.SidebarItem
-		if e.HasComponents() {
-			pages = append(pages, components)
-		}
-		if e.HasVariables() {
-			pages = append(pages, variables)
-		}
-		if len(pages) > 0 {
-			head = append(head, ui.SidebarSection{TestID: "files-components", Items: pages})
-		}
-		if len(fs) > 0 {
-			head = append(head, flowSection)
-		}
-		if len(vs) > 0 {
-			head = append(head, viewSection)
-		}
-		out = append(head, out...)
-		if nested := e.nested.Get(); len(nested) > 0 {
-			projects := ui.SidebarSection{Title: tr.Projects(), Collapsible: true, TestID: "files-projects"}
-			for _, rel := range nested {
-				projects.Items = append(projects.Items, ui.SidebarItem{ID: projectItem + rel, Text: rel, TestID: "project",
-					Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
-						Children: []core.Node{
-							ui.IconOf(lucide.Folder, 14, colors.Muted),
-							core.Text{Content: rel, MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}),
-								StyleFunc: ui.Colored(colors.Text)},
-						}}})
-			}
-			out = append(out, projects)
-		}
 		return out
 	}
-	// The list marks the file shown, the variables while they show, or the
-	// components while they or one of them show, and choosing a file
-	// shows it.
+	// The list marks the file shown or the variables while they show, and
+	// choosing a file shows it.
 	selected := func() string {
 		d := e.cur()
 		if e.page.Get() == pageVariables {
 			return variablesItem
-		}
-		if e.page.Get() == pageComponents || d != e.blank && isComponentFile(e.rel(d.path)) {
-			return componentsItem
 		}
 		if d == e.blank {
 			return ""
@@ -180,21 +133,16 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 		return e.rel(d.path)
 	}
 	choose := func(id string) {
-		switch id {
-		case componentsItem:
-			e.ShowComponents()
-			return
-		case variablesItem:
+		if id == variablesItem {
 			e.ShowVariables()
-			return
-		}
-		if rel, ok := strings.CutPrefix(id, projectItem); ok {
-			e.openProject(rel)
 			return
 		}
 		e.open(filepath.Join(e.root.GetUntracked(), filepath.FromSlash(id)))
 	}
-	files := ui.Sidebar{TestID: "files", SectionsFunc: sections, Selected: selected, OnSelect: choose}
+	files := core.View{Style: ui.FillRest, Children: []core.Node{
+		sideTabs(cx, e),
+		ui.Sidebar{TestID: "files", SectionsFunc: sections, Selected: selected, OnSelect: choose},
+	}}
 	noFolder := core.View{Style: core.Style{Padding: core.Symmetric(8, 12), Gap: 10}, Children: []core.Node{
 		core.Text{Content: tr.NoFolder(), Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
 		ui.Button{Text: tr.OpenFolder(), Icon: lucide.FolderOpen, Variant: ui.ButtonOutline, OnPress: e.OpenFolder, TestID: "sidebar-open-folder"},

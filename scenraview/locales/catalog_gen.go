@@ -124,6 +124,13 @@ const (
 	textFlows
 	textViews
 	textProjects
+	textScreens
+	textFlowsEmpty
+	textViewsEmpty
+	textComponentsNone
+	textDesktopScreens
+	textPhoneScreens
+	textTabletScreens
 	textComponents
 	textComponentsEmpty
 	textComponentDefault
@@ -185,6 +192,13 @@ var keyOfText = [numTexts]string{
 	"flows",
 	"views",
 	"projects",
+	"screens",
+	"flowsEmpty",
+	"viewsEmpty",
+	"componentsNone",
+	"desktopScreens",
+	"phoneScreens",
+	"tabletScreens",
 	"components",
 	"componentsEmpty",
 	"componentDefault",
@@ -244,6 +258,13 @@ var textsEn = i18n.NewTexts(""+
 	"Flows"+
 	"Views"+
 	"Projects"+
+	"Screens"+
+	"No flows yet."+
+	"No views yet."+
+	"No components yet."+
+	"Desktop"+
+	"Phone"+
+	"Tablet"+
 	"Components"+
 	"The components of this folder's components folder show here together."+
 	"Default"+
@@ -300,6 +321,13 @@ var textsEn = i18n.NewTexts(""+
 		5,
 		5,
 		8,
+		7,
+		13,
+		13,
+		18,
+		7,
+		5,
+		6,
 		10,
 		69,
 		7,
@@ -358,7 +386,14 @@ var textsZhHans = i18n.NewTexts(""+
 	"显示可点击的区域和备注"+
 	"流程"+
 	"子视图"+
-	"子项目"+
+	"项目"+
+	"界面"+
+	"还没有流程。"+
+	"还没有子视图。"+
+	"还没有组件。"+
+	"桌面"+
+	"手机"+
+	"平板"+
 	"组件"+
 	"此文件夹 components 中的组件会在这里一起展示。"+
 	"默认"+
@@ -414,7 +449,14 @@ var textsZhHans = i18n.NewTexts(""+
 		33,
 		6,
 		9,
-		9,
+		6,
+		6,
+		18,
+		21,
+		18,
+		6,
+		6,
+		6,
 		6,
 		63,
 		6,
@@ -1137,6 +1179,55 @@ func Projects(cx *core.Scope) string { return For(cx).Projects() }
 
 // Projects is the package's Projects in the language of msgs.
 func (msgs Messages) Projects() string { return msgs.text(textProjects) }
+
+// Screens says "Screens"
+// in the language the app shows under cx.
+func Screens(cx *core.Scope) string { return For(cx).Screens() }
+
+// Screens is the package's Screens in the language of msgs.
+func (msgs Messages) Screens() string { return msgs.text(textScreens) }
+
+// FlowsEmpty says "No flows yet."
+// in the language the app shows under cx.
+func FlowsEmpty(cx *core.Scope) string { return For(cx).FlowsEmpty() }
+
+// FlowsEmpty is the package's FlowsEmpty in the language of msgs.
+func (msgs Messages) FlowsEmpty() string { return msgs.text(textFlowsEmpty) }
+
+// ViewsEmpty says "No views yet."
+// in the language the app shows under cx.
+func ViewsEmpty(cx *core.Scope) string { return For(cx).ViewsEmpty() }
+
+// ViewsEmpty is the package's ViewsEmpty in the language of msgs.
+func (msgs Messages) ViewsEmpty() string { return msgs.text(textViewsEmpty) }
+
+// ComponentsNone says "No components yet."
+// in the language the app shows under cx.
+func ComponentsNone(cx *core.Scope) string { return For(cx).ComponentsNone() }
+
+// ComponentsNone is the package's ComponentsNone in the language of msgs.
+func (msgs Messages) ComponentsNone() string { return msgs.text(textComponentsNone) }
+
+// DesktopScreens says "Desktop"
+// in the language the app shows under cx.
+func DesktopScreens(cx *core.Scope) string { return For(cx).DesktopScreens() }
+
+// DesktopScreens is the package's DesktopScreens in the language of msgs.
+func (msgs Messages) DesktopScreens() string { return msgs.text(textDesktopScreens) }
+
+// PhoneScreens says "Phone"
+// in the language the app shows under cx.
+func PhoneScreens(cx *core.Scope) string { return For(cx).PhoneScreens() }
+
+// PhoneScreens is the package's PhoneScreens in the language of msgs.
+func (msgs Messages) PhoneScreens() string { return msgs.text(textPhoneScreens) }
+
+// TabletScreens says "Tablet"
+// in the language the app shows under cx.
+func TabletScreens(cx *core.Scope) string { return For(cx).TabletScreens() }
+
+// TabletScreens is the package's TabletScreens in the language of msgs.
+func (msgs Messages) TabletScreens() string { return msgs.text(textTabletScreens) }
 
 // Components says "Components"
 // in the language the app shows under cx.

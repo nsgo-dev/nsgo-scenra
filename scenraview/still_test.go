@@ -148,8 +148,8 @@ func TestShowcaseDrawsAProjectsComponentsAsTheEditorDoes(t *testing.T) {
 	still.Advance(time.Second)
 	app, e := startEditor(t)
 	openPath(t, app, e, filepath.Join(dir, "home.scenra"))
-	app.WaitFor("id:sidebar-components", 5*time.Second)
-	app.Press("id:sidebar-components")
+	app.WaitUntil(5*time.Second, e.HasComponents)
+	app.Post(e.ShowComponents)
 	app.WaitFor("id:showcase-tab-bar", 5*time.Second)
 	app.Advance(time.Second)
 	if got, want := still.Find("id:still >> id:showcase").Frame.Size, app.Find("id:showcase").Frame.Size; got != want {

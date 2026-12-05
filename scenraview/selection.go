@@ -3,6 +3,8 @@ package scenraview
 import (
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -41,12 +43,15 @@ const (
 // files notes says, the files that do not parse, the components missing
 // or used in a loop, the pictures missing and the classes that draw
 // nothing.
-func view(dir, root string, nested []string, files []fileView, parts components, pics assets, notes string) string {
+func view(dir, root string, nested []string, files []fileView, parts components, pics assets, shared designs, notes string) string {
 	var b strings.Builder
-	if root == dir {
+	switch root {
+	case dir:
 		fmt.Fprintf(&b, "The open folder is %s; the paths below are relative to it.\n", dir)
-	} else {
+	case projectDir(dir):
 		fmt.Fprintf(&b, "The open folder is %s, whose Scenra files are in %s, as it has none of its own; the paths below are relative to %[2]s.\n", dir, root)
+	default:
+		fmt.Fprintf(&b, "The open folder is %s; the user is looking at the project in %s, nested in the folder's own, and the paths below are relative to it.\n", dir, root)
 	}
 	b.WriteString(nesting(root, nested))
 	if len(files) == 0 {
@@ -128,7 +133,7 @@ func view(dir, root string, nested []string, files []fileView, parts components,
 		}
 		return out
 	})
-	b.WriteString(problems(files, parts, pics, func(fileView) bool { return true }))
+	b.WriteString(problems(files, parts, pics, shared, func(fileView) bool { return true }))
 	return b.String()
 }
 
@@ -138,10 +143,19 @@ func view(dir, root string, nested []string, files []fileView, parts components,
 func nesting(root string, nested []string) string {
 	var b strings.Builder
 	if up := parentProject(root); up != "" {
-		fmt.Fprintf(&b, "Its project is nested in the project in %s, whose components, pictures, messages and variables it draws where it has none of its own.\n", up)
+		fmt.Fprintf(&b, "Its project is nested in the project in %s, whose components, views, pictures, messages and variables it draws where it has none of its own.\n", up)
+		var own []string
+		for _, name := range append(slices.Clone(ownFolders), flowfile.VariablesFile) {
+			if _, err := os.Stat(filepath.Join(root, name)); err == nil {
+				own = append(own, name)
+			}
+		}
+		if len(own) > 0 {
+			fmt.Fprintf(&b, "A nested project keeps only its screens at its top: move its %s into those at the top of %s, which it shares.\n", strings.Join(own, ", "), up)
+		}
 	}
 	if len(nested) > 0 {
-		fmt.Fprintf(&b, "Projects nested in it, in their own folders, which open apart and draw from it the components, pictures, messages and variables they lack: %s.\n", strings.Join(nested, ", "))
+		fmt.Fprintf(&b, "Projects nested in it, in their own folders, which the user switches to apart and which draw from it the components, views, pictures, messages and variables they lack: %s.\n", strings.Join(nested, ", "))
 	}
 	return b.String()
 }
@@ -149,8 +163,10 @@ func nesting(root string, nested []string) string {
 // problems tells the problems of the Scenra files of a project, files,
 // whose components are parts and pictures pics, a section each: those
 // of the files keep says, though every file counts in finding them, or
-// nothing when they have none.
-func problems(files []fileView, parts components, pics assets, keep func(fileView) bool) string {
+// nothing when they have none. The designs of shared not among files,
+// the views of the projects it is nested in and the screens of those
+// nested in it, are taps' and in='s too.
+func problems(files []fileView, parts components, pics assets, shared designs, keep func(fileView) bool) string {
 	var b strings.Builder
 	section := func(title string, line func(f fileView) []string) {
 		var lines []string
@@ -184,6 +200,18 @@ func problems(files []fileView, parts components, pics assets, keep func(fileVie
 		if name, ok := designNameOf(f.path); ok && f.file.Kind == flowfile.Design {
 			if _, taken := docs[name]; !taken || !strings.Contains(f.path, "/") {
 				docs[name] = f.file
+			}
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(shared)) {
+		if _, taken := docs[name]; taken {
+			continue
+		}
+		docs[name] = shared[name]
+		opens = append(opens, name)
+		for _, s := range shared[name].Screens {
+			if s.ID != "" {
+				opens = append(opens, name+"#"+s.ID)
 			}
 		}
 	}

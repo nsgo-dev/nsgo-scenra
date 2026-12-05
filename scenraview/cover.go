@@ -34,6 +34,10 @@ func (c Cover) Render(cx *core.Scope) core.Node {
 	read := core.NewSignalFunc(cx, project{}, func(a, b project) bool { return false })
 	go func() {
 		root := projectDir(c.Folder)
+		// The file shown last may be a nested project's.
+		if sub, ok := projectHolding(root, c.File); ok && c.File != "" {
+			root = filepath.Join(root, filepath.FromSlash(sub))
+		}
 		entries, parts, pics, _, _, _ := scan(root, nil)
 		if f, ok := coverFile(root, c.File, entries); ok {
 			cx.Post(func() { read.Set(project{f, parts, pics}) })
