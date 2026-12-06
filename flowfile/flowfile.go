@@ -50,6 +50,7 @@
 //	design in="main#content"         # fills main.scenra's outlet content
 //	design mode="tea compact"        # modes of variables.yaml; see VariablesFile
 //	design class="bg-zinc-50 rounded-none border-0"   # its frame's look
+//	design key=orderDetail           # named by a message of locales/, such as "Orders/Detail"
 //
 //	component width=fill preview=360 backdrop="bg-muted > bg-black/5"   # in components/tab-bar.scenra
 //	box class="group flex-row border-t border-border px-2 pt-2 pb-7 selected:bg-muted"
@@ -95,10 +96,11 @@
 // give it an ID, needed once a file holds several, and a name the editor
 // shows; the first's names the file, in the group before its /, such
 // as name="Orders/Detail", which the editor lists it under, as groups do
-// not nest, and the
-// first line may set the gap in points the editor lays the file's designs
-// or flows out apart. A file holds one component. A design is one element a line, and a box holds
-// the lines up to its end. The interface is a few
+// not nest. Its key= names a message of the catalogs holding the name in
+// each language, which shows in place of name=, as a text's key does.
+// The first line may set the gap in points the editor lays the file's
+// designs or flows out apart. A file holds one component. A design is one
+// element a line, and a box holds the lines up to its end. The interface is a few
 // primitives, listed in Elements, each shaped by Tailwind CSS classes, so
 // a design can look like anything rather than like the controls of one
 // toolkit. A design is drawn at its device's size unless its line
@@ -183,10 +185,12 @@ type Edge struct {
 }
 
 // Flow is a flow chart of a file: the ID the editor names it by, needed
-// once a file holds several, the name it shows it by, its direction,
+// once a file holds several, the name it shows it by, or the message Key
+// names in the language shown, its direction,
 // nodes and edges. Node IDs are unique in their flow.
 type Flow struct {
 	ID, Name  string
+	Key       string
 	Direction Direction
 	Nodes     []Node
 	Edges     []Edge

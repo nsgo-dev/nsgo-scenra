@@ -74,3 +74,25 @@ func TestTextsNameMessagesByKey(t *testing.T) {
 		}
 	}
 }
+
+func TestDesignsAndFlowsNameMessagesByKey(t *testing.T) {
+	for _, src := range []string{
+		"design home name=\"Home\" key=homeTitle device=tablet\n",
+		"component key=back\n",
+		"flow pay name=\"Pay\" key=pay direction=right\n",
+	} {
+		f, err := Parse(src)
+		if err != nil {
+			t.Fatalf("%q: %v", src, err)
+		}
+		if f.TitleKey() == "" {
+			t.Errorf("%q has no key", src)
+		}
+		if got := f.Format(); got != src {
+			t.Errorf("%q formats as %q", src, got)
+		}
+	}
+	if _, err := Parse("design key=a-b\n"); err == nil || !strings.Contains(err.Error(), "not a message key") {
+		t.Fatalf("a bad key: %v", err)
+	}
+}

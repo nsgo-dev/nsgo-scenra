@@ -293,10 +293,17 @@ func problems(files []fileView, parts components, pics assets, shared designs, k
 		}
 		return out
 	})
-	section("Texts naming messages the catalogs lack:", func(f fileView) []string {
-		var out []string
+	section("Names and texts naming messages the catalogs lack:", func(f fileView) []string {
+		var keys [][]string
 		for _, s := range f.file.Screens {
-			for _, p := range keyProblems(s.UI, s.Variants, pics) {
+			keys = append(keys, screenKeys(s))
+		}
+		for _, d := range f.file.Flows {
+			keys = append(keys, []string{d.Key})
+		}
+		var out []string
+		for _, k := range keys {
+			for _, p := range keyProblems(slices.DeleteFunc(k, func(s string) bool { return s == "" }), pics) {
 				out = append(out, f.path+": "+p)
 			}
 		}

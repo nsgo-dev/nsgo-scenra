@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base/camera"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
@@ -255,7 +256,7 @@ func groupHeading(cx *core.Scope, text string, at core.Point, width core.Points,
 func showcaseBoard(cx *core.Scope, files func() []entry, parts func() components, pics func() assets, bare func() bool, zoom func() float64,
 	empty core.Node, testID string) core.Node {
 	colors := ui.ColorsOf(cx)
-	entries := core.NewMemoFunc(cx, func() []entry { return componentEntries(files()) }, slices.Equal[[]entry])
+	entries := core.NewMemoFunc(cx, func() []entry { return componentEntries(localized(files(), pics(), i18n.Language(cx))) }, slices.Equal[[]entry])
 	look := core.NewMemoFunc(cx, func() lookOf { return lookOf{parts: parts(), assets: pics()} },
 		func(a, b lookOf) bool { return sameComponents(a.parts, b.parts) && sameAssets(a.assets, b.assets) })
 	// measured are the sizes the components laid out at, by index.

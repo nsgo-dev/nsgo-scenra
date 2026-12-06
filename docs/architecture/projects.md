@@ -6,7 +6,7 @@ A Scenra project is a folder an agent grows file by file. Everything a design na
 
 - A file holds designs or flows, never both. Screens or flows seen together, such as a screen's states, share a file.
 - Once a file holds several designs or flows, each has an ID that taps, the selection and the server name it by. Element and node keys put that index before their paths.
-- A file's first line may give it a display name, so the agent titles files in the user's language while their paths, which links rely on, stay short.
+- A file's first line may give it a display name, or name a message of the catalogs holding one per language, so files read in the user's language while their paths, which links rely on, stay short.
 - The first line may also set the gap the editor packs the file's designs apart by, which the agent picks to suit their sizes.
 
 ## Layout

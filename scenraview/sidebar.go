@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
@@ -54,7 +55,9 @@ const variablesItem = "\x00variables"
 func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
-	groups := core.NewMemoFunc(cx, func() []fileGroup { return groupFiles(tabFiles(e.tab.Get(), e.files.Get())) }, func(a, b []fileGroup) bool { return false })
+	groups := core.NewMemoFunc(cx, func() []fileGroup {
+		return groupFiles(localized(tabFiles(e.tab.Get(), e.files.Get()), e.assets.Get(), i18n.Language(cx)))
+	}, func(a, b []fileGroup) bool { return false })
 	row := func(cx *core.Scope, en entry, name string) core.Node {
 		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			Children: []core.Node{

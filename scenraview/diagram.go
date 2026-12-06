@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base/camera"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 	uiflow "github.com/nsgo-dev/nsgo/ui/flow"
@@ -168,11 +169,12 @@ func card(cx *core.Scope, n flowfile.Node) core.Node {
 }
 
 // flowBoard draws the flows of doc, each the diagram chart keeps for its
-// index, packed as flowLayout places them and under its name when there
-// are several, the names the same size on screen at zoom; wire gives a
-// diagram what it does beyond showing. It returns the board and where
+// index, packed as flowLayout places them and under its name, or the
+// message of pics its key names, when there are several, the names the
+// same size on screen at zoom; wire gives a diagram what it does beyond
+// showing. It returns the board and where
 // each flow is, which a pane hands the pointer by.
-func flowBoard(cx *core.Scope, doc func() flowfile.File, chart func(i int) *uiflow.State, zoom func() float64,
+func flowBoard(cx *core.Scope, doc func() flowfile.File, pics func() assets, chart func(i int) *uiflow.State, zoom func() float64,
 	wire func(i int, origin func() core.Point, d *uiflow.Diagram), testID string) (core.Node, func() ([]core.Point, core.Size)) {
 	// A chart's size tracks nothing until its diagram mounts, so the
 	// diagrams' own layouts tell the board to measure them again.
@@ -200,7 +202,7 @@ func flowBoard(cx *core.Scope, doc func() flowfile.File, chart func(i int) *uifl
 					if i >= len(f.Flows) {
 						return core.Group{}
 					}
-					name := f.Flows[i].Name
+					name := pics().named(i18n.Language(cx), f.Flows[i].Key, f.Flows[i].Name)
 					if name == "" {
 						name = f.Flows[i].ID
 					}
@@ -276,7 +278,7 @@ func flowPane(cx *core.Scope, e *Editor) core.Node {
 			return ""
 		}
 	}
-	board, layout := flowBoard(cx, doc, e.chart, e.camera.Zoom, func(i int, origin func() core.Point, d *uiflow.Diagram) {
+	board, layout := flowBoard(cx, doc, e.assets.Get, e.chart, e.camera.Zoom, func(i int, origin func() core.Point, d *uiflow.Diagram) {
 		d.Camera, d.Origin, d.Selected = e.camera, origin, selectedIn(i)
 		d.OnSelect = func(id string) {
 			if id == "" {

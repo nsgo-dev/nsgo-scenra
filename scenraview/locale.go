@@ -84,6 +84,25 @@ func (a assets) say(shown, key, text string) string {
 	return key
 }
 
+// named is the name a design, component or flow shows by in the language
+// shown: the message its key names, as a text's, else its name.
+func (a assets) named(shown, key, name string) string {
+	if key == "" {
+		return name
+	}
+	return a.say(shown, key, name)
+}
+
+// localized are files under the names their keys give them in the
+// language shown, which the lists group and sort them by.
+func localized(files []entry, a assets, shown string) []entry {
+	out := slices.Clone(files)
+	for i, en := range out {
+		out[i].name = a.named(shown, en.key, en.name)
+	}
+	return out
+}
+
 // localeProblems are what is wrong with the catalogs of a project's
 // locales folder: names that are no language and files that do not read.
 func localeProblems(pics assets) []string {
@@ -101,15 +120,23 @@ func localeProblems(pics assets) []string {
 	return out
 }
 
-// keyProblems are what is wrong with the message keys els and the
-// variants vars name: keys of a project without catalogs, and keys some
-// catalog lacks.
-func keyProblems(els []flowfile.Element, vars []flowfile.Variant, pics assets) []string {
-	all := els
-	for _, v := range vars {
+// screenKeys are the message keys a design or component names: its own,
+// naming it, and those of its elements and variants.
+func screenKeys(s flowfile.Screen) []string {
+	all := s.UI
+	for _, v := range s.Variants {
 		all = append(all, v.Use(""))
 	}
 	keys := flowfile.Keys(all)
+	if s.Key != "" && !slices.Contains(keys, s.Key) {
+		keys = append([]string{s.Key}, keys...)
+	}
+	return keys
+}
+
+// keyProblems are what is wrong with the message keys a file names: keys
+// of a project without catalogs, and keys some catalog lacks.
+func keyProblems(keys []string, pics assets) []string {
 	if len(keys) == 0 {
 		return nil
 	}

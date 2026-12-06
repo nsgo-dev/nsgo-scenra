@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	uiflow "github.com/nsgo-dev/nsgo/ui/flow"
 
 	"github.com/oneo-me/nsgo-scenra/flowfile"
@@ -62,7 +63,7 @@ func (s Still) Render(cx *core.Scope) core.Node {
 			}
 			return charts[i]
 		}
-		board, _ := flowBoard(cx, func() flowfile.File { return f }, chart, func() float64 { return 1 }, nil, "flows")
+		board, _ := flowBoard(cx, func() flowfile.File { return f }, func() assets { return nil }, chart, func() float64 { return 1 }, nil, "flows")
 		return core.View{TestID: s.TestID, Style: core.Style{AlignItems: core.AlignStart}.Merge(s.Style), Children: []core.Node{board}}
 	}
 	type project struct {
@@ -207,7 +208,7 @@ func (s Still) Render(cx *core.Scope) core.Node {
 		})
 		nodes := []core.Node{hosts}
 		for i, screen := range f.Screens {
-			name := screen.Name
+			name := sel.assets.named(i18n.Language(cx), screen.Key, screen.Name)
 			if name == "" {
 				name = screen.ID
 			}

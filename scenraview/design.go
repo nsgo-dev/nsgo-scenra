@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base/camera"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
@@ -408,7 +409,7 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 			style.Width, style.Height = core.Pt(total.Width), core.Pt(total.Height)
 			for i, screen := range s.Screens {
 				w, _ := sizeOf(s, i, sel.hosted)
-				name := screen.Name
+				name := sel.assets.named(i18n.Language(cx), screen.Key, screen.Name)
 				if name == "" {
 					name = screen.ID
 				}

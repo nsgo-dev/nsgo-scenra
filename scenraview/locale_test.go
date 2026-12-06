@@ -86,3 +86,49 @@ func TestDesignsShowTheMessagesOfTheCatalogs(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "locales", "en.yaml"), []byte("hi: Hello there\nlatte: Latte macchiato\n"), 0o644)
 	app.WaitFor("design >> text:Hello there", 5*time.Second)
 }
+
+// A file's key names it by a message, group and all, so its name follows
+// the language shown as its texts do.
+func TestFilesShowTheNamesTheirKeysGive(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"orders.scenra":          "design key=orders name=Orders\ntext \"Orders\"\n",
+		"flows/pay.scenra":       "flow key=pay\nnode a \"Pay\"\n",
+		"components/back.scenra": "component key=back\ntext \"Back\"\n",
+		"locales/en.yaml":        "orders: Shop/All orders\npay: Pay now\nback: Phone/Back button\n",
+		"locales/zh-Hans.yaml":   "orders: 商店/订单\npay: 付款\nback: 手机/返回按钮\n",
+	})
+	_, _, pics, _, _, _ := scan(dir, nil)
+	got := localized([]entry{{path: "back.scenra", key: "back"}, {path: "home.scenra", name: "Home"}}, pics, "zh-CN")
+	if got[0].title() != "手机/返回按钮" || got[1].title() != "Home" {
+		t.Fatalf("named %q and %q", got[0].title(), got[1].title())
+	}
+	app, e := startEditor(t)
+	openPath(t, app, e, dir)
+	app.WaitFor("id:group-Shop >> label:All orders", 5*time.Second)
+	app.Press("id:group-Shop >> label:All orders")
+	app.WaitFor("id:design", time.Second)
+	if got := shownName(app); got != "Shop/All orders" {
+		t.Fatalf("the header names the file %q", got)
+	}
+	app.Press("id:tab-flows")
+	app.WaitFor("id:files >> label:Pay now", time.Second)
+	app.Post(e.ShowComponents)
+	app.WaitFor("id:showcase-group-Phone", time.Second)
+	app.Find("id:showcase >> text:Back button")
+}
+
+func TestCheckTellsOfNamesTheCatalogsLack(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"home.scenra":          "design key=home\n",
+		"flows/pay.scenra":     "flow key=pay\nnode a\n",
+		"locales/en.yaml":      "home: Home\npay: Pay\n",
+		"locales/zh-Hans.yaml": "pay: 付款\n",
+	})
+	got, err := Check(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "home.scenra: key=home: no message in locales/zh-Hans.yaml") || strings.Contains(got, "key=pay") {
+		t.Fatalf("check says:\n%s", got)
+	}
+}

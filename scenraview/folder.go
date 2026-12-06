@@ -71,12 +71,14 @@ const scanLimit = 20000
 
 // entry is a Scenra file found in the open folder: its path relative to
 // the folder, with slashes, what it holds, no kind when it does not
-// parse, the name it gives itself and the line of its first design,
+// parse, the name it gives itself, the key of the message naming it in
+// its place and the line of its first design,
 // with a component's variants, read again with the file.
 type entry struct {
 	path string
 	kind flowfile.Kind
 	name string
+	key  string
 	head *flowfile.Screen
 }
 
@@ -411,7 +413,7 @@ func (s scanner) scenra(p string) scanned {
 		if err != nil {
 			return
 		}
-		c.entry.kind, c.entry.name = f.Kind, f.Title()
+		c.entry.kind, c.entry.name, c.entry.key = f.Kind, f.Title(), f.TitleKey()
 		if len(f.Screens) > 0 {
 			head := f.Screens[0]
 			head.UI = nil

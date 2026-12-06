@@ -61,7 +61,8 @@ type File struct {
 
 // Screen is one design of a file, or its component: the ID taps and the
 // editor name it by, needed once a file holds several, the name the
-// editor shows it by, its Device and UI. Width and Height, when set,
+// editor shows it by, or Key, set by key=, the message of the project's
+// catalogs naming it in the language shown, its Device and UI. Width and Height, when set,
 // replace the device's.
 //
 // A design's In, set by in=, names the outlet of another design it fills,
@@ -82,7 +83,7 @@ type File struct {
 // Mode, set by mode=, is the modes of the project's variables the design
 // or component shows, each in place of its axis's default.
 type Screen struct {
-	ID, Name      string
+	ID, Name, Key string
 	Device        string
 	Width, Height int
 	In            string
@@ -131,6 +132,19 @@ func (f File) Title() string {
 		return f.Flows[0].Name
 	case f.Kind != Chart && len(f.Screens) > 0:
 		return f.Screens[0].Name
+	}
+	return ""
+}
+
+// TitleKey is the key of the message the first design or flow names
+// itself by in the project's catalogs, in place of its name, "" when
+// none.
+func (f File) TitleKey() string {
+	switch {
+	case f.Kind == Chart && len(f.Flows) > 0:
+		return f.Flows[0].Key
+	case f.Kind != Chart && len(f.Screens) > 0:
+		return f.Screens[0].Key
 	}
 	return ""
 }
@@ -613,9 +627,9 @@ func (f *File) header(toks []token, first bool) string {
 	f.Kind = Kind(head.text)
 	var s Screen
 	var d Flow
-	id, name := &s.ID, &s.Name
+	id, name, msg := &s.ID, &s.Name, &s.Key
 	if f.Kind == Chart {
-		id, name = &d.ID, &d.Name
+		id, name, msg = &d.ID, &d.Name, &d.Key
 	}
 	for i, t := range toks[1:] {
 		key, value, isAttr := t.attr()
@@ -629,6 +643,11 @@ func (f *File) header(toks []token, first bool) string {
 			return fmt.Sprintf("unexpected %q; write attributes as key=value", t.text)
 		case key == "name":
 			*name = strings.TrimSpace(value)
+		case key == "key":
+			if !ValidKey(value) {
+				return keyHelp(value)
+			}
+			*msg = value
 		case key == "gap" && !first:
 			return "gap is the file's; set it on the first line"
 		case key == "gap":
@@ -682,11 +701,11 @@ func (f *File) header(toks []token, first bool) string {
 				return fmt.Sprintf("unknown direction %q; use down or right", value)
 			}
 		case f.Kind == Component:
-			return fmt.Sprintf("unknown attribute %q; a component takes name, device, width, preview, height, backdrop and mode", key)
+			return fmt.Sprintf("unknown attribute %q; a component takes name, key, device, width, preview, height, backdrop and mode", key)
 		case f.Kind != Chart:
-			return fmt.Sprintf("unknown attribute %q; a %s takes name, device, width, height, in, class and mode", key, f.Kind)
+			return fmt.Sprintf("unknown attribute %q; a %s takes name, key, device, width, height, in, class and mode", key, f.Kind)
 		default:
-			return fmt.Sprintf("unknown attribute %q; a flow takes name and direction", key)
+			return fmt.Sprintf("unknown attribute %q; a flow takes name, key and direction", key)
 		}
 	}
 	if s.Preview != 0 && !s.Fill {
@@ -749,7 +768,7 @@ func (f File) Format() string {
 				b.WriteByte('\n')
 			}
 			b.WriteString(string(Chart))
-			writeID(&b, d.ID, d.Name)
+			writeID(&b, d.ID, d.Name, d.Key)
 			gap(i)
 			if d.Direction != "" && d.Direction != Down {
 				fmt.Fprintf(&b, " direction=%s", d.Direction)
@@ -768,7 +787,7 @@ func (f File) Format() string {
 			b.WriteByte('\n')
 		}
 		b.WriteString(string(kind))
-		writeID(&b, s.ID, s.Name)
+		writeID(&b, s.ID, s.Name, s.Key)
 		gap(i)
 		if s.Device != "" && s.Device != "phone" {
 			fmt.Fprintf(&b, " device=%s", s.Device)
@@ -814,13 +833,16 @@ func (f File) Format() string {
 	return b.String()
 }
 
-// writeID writes the ID and name of a design's or flow's line.
-func writeID(b *strings.Builder, id, name string) {
+// writeID writes the ID, name and key of a design's or flow's line.
+func writeID(b *strings.Builder, id, name, key string) {
 	if id != "" {
 		b.WriteString(" " + id)
 	}
 	if name != "" {
 		fmt.Fprintf(b, " name=%s", quote(name))
+	}
+	if key != "" {
+		b.WriteString(" key=" + key)
 	}
 }
 
