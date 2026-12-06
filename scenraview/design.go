@@ -2,6 +2,7 @@ package scenraview
 
 import (
 	"maps"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -14,6 +15,10 @@ import (
 	"github.com/oneo-me/nsgo-scenra/flowfile"
 	"github.com/oneo-me/nsgo-scenra/scenraview/locales"
 )
+
+// componentColor outlines a use of a component, telling it from the
+// design's own elements.
+var componentColor = core.RGB(0x9810fa)
 
 // designFitMargin keeps a fitted design from the pane's edges.
 const designFitMargin = 32
@@ -280,8 +285,26 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 			}
 		})
 	})
+	// usedAt is the component the element at key of the file shown uses,
+	// and whether it is a use of one.
+	usedAt := func(key string) (flowfile.Part, bool) {
+		el, ok := elementOf(e.cur().doc.Get(), key)
+		if !ok || el.Kind != "use" {
+			return flowfile.Part{}, false
+		}
+		return look.Get().parts.find(el.Text)
+	}
+	// A use opens its component's file.
+	sel.enter = func(key string) bool {
+		part, ok := usedAt(key)
+		if !ok || part.Path == "" {
+			return false
+		}
+		e.open(filepath.Join(e.root.GetUntracked(), filepath.FromSlash(part.Path)))
+		return true
+	}
 	// mark outlines the element at path, its line width points on screen
-	// at any zoom.
+	// at any zoom, in the component color for a use of a component.
 	mark := func(path func() string, width float64, testID string) core.Node {
 		return core.View{TestID: testID, PointerEvents: core.PointerEventsNone,
 			StyleFunc: func() core.Style {
@@ -291,8 +314,12 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 					return core.Style{Display: core.DisplayNone}
 				}
 				w := core.Points(width / c.Zoom())
+				color := colors.Accent()
+				if _, ok := usedAt(path()); ok {
+					color = componentColor
+				}
 				return core.Style{Position: core.Absolute, Left: core.Pt(b.Origin.X - w), Top: core.Pt(b.Origin.Y - w),
-					Width: core.Pt(b.Size.Width + 2*w), Height: core.Pt(b.Size.Height + 2*w), BorderWidth: w, BorderColor: colors.Accent()}
+					Width: core.Pt(b.Size.Width + 2*w), Height: core.Pt(b.Size.Height + 2*w), BorderWidth: w, BorderColor: color}
 			}}
 	}
 	selected := mark(sel.selected, 2, "design-selected")
@@ -471,10 +498,14 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 			}},
 		}}
 	// The camera hands the pointer on at points of the designs: a press
-	// plays a tap, unless Alt is held, or selects, and empty space leaves
-	// a double press to zoom.
+	// plays a tap, unless Alt is held, or selects, a double press on a use
+	// opens its component's file, and empty space leaves a double press
+	// to zoom.
 	press := func(at core.Point, ev core.PressEvent) bool {
 		path, tap, screen, outlet := targetAt(at)
+		if ev.Clicks >= 2 && (tap == nil || ev.Modifiers.Alt) && sel.enter(path) {
+			return true
+		}
 		if tap != nil && !ev.Modifiers.Alt {
 			sel.tap(*tap, screen, outlet)
 			return true

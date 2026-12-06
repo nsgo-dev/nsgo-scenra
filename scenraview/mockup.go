@@ -24,6 +24,9 @@ type selection struct {
 	// tap plays a tap of the design at index screen, pressed in what the
 	// outlet at the key outlet shows, "" for the design's own elements.
 	tap func(t flowfile.Tap, screen int, outlet string)
+	// enter, when set, opens what the element at key draws from, as a
+	// use its component's file, on a double press, and says it did.
+	enter func(key string) bool
 	// report, when set, hears where each element was laid out, and
 	// unseen says nothing drawn is seen, so tests find none of it.
 	report func(key string, f frame)
@@ -648,6 +651,9 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 		}
 	}
 	press := func(ev core.PressEvent) {
+		if ev.Clicks >= 2 && (sel.tapping == nil || ev.Modifiers.Alt) && sel.enter != nil && sel.enter(id) {
+			return
+		}
 		if sel.tapping != nil && !ev.Modifiers.Alt {
 			sel.tap(*sel.tapping, sel.screen, sel.tappingIn)
 			return

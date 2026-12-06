@@ -512,6 +512,43 @@ func TestAUseDrawsAsTheElementAtTheTopOfItsComponent(t *testing.T) {
 	if mark.Size.Width != use.Size.Width+4 || mark.Size.Height != use.Size.Height+4 {
 		t.Fatalf("the use is at %v, its outline at %v", use, mark)
 	}
+	// A use is outlined in the component color, the design's own
+	// elements in the accent.
+	if got := app.Find("id:design-selected").Style.BorderColor; got != componentColor {
+		t.Fatalf("the use's outline is %v", got)
+	}
+	app.PressAt("id:design-camera-pointer", core.Point{X: 4, Y: 4})
+	app.Post(func() { e.shown().element.Set("0/0.1") })
+	app.Settle()
+	if got := app.Find("id:design-selected").Style.BorderColor; got == componentColor {
+		t.Fatal("the box is outlined as a use")
+	}
+	// Double-clicking the use opens its component's file.
+	app.DoublePress("design >> text:Ask")
+	app.Settle()
+	if got := e.shown().path; got != filepath.Join(dir, "components", "composer.scenra") {
+		t.Fatalf("double-clicking the use showed %s", got)
+	}
+	// So does double-clicking it where the camera draws it.
+	openPath(t, app, e, filepath.Join(dir, "home.scenra"))
+	app.WaitFor("id:element-0/0.0 >> text:Ask", time.Second)
+	pane, design := app.Find("id:design-camera-pointer").Frame.Size, app.Find("id:design").Frame.Size
+	zoom := min(1, (pane.Width-2*designFitMargin)/design.Width, (pane.Height-2*designFitMargin)/design.Height)
+	v := app.Find("id:element-0/0.0")
+	x, y := v.Frame.Size.Width/2, v.Frame.Size.Height/2
+	for ; v.Props.TestID != "design"; v = v.Parent {
+		x, y = x+v.Frame.Origin.X, y+v.Frame.Origin.Y
+	}
+	at := core.Point{X: (pane.Width-design.Width*zoom)/2 + x*zoom, Y: (pane.Height-design.Height*zoom)/2 + y*zoom}
+	app.PressAt("id:design-camera-pointer", at)
+	if got := e.shown().path; got != filepath.Join(dir, "home.scenra") {
+		t.Fatalf("clicking the use once showed %s", got)
+	}
+	app.PressAt("id:design-camera-pointer", at)
+	app.Settle()
+	if got := e.shown().path; got != filepath.Join(dir, "components", "composer.scenra") {
+		t.Fatalf("double-clicking the use on the canvas showed %s", got)
+	}
 }
 
 func TestAUseChangesTheNamedElementsOfItsComponent(t *testing.T) {
