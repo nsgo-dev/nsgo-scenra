@@ -287,7 +287,7 @@ func TestHidingThePanelsLeavesTheWindowToTheWorkspace(t *testing.T) {
 	width := app.Find("id:header").Frame.Size.Width
 	app.Post(e.TogglePanels)
 	app.Settle()
-	if app.Exists("id:files") || app.Exists("id:composer") {
+	if app.Exists("id:files") || app.Exists("id:inspector") || app.Exists("id:composer") {
 		t.Fatal("the hidden panels still show")
 	}
 	if got := app.Find("id:header").Frame.Size.Width; got != 1280 {

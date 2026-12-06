@@ -190,10 +190,10 @@ func TestTheCanvasRunsUnderTheFloatingPanels(t *testing.T) {
 	// which fits and centers, keeps clear of the sidebar and the
 	// assistant's composer.
 	app.WaitFor("id:composer", 5*time.Second)
-	files, composer := app.Find("id:files").Bounds(), app.Find("id:composer").Bounds()
+	files, insp, composer := app.Find("id:files").Bounds(), app.Find("id:inspector").Bounds(), app.Find("id:composer").Bounds()
 	camera := app.Find("id:design-camera-pointer").Bounds()
-	if camera.Origin.X < files.Origin.X+files.Size.Width || camera.Origin.Y+camera.Size.Height > composer.Origin.Y {
-		t.Fatalf("camera %v is under the panels %v and %v", camera, files, composer)
+	if camera.Origin.X < files.Origin.X+files.Size.Width || camera.Origin.X+camera.Size.Width > insp.Origin.X || camera.Origin.Y+camera.Size.Height > composer.Origin.Y {
+		t.Fatalf("camera %v is under the panels %v, %v and %v", camera, files, insp, composer)
 	}
 	// Only the composer shows until the assistant has the focus.
 	if app.Exists("id:conversation") {

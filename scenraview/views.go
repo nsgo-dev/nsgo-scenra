@@ -31,6 +31,13 @@ type Sidebar struct{ Editor *Editor }
 // Render implements core.Node.
 func (s Sidebar) Render(cx *core.Scope) core.Node { return sidebar(cx, s.Editor, false) }
 
+// Inspector is the layers of the open file over the properties of what
+// is selected in it.
+type Inspector struct{ Editor *Editor }
+
+// Render implements core.Node.
+func (i Inspector) Render(cx *core.Scope) core.Node { return inspector(cx, i.Editor, false) }
+
 // Workspace is the file the Sidebar opened: a design, on which the user
 // comments, or a flow chart; or, while none is, a way to open a folder or
 // make a file.
@@ -85,6 +92,7 @@ func (w Window) Render(cx *core.Scope) core.Node {
 		in := core.Edges{Top: header.Get()}
 		if shown() {
 			in.Left = floatGap + sidebarWidth
+			in.Right = floatGap + inspectorWidth
 		}
 		if docked() {
 			in.Bottom = e.a.rest.Get() + 2*floatGap
@@ -113,6 +121,13 @@ func (w Window) Render(cx *core.Scope) core.Node {
 					}
 					return core.Style{Display: core.DisplayNone}
 				}, Children: []core.Node{floatingCard(cx, colors.Surface, sidebar(cx, e, true))}},
+				core.View{Style: ui.FillRest.Merge(through)},
+				core.View{OnMouseDown: leave, StyleFunc: func() core.Style {
+					if shown() {
+						return core.Style{Direction: core.Row, FlexShrink: core.Shrink(0), Padding: core.Edges{Right: floatGap, Top: floatGap, Bottom: floatGap}}
+					}
+					return core.Style{Display: core.DisplayNone}
+				}, Children: []core.Node{floatingCard(cx, colors.Surface, inspector(cx, e, true))}},
 			}},
 		}},
 		// The assistant centers in the window, as far from its sides as
@@ -121,9 +136,8 @@ func (w Window) Render(cx *core.Scope) core.Node {
 			if !docked() {
 				return core.Style{Display: core.DisplayNone}
 			}
-			side := 2*floatGap + sidebarWidth
 			return core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(header.Get()), Right: core.Pt(0), Bottom: core.Pt(0),
-				AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd, Padding: core.Edges{Top: floatGap, Right: side, Bottom: floatGap, Left: side}}
+				AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd, Padding: core.Edges{Top: floatGap, Right: 2*floatGap + inspectorWidth, Bottom: floatGap, Left: 2*floatGap + sidebarWidth}}
 		}, Children: []core.Node{assistantPane(cx, e.a, false, true)}},
 	}}
 }

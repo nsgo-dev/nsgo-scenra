@@ -209,6 +209,35 @@ const (
 	textActionTool
 	textThought
 	textWorked
+	textLayers
+	textProperties
+	textLayersEmpty
+	textNoSelection
+	textPropKind
+	textPropID
+	textPropName
+	textPropPath
+	textPropText
+	textPropLabel
+	textPropDevice
+	textPropSize
+	textPropDirection
+	textPropStatus
+	textPropClass
+	textPropKey
+	textPropSrc
+	textPropIn
+	textPropOutlet
+	textPropPanel
+	textPropGlass
+	textPropMode
+	textPropTap
+	textPropBackdrop
+	textPropVariants
+	textPropComponent
+	textPropIcon
+	textPropSlot
+	textDirectionDown
 	numTexts
 )
 
@@ -315,6 +344,35 @@ var keyOfText = [numTexts]string{
 	"actionTool",
 	"thought",
 	"worked",
+	"layers",
+	"properties",
+	"layersEmpty",
+	"noSelection",
+	"propKind",
+	"propID",
+	"propName",
+	"propPath",
+	"propText",
+	"propLabel",
+	"propDevice",
+	"propSize",
+	"propDirection",
+	"propStatus",
+	"propClass",
+	"propKey",
+	"propSrc",
+	"propIn",
+	"propOutlet",
+	"propPanel",
+	"propGlass",
+	"propMode",
+	"propTap",
+	"propBackdrop",
+	"propVariants",
+	"propComponent",
+	"propIcon",
+	"propSlot",
+	"directionDown",
 }
 
 // textsEn are the messages without arguments in en.
@@ -418,7 +476,36 @@ var textsEn = i18n.NewTexts(""+
 	"List"+
 	"Tool"+
 	"Thought"+
-	"Worked",
+	"Worked"+
+	"Layers"+
+	"Properties"+
+	"No layers"+
+	"No selection"+
+	"Kind"+
+	"ID"+
+	"Name"+
+	"Path"+
+	"Text"+
+	"Label"+
+	"Device"+
+	"Size"+
+	"Direction"+
+	"Status"+
+	"Class"+
+	"Key"+
+	"Source"+
+	"In"+
+	"Outlet"+
+	"Panel"+
+	"Glass"+
+	"Mode"+
+	"Tap"+
+	"Backdrop"+
+	"Variants"+
+	"Component"+
+	"Icon"+
+	"Slot"+
+	"Top to Bottom",
 	[]uint16{
 		6,
 		14,
@@ -520,6 +607,35 @@ var textsEn = i18n.NewTexts(""+
 		4,
 		7,
 		6,
+		6,
+		10,
+		9,
+		12,
+		4,
+		2,
+		4,
+		4,
+		4,
+		5,
+		6,
+		4,
+		9,
+		6,
+		5,
+		3,
+		6,
+		2,
+		6,
+		5,
+		5,
+		4,
+		3,
+		8,
+		8,
+		9,
+		4,
+		4,
+		13,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
@@ -623,7 +739,36 @@ var textsZhHans = i18n.NewTexts(""+
 	"列出"+
 	"工具"+
 	"已思考"+
-	"已完成",
+	"已完成"+
+	"图层"+
+	"属性"+
+	"暂无图层"+
+	"未选中图层"+
+	"类型"+
+	"ID"+
+	"名称"+
+	"路径"+
+	"文本"+
+	"标签"+
+	"设备"+
+	"尺寸"+
+	"方向"+
+	"状态"+
+	"样式"+
+	"键"+
+	"来源"+
+	"嵌入"+
+	"插槽口"+
+	"面板"+
+	"玻璃"+
+	"模式"+
+	"点击"+
+	"背景"+
+	"变体"+
+	"组件"+
+	"图标"+
+	"插槽"+
+	"从上到下",
 	[]uint16{
 		9,
 		18,
@@ -725,6 +870,35 @@ var textsZhHans = i18n.NewTexts(""+
 		6,
 		9,
 		9,
+		6,
+		6,
+		12,
+		15,
+		6,
+		2,
+		6,
+		6,
+		6,
+		6,
+		6,
+		6,
+		6,
+		6,
+		6,
+		3,
+		6,
+		6,
+		9,
+		6,
+		6,
+		6,
+		6,
+		6,
+		6,
+		6,
+		6,
+		6,
+		12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -2309,3 +2483,206 @@ func (msgs Messages) StoppedAfter(duration string) string {
 		}
 	}
 }
+
+// Layers says "Layers"
+// in the language the app shows under cx.
+func Layers(cx *core.Scope) string { return For(cx).Layers() }
+
+// Layers is the package's Layers in the language of msgs.
+func (msgs Messages) Layers() string { return msgs.text(textLayers) }
+
+// Properties says "Properties"
+// in the language the app shows under cx.
+func Properties(cx *core.Scope) string { return For(cx).Properties() }
+
+// Properties is the package's Properties in the language of msgs.
+func (msgs Messages) Properties() string { return msgs.text(textProperties) }
+
+// LayersEmpty says "No layers"
+// in the language the app shows under cx.
+func LayersEmpty(cx *core.Scope) string { return For(cx).LayersEmpty() }
+
+// LayersEmpty is the package's LayersEmpty in the language of msgs.
+func (msgs Messages) LayersEmpty() string { return msgs.text(textLayersEmpty) }
+
+// NoSelection says "No selection"
+// in the language the app shows under cx.
+func NoSelection(cx *core.Scope) string { return For(cx).NoSelection() }
+
+// NoSelection is the package's NoSelection in the language of msgs.
+func (msgs Messages) NoSelection() string { return msgs.text(textNoSelection) }
+
+// PropKind says "Kind"
+// in the language the app shows under cx.
+func PropKind(cx *core.Scope) string { return For(cx).PropKind() }
+
+// PropKind is the package's PropKind in the language of msgs.
+func (msgs Messages) PropKind() string { return msgs.text(textPropKind) }
+
+// PropID says "ID"
+// in the language the app shows under cx.
+func PropID(cx *core.Scope) string { return For(cx).PropID() }
+
+// PropID is the package's PropID in the language of msgs.
+func (msgs Messages) PropID() string { return msgs.text(textPropID) }
+
+// PropName says "Name"
+// in the language the app shows under cx.
+func PropName(cx *core.Scope) string { return For(cx).PropName() }
+
+// PropName is the package's PropName in the language of msgs.
+func (msgs Messages) PropName() string { return msgs.text(textPropName) }
+
+// PropPath says "Path"
+// in the language the app shows under cx.
+func PropPath(cx *core.Scope) string { return For(cx).PropPath() }
+
+// PropPath is the package's PropPath in the language of msgs.
+func (msgs Messages) PropPath() string { return msgs.text(textPropPath) }
+
+// PropText says "Text"
+// in the language the app shows under cx.
+func PropText(cx *core.Scope) string { return For(cx).PropText() }
+
+// PropText is the package's PropText in the language of msgs.
+func (msgs Messages) PropText() string { return msgs.text(textPropText) }
+
+// PropLabel says "Label"
+// in the language the app shows under cx.
+func PropLabel(cx *core.Scope) string { return For(cx).PropLabel() }
+
+// PropLabel is the package's PropLabel in the language of msgs.
+func (msgs Messages) PropLabel() string { return msgs.text(textPropLabel) }
+
+// PropDevice says "Device"
+// in the language the app shows under cx.
+func PropDevice(cx *core.Scope) string { return For(cx).PropDevice() }
+
+// PropDevice is the package's PropDevice in the language of msgs.
+func (msgs Messages) PropDevice() string { return msgs.text(textPropDevice) }
+
+// PropSize says "Size"
+// in the language the app shows under cx.
+func PropSize(cx *core.Scope) string { return For(cx).PropSize() }
+
+// PropSize is the package's PropSize in the language of msgs.
+func (msgs Messages) PropSize() string { return msgs.text(textPropSize) }
+
+// PropDirection says "Direction"
+// in the language the app shows under cx.
+func PropDirection(cx *core.Scope) string { return For(cx).PropDirection() }
+
+// PropDirection is the package's PropDirection in the language of msgs.
+func (msgs Messages) PropDirection() string { return msgs.text(textPropDirection) }
+
+// PropStatus says "Status"
+// in the language the app shows under cx.
+func PropStatus(cx *core.Scope) string { return For(cx).PropStatus() }
+
+// PropStatus is the package's PropStatus in the language of msgs.
+func (msgs Messages) PropStatus() string { return msgs.text(textPropStatus) }
+
+// PropClass says "Class"
+// in the language the app shows under cx.
+func PropClass(cx *core.Scope) string { return For(cx).PropClass() }
+
+// PropClass is the package's PropClass in the language of msgs.
+func (msgs Messages) PropClass() string { return msgs.text(textPropClass) }
+
+// PropKey says "Key"
+// in the language the app shows under cx.
+func PropKey(cx *core.Scope) string { return For(cx).PropKey() }
+
+// PropKey is the package's PropKey in the language of msgs.
+func (msgs Messages) PropKey() string { return msgs.text(textPropKey) }
+
+// PropSrc says "Source"
+// in the language the app shows under cx.
+func PropSrc(cx *core.Scope) string { return For(cx).PropSrc() }
+
+// PropSrc is the package's PropSrc in the language of msgs.
+func (msgs Messages) PropSrc() string { return msgs.text(textPropSrc) }
+
+// PropIn says "In"
+// in the language the app shows under cx.
+func PropIn(cx *core.Scope) string { return For(cx).PropIn() }
+
+// PropIn is the package's PropIn in the language of msgs.
+func (msgs Messages) PropIn() string { return msgs.text(textPropIn) }
+
+// PropOutlet says "Outlet"
+// in the language the app shows under cx.
+func PropOutlet(cx *core.Scope) string { return For(cx).PropOutlet() }
+
+// PropOutlet is the package's PropOutlet in the language of msgs.
+func (msgs Messages) PropOutlet() string { return msgs.text(textPropOutlet) }
+
+// PropPanel says "Panel"
+// in the language the app shows under cx.
+func PropPanel(cx *core.Scope) string { return For(cx).PropPanel() }
+
+// PropPanel is the package's PropPanel in the language of msgs.
+func (msgs Messages) PropPanel() string { return msgs.text(textPropPanel) }
+
+// PropGlass says "Glass"
+// in the language the app shows under cx.
+func PropGlass(cx *core.Scope) string { return For(cx).PropGlass() }
+
+// PropGlass is the package's PropGlass in the language of msgs.
+func (msgs Messages) PropGlass() string { return msgs.text(textPropGlass) }
+
+// PropMode says "Mode"
+// in the language the app shows under cx.
+func PropMode(cx *core.Scope) string { return For(cx).PropMode() }
+
+// PropMode is the package's PropMode in the language of msgs.
+func (msgs Messages) PropMode() string { return msgs.text(textPropMode) }
+
+// PropTap says "Tap"
+// in the language the app shows under cx.
+func PropTap(cx *core.Scope) string { return For(cx).PropTap() }
+
+// PropTap is the package's PropTap in the language of msgs.
+func (msgs Messages) PropTap() string { return msgs.text(textPropTap) }
+
+// PropBackdrop says "Backdrop"
+// in the language the app shows under cx.
+func PropBackdrop(cx *core.Scope) string { return For(cx).PropBackdrop() }
+
+// PropBackdrop is the package's PropBackdrop in the language of msgs.
+func (msgs Messages) PropBackdrop() string { return msgs.text(textPropBackdrop) }
+
+// PropVariants says "Variants"
+// in the language the app shows under cx.
+func PropVariants(cx *core.Scope) string { return For(cx).PropVariants() }
+
+// PropVariants is the package's PropVariants in the language of msgs.
+func (msgs Messages) PropVariants() string { return msgs.text(textPropVariants) }
+
+// PropComponent says "Component"
+// in the language the app shows under cx.
+func PropComponent(cx *core.Scope) string { return For(cx).PropComponent() }
+
+// PropComponent is the package's PropComponent in the language of msgs.
+func (msgs Messages) PropComponent() string { return msgs.text(textPropComponent) }
+
+// PropIcon says "Icon"
+// in the language the app shows under cx.
+func PropIcon(cx *core.Scope) string { return For(cx).PropIcon() }
+
+// PropIcon is the package's PropIcon in the language of msgs.
+func (msgs Messages) PropIcon() string { return msgs.text(textPropIcon) }
+
+// PropSlot says "Slot"
+// in the language the app shows under cx.
+func PropSlot(cx *core.Scope) string { return For(cx).PropSlot() }
+
+// PropSlot is the package's PropSlot in the language of msgs.
+func (msgs Messages) PropSlot() string { return msgs.text(textPropSlot) }
+
+// DirectionDown says "Top to Bottom"
+// in the language the app shows under cx.
+func DirectionDown(cx *core.Scope) string { return For(cx).DirectionDown() }
+
+// DirectionDown is the package's DirectionDown in the language of msgs.
+func (msgs Messages) DirectionDown() string { return msgs.text(textDirectionDown) }

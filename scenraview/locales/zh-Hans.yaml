@@ -126,3 +126,32 @@ worked: 已完成
 workedFor: "用时 {duration}"
 workingFor: "已工作 {duration}"
 stoppedAfter: "你在工作 {duration} 后停止了。"
+layers: 图层
+properties: 属性
+layersEmpty: 暂无图层
+noSelection: 未选中图层
+propKind: 类型
+propID: ID
+propName: 名称
+propPath: 路径
+propText: 文本
+propLabel: 标签
+propDevice: 设备
+propSize: 尺寸
+propDirection: 方向
+propStatus: 状态
+propClass: 样式
+propKey: 键
+propSrc: 来源
+propIn: 嵌入
+propOutlet: 插槽口
+propPanel: 面板
+propGlass: 玻璃
+propMode: 模式
+propTap: 点击
+propBackdrop: 背景
+propVariants: 变体
+propComponent: 组件
+propIcon: 图标
+propSlot: 插槽
+directionDown: 从上到下

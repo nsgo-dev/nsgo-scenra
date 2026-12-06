@@ -727,6 +727,26 @@ func (d *document) setComment(key, text string) { d.annotate(key, map[string]str
 // removes it when text is "", as a change undo reverts.
 func (d *document) setNote(key, text string) { d.annotate(key, map[string]string{"note": text}) }
 
+// setNodeNote sets the note on the node at key of the flows, or removes
+// it when text is "", as a change undo reverts.
+func (d *document) setNodeNote(key, text string) {
+	flow, id, ok := splitNode(key)
+	f := d.doc.GetUntracked().Clone()
+	if d.e.locked() || !ok || flow >= len(f.Flows) {
+		return
+	}
+	for i := range f.Flows[flow].Nodes {
+		if f.Flows[flow].Nodes[i].ID == id {
+			if f.Flows[flow].Nodes[i].Note == text {
+				return
+			}
+			f.Flows[flow].Nodes[i].Note = text
+			d.change(f, "")
+			return
+		}
+	}
+}
+
 // annotate sets the attributes of the element at key of the designs to
 // values, removing those set to "", as one change undo reverts; it
 // changes nothing when they have those values.

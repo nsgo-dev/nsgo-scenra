@@ -150,3 +150,32 @@ worked: Worked
 workedFor: "Worked for {duration}"
 workingFor: "Working for {duration}"
 stoppedAfter: "You stopped after {duration}."
+layers: Layers
+properties: Properties
+layersEmpty: No layers
+noSelection: No selection
+propKind: Kind
+propID: ID
+propName: Name
+propPath: Path
+propText: Text
+propLabel: Label
+propDevice: Device
+propSize: Size
+propDirection: Direction
+propStatus: Status
+propClass: Class
+propKey: Key
+propSrc: Source
+propIn: In
+propOutlet: Outlet
+propPanel: Panel
+propGlass: Glass
+propMode: Mode
+propTap: Tap
+propBackdrop: Backdrop
+propVariants: Variants
+propComponent: Component
+propIcon: Icon
+propSlot: Slot
+directionDown: Top to Bottom

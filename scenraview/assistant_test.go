@@ -208,8 +208,9 @@ func TestAssistantDrawsInTheFolder(t *testing.T) {
 	if w := app.Find("id:assistant").Bounds().Size.Width; w != chatWidth || !chatOpen(app) {
 		t.Fatalf("the open assistant is %v wide", w)
 	}
-	// It centers in the window.
-	if b := app.Find("id:assistant").Bounds(); b.Origin.X+b.Size.Width/2 != 640 {
+	// It centers between the side panels.
+	left, right := 2*floatGap+sidebarWidth, 2*floatGap+inspectorWidth
+	if b := app.Find("id:assistant").Bounds(); b.Origin.X+b.Size.Width/2 != left+(1280-left-right)/2 {
 		t.Fatalf("the assistant is at %v", b)
 	}
 	asked := askedSettings
