@@ -34,6 +34,8 @@ An editor is one folder's tab: the document shown, its history, its conversation
 
 ## Agents and the server
 
+- The assistant draws its conversations with NSGo's `ui/chat`, not Agio's `chatview`, so its composer stays one view across conversations and can float alone over the canvas.
+- The conversation and the composer's choices show only while the assistant has the focus, keeping the canvas clear; at rest the composer is one line beside Send. The conversation stays laid out while hidden, so the card opens by growing, not by building the transcript. Desktop platforms leave the focus in a field the user clicks away from, so a press on the workspace, header or sidebar takes it.
 - A folder's conversations work in it with Agio's full access, as a design and its flows are made together.
 - Agio persists nothing, so the editor keeps by folder what resumes conversations whose agents started a session. Leaving the folder or closing its tab stops their agents.
 - Editors under the same storage prefix read the kept conversations again before writing them, since each tab keeps only its own folder's.

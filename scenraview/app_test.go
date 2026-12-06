@@ -509,7 +509,7 @@ func TestAUseDrawsAsTheElementAtTheTopOfItsComponent(t *testing.T) {
 	}
 	app.Settle()
 	use, mark := app.Find("id:element-0/0.0").Frame, app.Find("id:design-selected").Frame
-	if mark.Size.Width != use.Size.Width+4 || mark.Size.Height != use.Size.Height+4 {
+	if !outlines(e, mark, use) {
 		t.Fatalf("the use is at %v, its outline at %v", use, mark)
 	}
 	// A use is outlined in the component color, the design's own
@@ -608,7 +608,7 @@ func TestAUseFillsTheSlotsOfItsComponent(t *testing.T) {
 	}
 	app.Settle()
 	text, mark := app.Find("id:element-0/0.1.0.0.0").Frame, app.Find("id:design-selected").Frame
-	if mark.Size.Width != text.Size.Width+4 || mark.Size.Height != text.Size.Height+4 {
+	if !outlines(e, mark, text) {
 		t.Fatalf("the text is at %v, its outline at %v", text, mark)
 	}
 	app.Press("design >> text:Untitled")
@@ -1232,4 +1232,12 @@ func TestTheHostHearsSecondaryClicksOnElementsAndNodes(t *testing.T) {
 	if len(nodes) != 1 || nodes[0].Flow != 0 || nodes[0].Node != "card" {
 		t.Fatalf("the click on the node was heard as %v", nodes)
 	}
+}
+
+// outlines reports whether mark is the selection's outline of frame:
+// two points on screen at any zoom around it, to the pixel.
+func outlines(e *Editor, mark, frame core.Bounds) bool {
+	line := 4 / float64(e.canvas().state.Zoom())
+	near := func(a, b core.Points) bool { return math.Abs(float64(a-b)) <= 1 }
+	return near(mark.Size.Width, frame.Size.Width+core.Points(line)) && near(mark.Size.Height, frame.Size.Height+core.Points(line))
 }

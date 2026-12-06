@@ -51,6 +51,22 @@ var Parameters = map[string][]string{
 	"TapClosesDesign":       {"design"},
 	"TapShows":              {"panel"},
 	"VariablesBroken":       {"error_"},
+	"ContextUsed":           {"percent"},
+	"DurationSeconds":       {"count"},
+	"DurationMinutes":       {"count", "seconds"},
+	"DurationHours":         {"count", "minutes"},
+	"DurationDays":          {"count"},
+	"Ran":                   {"activities"},
+	"Running":               {"activities"},
+	"CountRun":              {"count"},
+	"CountRead":             {"count"},
+	"CountEdit":             {"count"},
+	"CountSearch":           {"count"},
+	"CountList":             {"count"},
+	"CountTool":             {"count"},
+	"WorkedFor":             {"duration"},
+	"WorkingFor":            {"duration"},
+	"StoppedAfter":          {"duration"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -71,6 +87,22 @@ type Translation struct {
 	TapClosesDesign       func(design string) string
 	TapShows              func(panel string) string
 	VariablesBroken       func(error_ string) string
+	ContextUsed           func(percent int) string
+	DurationSeconds       func(count int) string
+	DurationMinutes       func(count int, seconds int) string
+	DurationHours         func(count int, minutes int) string
+	DurationDays          func(count int) string
+	Ran                   func(activities string) string
+	Running               func(activities string) string
+	CountRun              func(count int) string
+	CountRead             func(count int) string
+	CountEdit             func(count int) string
+	CountSearch           func(count int) string
+	CountList             func(count int) string
+	CountTool             func(count int) string
+	WorkedFor             func(duration string) string
+	WorkingFor            func(duration string) string
+	StoppedAfter          func(duration string) string
 }
 
 var supplied = map[string]Translation{}
@@ -139,6 +171,44 @@ const (
 	textVariableName
 	textVariableLight
 	textVariableDark
+	textMessageInput
+	textSend
+	textStop
+	textJumpLatest
+	textReplyPlaceholder
+	textNewPlaceholder
+	textInterruptPlaceholder
+	textLookingForAgents
+	textNoAgents
+	textLookAgain
+	textStartingStatus
+	textLoadingHistory
+	textThinking
+	textThinkingStatus
+	textThinkingMinimal
+	textThinkingLow
+	textThinkingMedium
+	textThinkingHigh
+	textThinkingXhigh
+	textThinkingMax
+	textThinkingUltra
+	textTierStandard
+	textTierFast
+	textChooseModel
+	textSearchModels
+	textNoResults
+	textLoadingModels
+	textNoEnabledModels
+	textContextWindow
+	textActionThink
+	textActionRun
+	textActionRead
+	textActionEdit
+	textActionSearch
+	textActionList
+	textActionTool
+	textThought
+	textWorked
 	numTexts
 )
 
@@ -207,6 +277,44 @@ var keyOfText = [numTexts]string{
 	"variableName",
 	"variableLight",
 	"variableDark",
+	"messageInput",
+	"send",
+	"stop",
+	"jumpLatest",
+	"replyPlaceholder",
+	"newPlaceholder",
+	"interruptPlaceholder",
+	"lookingForAgents",
+	"noAgents",
+	"lookAgain",
+	"startingStatus",
+	"loadingHistory",
+	"thinking",
+	"thinkingStatus",
+	"thinkingMinimal",
+	"thinkingLow",
+	"thinkingMedium",
+	"thinkingHigh",
+	"thinkingXhigh",
+	"thinkingMax",
+	"thinkingUltra",
+	"tierStandard",
+	"tierFast",
+	"chooseModel",
+	"searchModels",
+	"noResults",
+	"loadingModels",
+	"noEnabledModels",
+	"contextWindow",
+	"actionThink",
+	"actionRun",
+	"actionRead",
+	"actionEdit",
+	"actionSearch",
+	"actionList",
+	"actionTool",
+	"thought",
+	"worked",
 }
 
 // textsEn are the messages without arguments in en.
@@ -272,7 +380,45 @@ var textsEn = i18n.NewTexts(""+
 	"The variables of this folder's variables.yaml show here."+
 	"Name"+
 	"Light"+
-	"Dark",
+	"Dark"+
+	"Message"+
+	"Send"+
+	"Stop"+
+	"Jump to latest"+
+	"Reply…"+
+	"Describe an app or a process to design…"+
+	"Interrupt and redirect…"+
+	"Looking for coding agents…"+
+	"No coding agent found. Install a supported one, such as Claude Code, Codex or Cursor, then look again."+
+	"Look again"+
+	"Starting the agent…"+
+	"Loading the conversation…"+
+	"Thinking"+
+	"Thinking"+
+	"Minimal"+
+	"Low"+
+	"Medium"+
+	"High"+
+	"Extra high"+
+	"Max"+
+	"Ultra"+
+	"Standard"+
+	"Fast"+
+	"Choose a model"+
+	"Search models"+
+	"No matching results."+
+	"Looking for models…"+
+	"No models are enabled. Enable them in Settings › Agents."+
+	"Context window"+
+	"Think"+
+	"Run"+
+	"Read"+
+	"Edit"+
+	"Search"+
+	"List"+
+	"Tool"+
+	"Thought"+
+	"Worked",
 	[]uint16{
 		6,
 		14,
@@ -336,6 +482,44 @@ var textsEn = i18n.NewTexts(""+
 		4,
 		5,
 		4,
+		7,
+		4,
+		4,
+		14,
+		8,
+		41,
+		25,
+		28,
+		102,
+		10,
+		21,
+		27,
+		8,
+		8,
+		7,
+		3,
+		6,
+		4,
+		10,
+		3,
+		5,
+		8,
+		4,
+		14,
+		13,
+		20,
+		21,
+		58,
+		14,
+		5,
+		3,
+		4,
+		4,
+		6,
+		4,
+		4,
+		7,
+		6,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
@@ -401,7 +585,45 @@ var textsZhHans = i18n.NewTexts(""+
 	"此文件夹 variables.yaml 中的变量会在这里展示。"+
 	"名称"+
 	"浅色"+
-	"深色",
+	"深色"+
+	"消息"+
+	"发送"+
+	"停止"+
+	"跳到最新"+
+	"回复…"+
+	"描述要设计的应用或流程…"+
+	"中断并重新引导…"+
+	"正在查找编程智能体…"+
+	"没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Cursor，然后重新查找。"+
+	"重新查找"+
+	"正在启动智能体…"+
+	"正在加载对话…"+
+	"思考"+
+	"思考中…"+
+	"最低"+
+	"低"+
+	"中"+
+	"高"+
+	"超高"+
+	"最高"+
+	"极致"+
+	"标准"+
+	"快速"+
+	"选择模型"+
+	"搜索模型"+
+	"没有匹配结果。"+
+	"正在查找模型…"+
+	"没有已启用的模型。请在“设置 › 智能体”中启用。"+
+	"上下文窗口"+
+	"思考"+
+	"运行"+
+	"读取"+
+	"编辑"+
+	"搜索"+
+	"列出"+
+	"工具"+
+	"已思考"+
+	"已完成",
 	[]uint16{
 		9,
 		18,
@@ -465,6 +687,44 @@ var textsZhHans = i18n.NewTexts(""+
 		6,
 		6,
 		6,
+		6,
+		6,
+		6,
+		12,
+		9,
+		36,
+		24,
+		30,
+		121,
+		12,
+		24,
+		21,
+		6,
+		12,
+		6,
+		3,
+		3,
+		3,
+		6,
+		6,
+		6,
+		6,
+		6,
+		12,
+		12,
+		21,
+		21,
+		71,
+		15,
+		6,
+		6,
+		6,
+		6,
+		6,
+		6,
+		6,
+		9,
+		9,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -556,6 +816,54 @@ func Supply(lang string, t Translation) {
 	}
 	if t.VariablesBroken != nil {
 		s.VariablesBroken = t.VariablesBroken
+	}
+	if t.ContextUsed != nil {
+		s.ContextUsed = t.ContextUsed
+	}
+	if t.DurationSeconds != nil {
+		s.DurationSeconds = t.DurationSeconds
+	}
+	if t.DurationMinutes != nil {
+		s.DurationMinutes = t.DurationMinutes
+	}
+	if t.DurationHours != nil {
+		s.DurationHours = t.DurationHours
+	}
+	if t.DurationDays != nil {
+		s.DurationDays = t.DurationDays
+	}
+	if t.Ran != nil {
+		s.Ran = t.Ran
+	}
+	if t.Running != nil {
+		s.Running = t.Running
+	}
+	if t.CountRun != nil {
+		s.CountRun = t.CountRun
+	}
+	if t.CountRead != nil {
+		s.CountRead = t.CountRead
+	}
+	if t.CountEdit != nil {
+		s.CountEdit = t.CountEdit
+	}
+	if t.CountSearch != nil {
+		s.CountSearch = t.CountSearch
+	}
+	if t.CountList != nil {
+		s.CountList = t.CountList
+	}
+	if t.CountTool != nil {
+		s.CountTool = t.CountTool
+	}
+	if t.WorkedFor != nil {
+		s.WorkedFor = t.WorkedFor
+	}
+	if t.WorkingFor != nil {
+		s.WorkingFor = t.WorkingFor
+	}
+	if t.StoppedAfter != nil {
+		s.StoppedAfter = t.StoppedAfter
 	}
 	supplied[lang] = s
 	Catalog.Add(lang)
@@ -1306,3 +1614,698 @@ func VariableDark(cx *core.Scope) string { return For(cx).VariableDark() }
 
 // VariableDark is the package's VariableDark in the language of msgs.
 func (msgs Messages) VariableDark() string { return msgs.text(textVariableDark) }
+
+// MessageInput says "Message"
+// in the language the app shows under cx.
+//
+// What screen readers say of the composer's editor.
+func MessageInput(cx *core.Scope) string { return For(cx).MessageInput() }
+
+// MessageInput is the package's MessageInput in the language of msgs.
+func (msgs Messages) MessageInput() string { return msgs.text(textMessageInput) }
+
+// Send says "Send"
+// in the language the app shows under cx.
+func Send(cx *core.Scope) string { return For(cx).Send() }
+
+// Send is the package's Send in the language of msgs.
+func (msgs Messages) Send() string { return msgs.text(textSend) }
+
+// Stop says "Stop"
+// in the language the app shows under cx.
+func Stop(cx *core.Scope) string { return For(cx).Stop() }
+
+// Stop is the package's Stop in the language of msgs.
+func (msgs Messages) Stop() string { return msgs.text(textStop) }
+
+// JumpLatest says "Jump to latest"
+// in the language the app shows under cx.
+func JumpLatest(cx *core.Scope) string { return For(cx).JumpLatest() }
+
+// JumpLatest is the package's JumpLatest in the language of msgs.
+func (msgs Messages) JumpLatest() string { return msgs.text(textJumpLatest) }
+
+// ReplyPlaceholder says "Reply…"
+// in the language the app shows under cx.
+func ReplyPlaceholder(cx *core.Scope) string { return For(cx).ReplyPlaceholder() }
+
+// ReplyPlaceholder is the package's ReplyPlaceholder in the language of msgs.
+func (msgs Messages) ReplyPlaceholder() string { return msgs.text(textReplyPlaceholder) }
+
+// NewPlaceholder says "Describe an app or a process to design…"
+// in the language the app shows under cx.
+func NewPlaceholder(cx *core.Scope) string { return For(cx).NewPlaceholder() }
+
+// NewPlaceholder is the package's NewPlaceholder in the language of msgs.
+func (msgs Messages) NewPlaceholder() string { return msgs.text(textNewPlaceholder) }
+
+// InterruptPlaceholder says "Interrupt and redirect…"
+// in the language the app shows under cx.
+func InterruptPlaceholder(cx *core.Scope) string { return For(cx).InterruptPlaceholder() }
+
+// InterruptPlaceholder is the package's InterruptPlaceholder in the language of msgs.
+func (msgs Messages) InterruptPlaceholder() string { return msgs.text(textInterruptPlaceholder) }
+
+// LookingForAgents says "Looking for coding agents…"
+// in the language the app shows under cx.
+func LookingForAgents(cx *core.Scope) string { return For(cx).LookingForAgents() }
+
+// LookingForAgents is the package's LookingForAgents in the language of msgs.
+func (msgs Messages) LookingForAgents() string { return msgs.text(textLookingForAgents) }
+
+// NoAgents says "No coding agent found. Install a supported one, such as Claude Code, Codex or Cursor, then look again."
+// in the language the app shows under cx.
+func NoAgents(cx *core.Scope) string { return For(cx).NoAgents() }
+
+// NoAgents is the package's NoAgents in the language of msgs.
+func (msgs Messages) NoAgents() string { return msgs.text(textNoAgents) }
+
+// LookAgain says "Look again"
+// in the language the app shows under cx.
+func LookAgain(cx *core.Scope) string { return For(cx).LookAgain() }
+
+// LookAgain is the package's LookAgain in the language of msgs.
+func (msgs Messages) LookAgain() string { return msgs.text(textLookAgain) }
+
+// StartingStatus says "Starting the agent…"
+// in the language the app shows under cx.
+func StartingStatus(cx *core.Scope) string { return For(cx).StartingStatus() }
+
+// StartingStatus is the package's StartingStatus in the language of msgs.
+func (msgs Messages) StartingStatus() string { return msgs.text(textStartingStatus) }
+
+// LoadingHistory says "Loading the conversation…"
+// in the language the app shows under cx.
+func LoadingHistory(cx *core.Scope) string { return For(cx).LoadingHistory() }
+
+// LoadingHistory is the package's LoadingHistory in the language of msgs.
+func (msgs Messages) LoadingHistory() string { return msgs.text(textLoadingHistory) }
+
+// Thinking says "Thinking"
+// in the language the app shows under cx.
+//
+// The reasoning level picker's name.
+func Thinking(cx *core.Scope) string { return For(cx).Thinking() }
+
+// Thinking is the package's Thinking in the language of msgs.
+func (msgs Messages) Thinking() string { return msgs.text(textThinking) }
+
+// ThinkingStatus says "Thinking"
+// in the language the app shows under cx.
+//
+// A running group's title while the agent reasons.
+func ThinkingStatus(cx *core.Scope) string { return For(cx).ThinkingStatus() }
+
+// ThinkingStatus is the package's ThinkingStatus in the language of msgs.
+func (msgs Messages) ThinkingStatus() string { return msgs.text(textThinkingStatus) }
+
+// ThinkingMinimal says "Minimal"
+// in the language the app shows under cx.
+func ThinkingMinimal(cx *core.Scope) string { return For(cx).ThinkingMinimal() }
+
+// ThinkingMinimal is the package's ThinkingMinimal in the language of msgs.
+func (msgs Messages) ThinkingMinimal() string { return msgs.text(textThinkingMinimal) }
+
+// ThinkingLow says "Low"
+// in the language the app shows under cx.
+func ThinkingLow(cx *core.Scope) string { return For(cx).ThinkingLow() }
+
+// ThinkingLow is the package's ThinkingLow in the language of msgs.
+func (msgs Messages) ThinkingLow() string { return msgs.text(textThinkingLow) }
+
+// ThinkingMedium says "Medium"
+// in the language the app shows under cx.
+func ThinkingMedium(cx *core.Scope) string { return For(cx).ThinkingMedium() }
+
+// ThinkingMedium is the package's ThinkingMedium in the language of msgs.
+func (msgs Messages) ThinkingMedium() string { return msgs.text(textThinkingMedium) }
+
+// ThinkingHigh says "High"
+// in the language the app shows under cx.
+func ThinkingHigh(cx *core.Scope) string { return For(cx).ThinkingHigh() }
+
+// ThinkingHigh is the package's ThinkingHigh in the language of msgs.
+func (msgs Messages) ThinkingHigh() string { return msgs.text(textThinkingHigh) }
+
+// ThinkingXhigh says "Extra high"
+// in the language the app shows under cx.
+func ThinkingXhigh(cx *core.Scope) string { return For(cx).ThinkingXhigh() }
+
+// ThinkingXhigh is the package's ThinkingXhigh in the language of msgs.
+func (msgs Messages) ThinkingXhigh() string { return msgs.text(textThinkingXhigh) }
+
+// ThinkingMax says "Max"
+// in the language the app shows under cx.
+func ThinkingMax(cx *core.Scope) string { return For(cx).ThinkingMax() }
+
+// ThinkingMax is the package's ThinkingMax in the language of msgs.
+func (msgs Messages) ThinkingMax() string { return msgs.text(textThinkingMax) }
+
+// ThinkingUltra says "Ultra"
+// in the language the app shows under cx.
+func ThinkingUltra(cx *core.Scope) string { return For(cx).ThinkingUltra() }
+
+// ThinkingUltra is the package's ThinkingUltra in the language of msgs.
+func (msgs Messages) ThinkingUltra() string { return msgs.text(textThinkingUltra) }
+
+// TierStandard says "Standard"
+// in the language the app shows under cx.
+func TierStandard(cx *core.Scope) string { return For(cx).TierStandard() }
+
+// TierStandard is the package's TierStandard in the language of msgs.
+func (msgs Messages) TierStandard() string { return msgs.text(textTierStandard) }
+
+// TierFast says "Fast"
+// in the language the app shows under cx.
+func TierFast(cx *core.Scope) string { return For(cx).TierFast() }
+
+// TierFast is the package's TierFast in the language of msgs.
+func (msgs Messages) TierFast() string { return msgs.text(textTierFast) }
+
+// ChooseModel says "Choose a model"
+// in the language the app shows under cx.
+func ChooseModel(cx *core.Scope) string { return For(cx).ChooseModel() }
+
+// ChooseModel is the package's ChooseModel in the language of msgs.
+func (msgs Messages) ChooseModel() string { return msgs.text(textChooseModel) }
+
+// SearchModels says "Search models"
+// in the language the app shows under cx.
+func SearchModels(cx *core.Scope) string { return For(cx).SearchModels() }
+
+// SearchModels is the package's SearchModels in the language of msgs.
+func (msgs Messages) SearchModels() string { return msgs.text(textSearchModels) }
+
+// NoResults says "No matching results."
+// in the language the app shows under cx.
+func NoResults(cx *core.Scope) string { return For(cx).NoResults() }
+
+// NoResults is the package's NoResults in the language of msgs.
+func (msgs Messages) NoResults() string { return msgs.text(textNoResults) }
+
+// LoadingModels says "Looking for models…"
+// in the language the app shows under cx.
+func LoadingModels(cx *core.Scope) string { return For(cx).LoadingModels() }
+
+// LoadingModels is the package's LoadingModels in the language of msgs.
+func (msgs Messages) LoadingModels() string { return msgs.text(textLoadingModels) }
+
+// NoEnabledModels says "No models are enabled. Enable them in Settings › Agents."
+// in the language the app shows under cx.
+func NoEnabledModels(cx *core.Scope) string { return For(cx).NoEnabledModels() }
+
+// NoEnabledModels is the package's NoEnabledModels in the language of msgs.
+func (msgs Messages) NoEnabledModels() string { return msgs.text(textNoEnabledModels) }
+
+// ContextWindow says "Context window"
+// in the language the app shows under cx.
+func ContextWindow(cx *core.Scope) string { return For(cx).ContextWindow() }
+
+// ContextWindow is the package's ContextWindow in the language of msgs.
+func (msgs Messages) ContextWindow() string { return msgs.text(textContextWindow) }
+
+// ContextUsed says "Context window {percent}% used"
+// in the language the app shows under cx.
+func ContextUsed(cx *core.Scope, percent int) string { return For(cx).ContextUsed(percent) }
+
+// ContextUsed is the package's ContextUsed in the language of msgs.
+func (msgs Messages) ContextUsed(percent int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ContextUsed(percent))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].ContextUsed; f != nil {
+			return f(percent)
+		}
+		switch lang {
+		case "", "en":
+			return "Context window " + msgs.arg(i18n.FormatNumber("en", float64(percent))) + "% used"
+		case "zh-Hans":
+			return "上下文窗口已使用 " + i18n.FormatNumber("zh-Hans", float64(percent)) + "%"
+		}
+	}
+}
+
+// DurationSeconds says "{count}s"
+// in the language the app shows under cx.
+func DurationSeconds(cx *core.Scope, count int) string { return For(cx).DurationSeconds(count) }
+
+// DurationSeconds is the package's DurationSeconds in the language of msgs.
+func (msgs Messages) DurationSeconds(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DurationSeconds(count))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].DurationSeconds; f != nil {
+			return f(count)
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(i18n.FormatNumber("en", float64(count))) + "s"
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(count)) + " 秒"
+		}
+	}
+}
+
+// DurationMinutes says "{count}m {seconds}s"
+// in the language the app shows under cx.
+func DurationMinutes(cx *core.Scope, count int, seconds int) string {
+	return For(cx).DurationMinutes(count, seconds)
+}
+
+// DurationMinutes is the package's DurationMinutes in the language of msgs.
+func (msgs Messages) DurationMinutes(count int, seconds int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DurationMinutes(count, seconds))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].DurationMinutes; f != nil {
+			return f(count, seconds)
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(i18n.FormatNumber("en", float64(count))) + "m " + msgs.arg(i18n.FormatNumber("en", float64(seconds))) + "s"
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(count)) + " 分 " + i18n.FormatNumber("zh-Hans", float64(seconds)) + " 秒"
+		}
+	}
+}
+
+// DurationHours says "{count}h {minutes}m"
+// in the language the app shows under cx.
+func DurationHours(cx *core.Scope, count int, minutes int) string {
+	return For(cx).DurationHours(count, minutes)
+}
+
+// DurationHours is the package's DurationHours in the language of msgs.
+func (msgs Messages) DurationHours(count int, minutes int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DurationHours(count, minutes))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].DurationHours; f != nil {
+			return f(count, minutes)
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(i18n.FormatNumber("en", float64(count))) + "h " + msgs.arg(i18n.FormatNumber("en", float64(minutes))) + "m"
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(count)) + " 小时 " + i18n.FormatNumber("zh-Hans", float64(minutes)) + " 分"
+		}
+	}
+}
+
+// DurationDays says "{count, plural, one {{count} day} other {{count} days}}"
+// in the language the app shows under cx.
+func DurationDays(cx *core.Scope, count int) string { return For(cx).DurationDays(count) }
+
+// DurationDays is the package's DurationDays in the language of msgs.
+func (msgs Messages) DurationDays(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DurationDays(count))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].DurationDays; f != nil {
+			return f(count)
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(count)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" day")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" days")
+			}
+			return b.String()
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(count)) + " 天"
+		}
+	}
+}
+
+// ActionThink says "Think"
+// in the language the app shows under cx.
+func ActionThink(cx *core.Scope) string { return For(cx).ActionThink() }
+
+// ActionThink is the package's ActionThink in the language of msgs.
+func (msgs Messages) ActionThink() string { return msgs.text(textActionThink) }
+
+// ActionRun says "Run"
+// in the language the app shows under cx.
+func ActionRun(cx *core.Scope) string { return For(cx).ActionRun() }
+
+// ActionRun is the package's ActionRun in the language of msgs.
+func (msgs Messages) ActionRun() string { return msgs.text(textActionRun) }
+
+// ActionRead says "Read"
+// in the language the app shows under cx.
+func ActionRead(cx *core.Scope) string { return For(cx).ActionRead() }
+
+// ActionRead is the package's ActionRead in the language of msgs.
+func (msgs Messages) ActionRead() string { return msgs.text(textActionRead) }
+
+// ActionEdit says "Edit"
+// in the language the app shows under cx.
+func ActionEdit(cx *core.Scope) string { return For(cx).ActionEdit() }
+
+// ActionEdit is the package's ActionEdit in the language of msgs.
+func (msgs Messages) ActionEdit() string { return msgs.text(textActionEdit) }
+
+// ActionSearch says "Search"
+// in the language the app shows under cx.
+func ActionSearch(cx *core.Scope) string { return For(cx).ActionSearch() }
+
+// ActionSearch is the package's ActionSearch in the language of msgs.
+func (msgs Messages) ActionSearch() string { return msgs.text(textActionSearch) }
+
+// ActionList says "List"
+// in the language the app shows under cx.
+func ActionList(cx *core.Scope) string { return For(cx).ActionList() }
+
+// ActionList is the package's ActionList in the language of msgs.
+func (msgs Messages) ActionList() string { return msgs.text(textActionList) }
+
+// ActionTool says "Tool"
+// in the language the app shows under cx.
+func ActionTool(cx *core.Scope) string { return For(cx).ActionTool() }
+
+// ActionTool is the package's ActionTool in the language of msgs.
+func (msgs Messages) ActionTool() string { return msgs.text(textActionTool) }
+
+// Ran says "Ran {activities}"
+// in the language the app shows under cx.
+//
+// A settled group's title, such as "Ran 2 commands · 1 file read".
+func Ran(cx *core.Scope, activities string) string { return For(cx).Ran(activities) }
+
+// Ran is the package's Ran in the language of msgs.
+func (msgs Messages) Ran(activities string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Ran(activities))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].Ran; f != nil {
+			return f(activities)
+		}
+		switch lang {
+		case "", "en":
+			return "Ran " + msgs.arg(activities)
+		case "zh-Hans":
+			return "已执行：" + activities
+		}
+	}
+}
+
+// Running says "Running {activities}"
+// in the language the app shows under cx.
+//
+// A running group's title.
+func Running(cx *core.Scope, activities string) string { return For(cx).Running(activities) }
+
+// Running is the package's Running in the language of msgs.
+func (msgs Messages) Running(activities string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Running(activities))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].Running; f != nil {
+			return f(activities)
+		}
+		switch lang {
+		case "", "en":
+			return "Running " + msgs.arg(activities)
+		case "zh-Hans":
+			return "正在执行：" + activities
+		}
+	}
+}
+
+// CountRun says "{count, plural, one {{count} command} other {{count} commands}}"
+// in the language the app shows under cx.
+func CountRun(cx *core.Scope, count int) string { return For(cx).CountRun(count) }
+
+// CountRun is the package's CountRun in the language of msgs.
+func (msgs Messages) CountRun(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CountRun(count))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CountRun; f != nil {
+			return f(count)
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(count)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" command")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" commands")
+			}
+			return b.String()
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(count)) + " 个命令"
+		}
+	}
+}
+
+// CountRead says "{count, plural, one {{count} file read} other {{count} file reads}}"
+// in the language the app shows under cx.
+func CountRead(cx *core.Scope, count int) string { return For(cx).CountRead(count) }
+
+// CountRead is the package's CountRead in the language of msgs.
+func (msgs Messages) CountRead(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CountRead(count))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CountRead; f != nil {
+			return f(count)
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(count)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" file read")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" file reads")
+			}
+			return b.String()
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(count)) + " 次读取"
+		}
+	}
+}
+
+// CountEdit says "{count, plural, one {{count} edit} other {{count} edits}}"
+// in the language the app shows under cx.
+func CountEdit(cx *core.Scope, count int) string { return For(cx).CountEdit(count) }
+
+// CountEdit is the package's CountEdit in the language of msgs.
+func (msgs Messages) CountEdit(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CountEdit(count))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CountEdit; f != nil {
+			return f(count)
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(count)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" edit")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" edits")
+			}
+			return b.String()
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(count)) + " 次编辑"
+		}
+	}
+}
+
+// CountSearch says "{count, plural, one {{count} search} other {{count} searches}}"
+// in the language the app shows under cx.
+func CountSearch(cx *core.Scope, count int) string { return For(cx).CountSearch(count) }
+
+// CountSearch is the package's CountSearch in the language of msgs.
+func (msgs Messages) CountSearch(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CountSearch(count))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CountSearch; f != nil {
+			return f(count)
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(count)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" search")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" searches")
+			}
+			return b.String()
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(count)) + " 次搜索"
+		}
+	}
+}
+
+// CountList says "{count, plural, one {{count} listing} other {{count} listings}}"
+// in the language the app shows under cx.
+func CountList(cx *core.Scope, count int) string { return For(cx).CountList(count) }
+
+// CountList is the package's CountList in the language of msgs.
+func (msgs Messages) CountList(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CountList(count))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CountList; f != nil {
+			return f(count)
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(count)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" listing")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" listings")
+			}
+			return b.String()
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(count)) + " 次列出"
+		}
+	}
+}
+
+// CountTool says "{count, plural, one {{count} tool} other {{count} tools}}"
+// in the language the app shows under cx.
+func CountTool(cx *core.Scope, count int) string { return For(cx).CountTool(count) }
+
+// CountTool is the package's CountTool in the language of msgs.
+func (msgs Messages) CountTool(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CountTool(count))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].CountTool; f != nil {
+			return f(count)
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(count)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" tool")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(count))))
+				b.WriteString(" tools")
+			}
+			return b.String()
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(count)) + " 个工具"
+		}
+	}
+}
+
+// Thought says "Thought"
+// in the language the app shows under cx.
+func Thought(cx *core.Scope) string { return For(cx).Thought() }
+
+// Thought is the package's Thought in the language of msgs.
+func (msgs Messages) Thought() string { return msgs.text(textThought) }
+
+// Worked says "Worked"
+// in the language the app shows under cx.
+func Worked(cx *core.Scope) string { return For(cx).Worked() }
+
+// Worked is the package's Worked in the language of msgs.
+func (msgs Messages) Worked() string { return msgs.text(textWorked) }
+
+// WorkedFor says "Worked for {duration}"
+// in the language the app shows under cx.
+func WorkedFor(cx *core.Scope, duration string) string { return For(cx).WorkedFor(duration) }
+
+// WorkedFor is the package's WorkedFor in the language of msgs.
+func (msgs Messages) WorkedFor(duration string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.WorkedFor(duration))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].WorkedFor; f != nil {
+			return f(duration)
+		}
+		switch lang {
+		case "", "en":
+			return "Worked for " + msgs.arg(duration)
+		case "zh-Hans":
+			return "用时 " + duration
+		}
+	}
+}
+
+// WorkingFor says "Working for {duration}"
+// in the language the app shows under cx.
+func WorkingFor(cx *core.Scope, duration string) string { return For(cx).WorkingFor(duration) }
+
+// WorkingFor is the package's WorkingFor in the language of msgs.
+func (msgs Messages) WorkingFor(duration string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.WorkingFor(duration))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].WorkingFor; f != nil {
+			return f(duration)
+		}
+		switch lang {
+		case "", "en":
+			return "Working for " + msgs.arg(duration)
+		case "zh-Hans":
+			return "已工作 " + duration
+		}
+	}
+}
+
+// StoppedAfter says "You stopped after {duration}."
+// in the language the app shows under cx.
+func StoppedAfter(cx *core.Scope, duration string) string { return For(cx).StoppedAfter(duration) }
+
+// StoppedAfter is the package's StoppedAfter in the language of msgs.
+func (msgs Messages) StoppedAfter(duration string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.StoppedAfter(duration))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].StoppedAfter; f != nil {
+			return f(duration)
+		}
+		switch lang {
+		case "", "en":
+			return "You stopped after " + msgs.arg(duration) + "."
+		case "zh-Hans":
+			return "你在工作 " + duration + " 后停止了。"
+		}
+	}
+}

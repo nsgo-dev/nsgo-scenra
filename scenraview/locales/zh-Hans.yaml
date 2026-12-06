@@ -72,3 +72,57 @@ variablesBroken: "variables.yaml 无法读取：{error}"
 variableName: 名称
 variableLight: 浅色
 variableDark: 深色
+messageInput: 消息
+send: 发送
+stop: 停止
+jumpLatest: 跳到最新
+replyPlaceholder: 回复…
+newPlaceholder: 描述要设计的应用或流程…
+interruptPlaceholder: 中断并重新引导…
+lookingForAgents: 正在查找编程智能体…
+noAgents: 没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Cursor，然后重新查找。
+lookAgain: 重新查找
+startingStatus: 正在启动智能体…
+loadingHistory: 正在加载对话…
+thinking: 思考
+thinkingStatus: 思考中…
+thinkingMinimal: 最低
+thinkingLow: 低
+thinkingMedium: 中
+thinkingHigh: 高
+thinkingXhigh: 超高
+thinkingMax: 最高
+thinkingUltra: 极致
+tierStandard: 标准
+tierFast: 快速
+chooseModel: 选择模型
+searchModels: 搜索模型
+noResults: 没有匹配结果。
+loadingModels: 正在查找模型…
+noEnabledModels: 没有已启用的模型。请在“设置 › 智能体”中启用。
+contextWindow: 上下文窗口
+contextUsed: "上下文窗口已使用 {percent}%"
+durationSeconds: "{count} 秒"
+durationMinutes: "{count} 分 {seconds} 秒"
+durationHours: "{count} 小时 {minutes} 分"
+durationDays: "{count} 天"
+actionThink: 思考
+actionRun: 运行
+actionRead: 读取
+actionEdit: 编辑
+actionSearch: 搜索
+actionList: 列出
+actionTool: 工具
+ran: "已执行：{activities}"
+running: "正在执行：{activities}"
+countRun: "{count} 个命令"
+countRead: "{count} 次读取"
+countEdit: "{count} 次编辑"
+countSearch: "{count} 次搜索"
+countList: "{count} 次列出"
+countTool: "{count} 个工具"
+thought: 已思考
+worked: 已完成
+workedFor: "用时 {duration}"
+workingFor: "已工作 {duration}"
+stoppedAfter: "你在工作 {duration} 后停止了。"

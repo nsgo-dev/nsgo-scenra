@@ -6,9 +6,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
+	"github.com/nsgo-dev/nsgo/ui/chat"
 	agio "github.com/oneo-me/nsgo-agio"
 	"github.com/oneo-me/nsgo-agio/chatview"
 	"github.com/oneo-me/nsgo-agio/transcript"
@@ -47,6 +49,20 @@ type assistant struct {
 	// storage.
 	last      choice
 	choiceKey string
+	// state scrolls the transcript shown, nil while none shows; composer
+	// is the composer's editor, which focused says has the focus, or a
+	// view of the assistant has, and popups the pickers and menus it
+	// opens.
+	state    *chat.ConversationState
+	composer *core.Ref
+	focused  *core.Signal[bool]
+	popups   []*core.Signal[bool]
+	// clock ticks each second while the conversation shown runs, for
+	// its timer.
+	clock *core.Signal[time.Time]
+	// rest is the height of the docked composer, which the workspace's
+	// canvases center clear of.
+	rest *core.Signal[core.Points]
 }
 
 // choice is a conversation's model, as its agent.Key naming its agent,
@@ -71,10 +87,29 @@ type savedChat struct {
 
 func newAssistant(cx *core.Scope, e *Editor) *assistant {
 	a := &assistant{cx: cx, e: e, m: e.opts.Agents, agent: core.NewSignal(cx, ""),
-		saved: map[string][]savedChat{}, resumed: map[string]string{}, gone: map[string]bool{}}
+		saved: map[string][]savedChat{}, resumed: map[string]string{}, gone: map[string]bool{},
+		composer: &core.Ref{}, focused: core.NewSignal(cx, false), clock: core.NewSignal(cx, time.Now()), rest: core.NewSignal(cx, core.Points(0))}
 	if a.m == nil {
 		return a
 	}
+	done := make(chan struct{})
+	go func() {
+		t := time.NewTicker(time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				cx.Post(func() {
+					if a.busy() {
+						a.clock.Set(time.Now())
+					}
+				})
+			case <-done:
+				return
+			}
+		}
+	}()
+	cx.Cleanup(func() { close(done) })
 	if e.opts.Remember != "" {
 		a.key = e.opts.Remember + ".chats"
 		a.choiceKey = e.opts.Remember + ".choice"
@@ -325,15 +360,84 @@ func (a *assistant) create() {
 	})
 }
 
-// newChat shows a new conversation, unless the one shown is still new.
+// newChat shows a new conversation, unless the one shown is still new,
+// and puts the focus in the composer.
 func (a *assistant) newChat() {
 	if a.m == nil || a.restoring > 0 {
 		return
 	}
+	a.focus()
 	if c := a.m.Backend().State().Conversation(a.agent.GetUntracked()); c != nil && !c.Bound && len(c.Turns) == 0 {
 		return
 	}
 	a.create()
+}
+
+// restWidth is the docked composer's widest while the conversation
+// hides, and chatHeight the conversation's height over it.
+const (
+	restWidth  core.Points = 400
+	chatHeight core.Points = 520
+)
+
+// openLayout is how the docked conversation and composer open and close.
+// Only frames change, so nothing appears or goes.
+var openLayout = core.LayoutAnimation{Update: &core.LayoutTransition{Curve: core.LayoutEaseInEaseOut, Duration: 240 * time.Millisecond}}
+
+// setFocused says whether the assistant has the focus, opening or
+// closing the conversation smoothly as that changes.
+func (a *assistant) setFocused(on bool) {
+	if on == a.focused.GetUntracked() {
+		return
+	}
+	a.cx.AnimateLayout(openLayout)
+	a.focused.Set(on)
+}
+
+// focus puts the focus in the composer, which shows the conversation.
+func (a *assistant) focus() {
+	a.setFocused(true)
+	a.composer.Focus()
+}
+
+// collapse takes the focus from the assistant, which hides the
+// conversation and leaves the composer.
+func (a *assistant) collapse() {
+	if !a.focused.GetUntracked() {
+		return
+	}
+	a.setFocused(false)
+	for _, p := range a.popups {
+		p.Set(false)
+	}
+	if a.composer.HoldsFocus() {
+		a.composer.Blur()
+	}
+}
+
+// expanded says the conversation shows over the composer: while the
+// focus is in the assistant or one of its popups is open.
+func (a *assistant) expanded() bool {
+	open := a.focused.Get()
+	for _, p := range a.popups {
+		open = p.Get() || open
+	}
+	return open
+}
+
+// popup is whether a picker or menu of the assistant is open, which keeps
+// the conversation showing as the focus moves into it.
+func (a *assistant) popup(cx *core.Scope) *core.Signal[bool] {
+	p := core.NewSignal(cx, false)
+	a.popups = append(a.popups, p)
+	cx.Cleanup(func() { a.popups = slices.DeleteFunc(a.popups, func(q *core.Signal[bool]) bool { return q == p }) })
+	return p
+}
+
+// now is the time, following the clock while the agent works.
+func (a *assistant) now() time.Time {
+	a.clock.Get()
+	return time.Now()
 }
 
 // show shows the conversation id.
@@ -371,6 +475,7 @@ func (a *assistant) ask() func(prompt string) {
 			return
 		}
 		a.sent()
+		a.focus()
 		a.m.Do(func(b agio.Backend) error { return b.Send(id, agio.Message{Text: prompt}) }, nil)
 	}
 }
@@ -425,14 +530,16 @@ func (a *assistant) group() string {
 	return c.ID + "/" + t.ID
 }
 
-// assistantPane is the conversation about the open folder under a header
-// that is the window's title bar with titleBar; or, while no folder is
-// open, a way to open one.
-func assistantPane(cx *core.Scope, a *assistant, titleBar bool) core.Node {
+// assistantPane is the conversation about the open folder. Docked, it
+// is a composer, over which the conversation and its header show while
+// the assistant has the focus; else the conversation shows over the
+// composer under a header that is the window's title bar with titleBar,
+// or, while no folder is open, a way to open one.
+func assistantPane(cx *core.Scope, a *assistant, titleBar, docked bool) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
 	e := a.e
-	_, drag := chrome(cx, titleBar)
+	_, drag := chrome(cx, titleBar && !docked)
 	actions := []core.Node{ui.Spacer{},
 		ui.IconButton{Icon: lucide.MessageSquarePlus, Label: tr.NewChat(), OnPress: a.newChat, TestID: "new-chat"}}
 	if open := e.opts.OpenSettings; open != nil {
@@ -441,26 +548,30 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar bool) core.Node {
 	header := core.View{Desktop: core.DesktopViewProps{WindowDrag: drag},
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexShrink: core.Shrink(0), Borders: core.Edges{Bottom: 1}},
 		StyleFunc: func() core.Style {
-			bar, _ := chrome(cx, titleBar)
-			return core.Style{Height: core.Pt(max(HeaderHeight, bar.Top)), Padding: core.Edges{Left: 12, Right: 8 + bar.Right},
-				Background: ui.Chrome(cx), BorderColors: core.EdgeColors{Bottom: colors.Line()}}
+			bar, _ := chrome(cx, titleBar && !docked)
+			st := core.Style{Height: core.Pt(max(HeaderHeight, bar.Top)), Padding: core.Edges{Left: 12, Right: 8 + bar.Right},
+				BorderColors: core.EdgeColors{Bottom: colors.Line()}}
+			if !docked {
+				st.Background = ui.Chrome(cx)
+			}
+			return st
 		},
 		Children: append([]core.Node{
 			ui.Icon(lucide.Sparkles, 16, colors.Muted),
 			chatPicker(cx, a),
 		}, actions...)}
 	placeholder := func(detail string, actions ...core.Node) core.Node {
-		return core.View{Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(32), Gap: 10},
+		return core.View{Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(32), Gap: 12},
 			Children: []core.Node{
 				ui.Icon(lucide.Workflow, 32, colors.Muted),
-				ui.Text(tr.EmptyTitle(), 15, ui.Semibold, colors.Text),
-				core.Text{Content: detail, Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(320)},
+				ui.Text(tr.EmptyTitle(), 16, ui.Semibold, colors.Text),
+				core.Text{Content: detail, Style: core.Style{FontSize: 13, LineHeight: 20, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(320)},
 					StyleFunc: ui.Colored(colors.Muted)},
 				core.View{Style: core.Style{Direction: core.Row, Gap: 8, Margin: core.Edges{Top: 4}}, Children: actions},
 			}}
 	}
-	// The conversation is built again for another one, as its draft and
-	// scrolling are its own.
+	// The transcript is built again for another conversation, as its
+	// scrolling is its own; the composer stays.
 	body := core.Dynamic(func(cx *core.Scope) core.Node {
 		id := a.agent.Get()
 		switch {
@@ -470,21 +581,61 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar bool) core.Node {
 		case a.m == nil || id == "":
 			return placeholder(tr.EmptyDetail())
 		}
-		empty := func() bool {
-			c := a.m.Conversation(id)
-			return len(c.Turns) == 0 && !c.Loading
-		}
-		// The placeholder leaves the composer free.
-		return core.View{Style: ui.FillRest, Children: []core.Node{
-			// What the user changed is saved for the agent to read.
-			chatview.Conversation{Model: a.m, ID: id, TestID: "conversation", OnSend: a.sent},
-			core.Show{When: empty, Then: func(*core.Scope) core.Node {
-				return core.View{NoFocus: true, Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(180)},
-					Children: []core.Node{placeholder(tr.EmptyDetail())}}
-			}},
-		}}
+		state := chat.NewConversationState(cx)
+		a.state = state
+		cx.Cleanup(func() {
+			if a.state == state {
+				a.state = nil
+			}
+		})
+		return transcriptView(cx, a, id, state, placeholder(tr.EmptyDetail()))
 	})
-	return core.View{Style: ui.FillRest, StyleFunc: ui.Filled(colors.Background), Children: []core.Node{header, body}}
+	if a.m == nil {
+		return core.View{Style: ui.FillRest, StyleFunc: ui.Filled(colors.Background), Children: []core.Node{header, body}}
+	}
+	if !docked {
+		editor := composer(cx, a, a.composer, nil, func() bool { return true })
+		bottom := core.Show{When: func() bool { return e.folder.Get() != "" }, Then: func(*core.Scope) core.Node {
+			return core.View{Style: core.Style{FlexShrink: core.NoShrink, Margin: core.Edges{Right: 12, Bottom: 12, Left: 12}, Padding: core.Edges{Top: 12, Right: 12, Bottom: 12, Left: 16},
+				CornerRadius: 24, BorderWidth: 1},
+				StyleFunc: func() core.Style { return core.Style{Background: colors.Surface(), BorderColor: colors.Border()} },
+				Children:  []core.Node{editor}}
+		}}
+		return core.View{Style: ui.FillRest, StyleFunc: ui.Filled(colors.Background), Children: []core.Node{header, body, bottom}}
+	}
+	// Escape leaves the composer alone.
+	cx.OnKey("escape", a.collapse)
+	editor := composer(cx, a, a.composer, func() { a.setFocused(true) }, a.expanded)
+	// The conversation and the composer are one card. The conversation
+	// stays laid out while it hides, so it opens by growing alone.
+	conversation := core.View{TestID: "assistant-chat", Children: []core.Node{header, body},
+		StyleFunc: func() core.Style {
+			st := core.Style{MinHeight: core.Pt(0), FlexShrink: core.Shrink(1), Overflow: core.Hidden, Height: core.Pt(0)}
+			if a.expanded() {
+				st.Height = core.Pt(chatHeight)
+			}
+			return st
+		}}
+	return core.View{TestID: "assistant", Style: core.Style{Width: core.Pct(100), MaxHeight: core.Pct(100), MinHeight: core.Pt(0), CornerRadius: 24, OutlineWidth: 1},
+		StyleFunc: func() core.Style {
+			st := core.Style{Background: colors.Background(), OutlineColor: colors.Line(), MaxWidth: core.Pt(restWidth),
+				Shadows: []core.BoxShadow{ui.Shadow(0, 1, 2, 0, ui.Black(0.05)), ui.Shadow(0, 4, 16, 0, ui.Black(0.08))}}
+			if a.expanded() {
+				st.MaxWidth = core.Pt(chatWidth)
+			}
+			return st
+		},
+		OnFocusIn: func() { a.setFocused(true) }, OnFocusOut: func() { a.setFocused(false) },
+		OnMouseDown: func(core.MouseButtonEvent) { a.setFocused(true) },
+		Children: []core.Node{core.View{Style: core.Style{FlexGrow: 1, MinHeight: core.Pt(0), CornerRadius: 24, Overflow: core.Hidden}, Children: []core.Node{
+			conversation,
+			core.View{OnLayout: func(b core.Bounds) {
+				if !core.Untracked(cx, a.expanded) {
+					a.rest.Set(b.Size.Height)
+				}
+			}, Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Edges{Top: 12, Right: 12, Bottom: 12, Left: 16}}, Children: []core.Node{editor}},
+		}}},
+	}
 }
 
 // chatPicker names the conversation shown and, from a menu, shows or
@@ -532,7 +683,8 @@ func chatPicker(cx *core.Scope, a *assistant) core.Node {
 			Padding: core.Symmetric(3, 6), CornerRadius: ui.RadiusControl},
 			StyleFunc: func() core.Style { return core.Style{Hover: &core.Style{Background: ui.Alpha(colors.Text(), .08)}} },
 			Children:  []core.Node{name, ui.Icon(lucide.ChevronDown, 14, colors.Muted)}}
-		return ui.Menu{Face: face, Label: tr.Chats(), Placement: core.PlaceBottom, Align: core.AlignStart, MaxHeight: 360,
+		open := a.popup(cx)
+		return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Face: face, Label: tr.Chats(), Placement: core.PlaceBottom, Align: core.AlignStart, MaxHeight: 360,
 			Children: items, TestID: "chats"}
 	})
 }

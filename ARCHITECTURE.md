@@ -2,7 +2,7 @@
 
 Scenra is a single-window [NSGo](https://github.com/nsgo-dev/nsgo) desktop app built from `scenraview`, which gives other NSGo apps the same editor for Scenra files, as Agio's `chatview` does for conversations. Its title bar holds a Home tab of recent folders, a tab per open folder and a gear opening the settings.
 
-Each folder tab is an editor: a sidebar of the folder's Scenra files, the file shown on a canvas, and an assistant whose coding agent designs by writing those files. A file holds designs of screens, one component or flow charts, never two kinds.
+Each folder tab is an editor: a sidebar of the folder's Scenra files, the file shown on a canvas, and an assistant whose coding agent designs by writing those files, its composer floating at the bottom. A file holds designs of screens, one component or flow charts, never two kinds.
 
 ## Code map
 
@@ -12,7 +12,7 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 | `scenraview/` | The `Editor` of a folder and its views: `Window`, or the `Header`, `Sidebar`, `Workspace` and `Assistant` a host lays out. |
 | `scenraview/editor.go`, `folder.go`, `diagram.go`, `mockup.go` | The open folder and its scan, the document and its history, the flow chart, and drawing and playing designs. |
 | `scenraview/outlet.go`, `layout.go` | Designs filling others' outlets, and the folder laid out unseen for agents. |
-| `scenraview/assistant.go`, `server.go`, `check.go` | The folder's conversations, the MCP server telling agents what the user sees, and problems told without an editor. |
+| `scenraview/assistant.go`, `chat.go`, `server.go`, `check.go` | The folder's conversations and their transcript and composer, the MCP server telling agents what the user sees, and problems told without an editor. |
 | `scenraview/showcase.go`, `cover.go`, `preview.go`, `thumbnail.go` | Read-only drawings: components together, a project drawn small, previews and thumbnails. |
 | `scenraview/locales/` | The views' messages. |
 | `cmd/scenra/` | The app: window, tabs, Home tab, menu, settings, agents, statistics, the website's demo build, QuickLook extensions and its own `locales/`. |

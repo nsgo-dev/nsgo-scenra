@@ -187,11 +187,17 @@ func TestTheCanvasRunsUnderTheFloatingPanels(t *testing.T) {
 	app.Press("id:files >> label:home")
 	app.WaitFor("design >> text:Welcome to alpha", time.Second)
 	// The workspace fills the window under the panels, while the camera,
-	// which fits and centers, keeps clear of them.
-	files, chat := app.Find("id:files").Bounds(), app.Find("id:conversation").Bounds()
+	// which fits and centers, keeps clear of the sidebar and the
+	// assistant's composer.
+	app.WaitFor("id:composer", 5*time.Second)
+	files, composer := app.Find("id:files").Bounds(), app.Find("id:composer").Bounds()
 	camera := app.Find("id:design-camera-pointer").Bounds()
-	if camera.Origin.X < files.Origin.X+files.Size.Width || camera.Origin.X+camera.Size.Width > chat.Origin.X {
-		t.Fatalf("camera %v is under the panels %v and %v", camera, files, chat)
+	if camera.Origin.X < files.Origin.X+files.Size.Width || camera.Origin.Y+camera.Size.Height > composer.Origin.Y {
+		t.Fatalf("camera %v is under the panels %v and %v", camera, files, composer)
+	}
+	// Only the composer shows until the assistant has the focus.
+	if app.Exists("id:conversation") {
+		t.Fatal("the conversation shows before the composer has the focus")
 	}
 	if home := app.Find("id:tabs").Bounds(); app.Find("id:workspace").Bounds().Size.Width != home.Size.Width {
 		t.Fatal("the workspace does not run under the panels")

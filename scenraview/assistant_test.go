@@ -164,6 +164,19 @@ func startAssistant(t *testing.T, opts ...nsgotest.Option) (*nsgotest.App, *Edit
 	return app, e, d
 }
 
+// pressWorkspace presses the workspace beside the assistant, as a user
+// leaving it does.
+func pressWorkspace(app *nsgotest.App) {
+	app.MouseDownAt("id:workspace", core.Point{X: 300, Y: 60}, core.MouseButtonLeft)
+	app.MouseUpAt("id:workspace", core.Point{X: 300, Y: 60}, core.MouseButtonLeft)
+}
+
+// chatOpen reports whether the conversation shows over the composer.
+func chatOpen(app *nsgotest.App) bool {
+	views := app.Query("id:assistant-chat")
+	return len(views) > 0 && views[0].Bounds().Size.Height > 0
+}
+
 // waitComposer waits for the assistant's composer.
 func waitComposer(app *nsgotest.App) {
 	app.WaitUntil(5*time.Second, func() bool { return len(app.Query("id:composer")) > 0 })
@@ -178,16 +191,37 @@ func send(app *nsgotest.App, text string) {
 
 func TestAssistantDrawsInTheFolder(t *testing.T) {
 	app, e, d := startAssistant(t)
-	app.Find("id:chat-open-folder")
+	// A conversation is about a folder.
+	dir := t.TempDir()
+	openPath(t, app, e, dir)
+	waitComposer(app)
+	// Only the composer shows until the assistant has the focus.
+	app.Settle()
+	// It is narrow, its editor beside Send, and widens with the
+	// conversation's choices.
+	if w := app.Find("id:assistant").Bounds().Size.Width; w > restWidth || app.Exists("id:model-picker") || chatOpen(app) {
+		t.Fatalf("the composer at rest is %v wide, its choices showing: %v", w, app.Exists("id:model-picker"))
+	}
+	app.Focus("id:composer-input")
+	app.WaitFor("text:Let's design an app together", 5*time.Second)
+	app.WaitFor("id:model-picker", time.Second)
+	if w := app.Find("id:assistant").Bounds().Size.Width; w != chatWidth || !chatOpen(app) {
+		t.Fatalf("the open assistant is %v wide", w)
+	}
+	// It centers in the window.
+	if b := app.Find("id:assistant").Bounds(); b.Origin.X+b.Size.Width/2 != 640 {
+		t.Fatalf("the assistant is at %v", b)
+	}
 	asked := askedSettings
 	app.Press("id:open-settings")
 	if askedSettings != asked+1 {
 		t.Fatal("the assistant's settings button did nothing")
 	}
-	// A conversation is about a folder.
-	dir := t.TempDir()
-	openPath(t, app, e, dir)
-	app.WaitFor("text:Let's design an app together", 5*time.Second)
+	// A press on the workspace leaves the composer alone.
+	pressWorkspace(app)
+	app.WaitUntil(time.Second, func() bool { return !chatOpen(app) })
+	app.Focus("id:composer-input")
+	app.WaitFor("text:Let's design an app together", time.Second)
 	path := filepath.Join(dir, "orders.scenra")
 	hold := make(chan struct{})
 	d.script(reply{steps: []step{
@@ -227,10 +261,18 @@ func TestAssistantDrawsInTheFolder(t *testing.T) {
 	app.Post(e.Undo)
 	app.WaitForGone("flow >> label:Ship order", time.Second)
 
-	// A new chat is another conversation, and the first stays a choice of
-	// the header's menu.
+	// A new chat is another conversation, which shows with the focus in
+	// the composer, and the first stays a choice of the header's menu.
+	app.Focus("id:composer-input")
 	app.Press("id:new-chat")
 	app.WaitFor("text:Let's design an app together", 5*time.Second)
+	pressWorkspace(app)
+	app.WaitUntil(time.Second, func() bool { return !chatOpen(app) })
+	app.Post(e.NewChat)
+	app.WaitFor("text:Let's design an app together", time.Second)
+	if !core.Untracked(e.cx, func() bool { return e.a.composer.HoldsFocus() }) {
+		t.Fatal("a new chat leaves the focus out of the composer")
+	}
 	app.WaitUntil(5*time.Second, func() bool { return app.Find("id:chat-title").Text == "New Chat" })
 	app.Press("id:chats")
 	app.Press("text:Chart an order flow")
@@ -256,6 +298,8 @@ func TestConversationsResumeWithTheFolder(t *testing.T) {
 
 	// Another start resumes both, the latest shown.
 	again, e2, d2 := startAssistant(t, nsgotest.Storage(map[string]string{keyFolder: dir, "editor.chats": stored}))
+	waitComposer(again)
+	again.Focus("id:composer-input")
 	again.WaitUntil(5*time.Second, func() bool {
 		started, _, _ := d2.get()
 		return len(again.Query("id:chat-title")) > 0 && again.Find("id:chat-title").Text == "Sketch a menu" && len(started) == 0
@@ -303,7 +347,6 @@ func TestAScreenShowsOverTheComponentsMadeWithIt(t *testing.T) {
 	app, e, d := startAssistant(t)
 	dir := t.TempDir()
 	openPath(t, app, e, dir)
-	app.WaitFor("text:Let's design an app together", 5*time.Second)
 	os.MkdirAll(filepath.Join(dir, "components"), 0o755)
 	d.script(reply{steps: []step{
 		{file: filepath.Join(dir, "components", "tab-bar.scenra"), text: "component\ntext \"Home tab\"\n"},

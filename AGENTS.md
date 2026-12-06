@@ -1,6 +1,6 @@
 # Scenra
 
-A desktop app and flow designer built on [NSGo](https://github.com/nsgo-dev/nsgo): a Scenra file's screens and their flow charts on the left, an AI assistant that draws them on the right. `scenraview` gives other apps the same editor; `cmd/scenra` is the app. Read [ARCHITECTURE.md](ARCHITECTURE.md) before coding, then the relevant subjects in `docs/architecture/`.
+A desktop app and flow designer built on [NSGo](https://github.com/nsgo-dev/nsgo): a Scenra file's screens and their flow charts on the canvas, an AI assistant that draws them from a composer at the bottom. `scenraview` gives other apps the same editor; `cmd/scenra` is the app. Read [ARCHITECTURE.md](ARCHITECTURE.md) before coding, then the relevant subjects in `docs/architecture/`.
 
 ## Principles
 

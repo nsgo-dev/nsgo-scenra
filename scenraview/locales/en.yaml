@@ -72,3 +72,81 @@ variablesBroken: "variables.yaml does not read: {error}"
 variableName: Name
 variableLight: Light
 variableDark: Dark
+messageInput:
+  message: Message
+  description: What screen readers say of the composer's editor.
+send: Send
+stop: Stop
+jumpLatest: Jump to latest
+replyPlaceholder: Reply…
+newPlaceholder: Describe an app or a process to design…
+interruptPlaceholder: Interrupt and redirect…
+lookingForAgents: Looking for coding agents…
+noAgents: No coding agent found. Install a supported one, such as Claude Code, Codex or Cursor, then look again.
+lookAgain: Look again
+startingStatus: Starting the agent…
+loadingHistory: Loading the conversation…
+thinking:
+  message: Thinking
+  description: The reasoning level picker's name.
+thinkingStatus:
+  message: Thinking
+  description: A running group's title while the agent reasons.
+thinkingMinimal: Minimal
+thinkingLow: Low
+thinkingMedium: Medium
+thinkingHigh: High
+thinkingXhigh: Extra high
+thinkingMax: Max
+thinkingUltra: Ultra
+tierStandard: Standard
+tierFast: Fast
+chooseModel: Choose a model
+searchModels: Search models
+noResults: No matching results.
+loadingModels: Looking for models…
+noEnabledModels: No models are enabled. Enable them in Settings › Agents.
+contextWindow: Context window
+contextUsed:
+  message: "Context window {percent}% used"
+  placeholders:
+    percent: {type: int}
+durationSeconds:
+  message: "{count}s"
+  placeholders:
+    count: {type: int}
+durationMinutes:
+  message: "{count}m {seconds}s"
+  placeholders:
+    count: {type: int}
+    seconds: {type: int}
+durationHours:
+  message: "{count}h {minutes}m"
+  placeholders:
+    count: {type: int}
+    minutes: {type: int}
+durationDays: "{count, plural, one {{count} day} other {{count} days}}"
+actionThink: Think
+actionRun: Run
+actionRead: Read
+actionEdit: Edit
+actionSearch: Search
+actionList: List
+actionTool: Tool
+ran:
+  message: "Ran {activities}"
+  description: A settled group's title, such as "Ran 2 commands · 1 file read".
+running:
+  message: "Running {activities}"
+  description: A running group's title.
+countRun: "{count, plural, one {{count} command} other {{count} commands}}"
+countRead: "{count, plural, one {{count} file read} other {{count} file reads}}"
+countEdit: "{count, plural, one {{count} edit} other {{count} edits}}"
+countSearch: "{count, plural, one {{count} search} other {{count} searches}}"
+countList: "{count, plural, one {{count} listing} other {{count} listings}}"
+countTool: "{count, plural, one {{count} tool} other {{count} tools}}"
+thought: Thought
+worked: Worked
+workedFor: "Worked for {duration}"
+workingFor: "Working for {duration}"
+stoppedAfter: "You stopped after {duration}."
