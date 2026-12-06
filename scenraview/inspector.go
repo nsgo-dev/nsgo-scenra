@@ -1,8 +1,11 @@
 package scenraview
 
 import (
+	"encoding/base64"
 	"fmt"
 	"maps"
+	"net/url"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,8 +20,10 @@ import (
 )
 
 const (
-	inspectorWidth             = 280
-	layersHeight   core.Points = 260
+	inspectorWidth                = 280
+	layersHeight      core.Points = 260
+	remarkInputHeight core.Points = 84
+	svgPreviewHeight  core.Points = 88
 
 	layerScreenPrefix = "screen:"
 	layerFlowPrefix   = "flow:"
@@ -130,12 +135,12 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 				}
 				return true
 			}
-			// Keep a screen or flow root selected while it still exists.
+			// Keep a screen or flow root selected while it still exists in the tree.
 			if c := containerSel.GetUntracked(); c != "" {
 				valid := false
-				if i, ok := parseScreenLayer(c); ok && f.Kind != flowfile.Chart && i < len(f.Screens) {
+				if i, ok := parseScreenLayer(c); ok && f.Kind != flowfile.Chart && len(f.Screens) > 1 && i < len(f.Screens) {
 					valid = true
-				} else if i, ok := parseFlowLayer(c); ok && f.Kind == flowfile.Chart && i < len(f.Flows) {
+				} else if i, ok := parseFlowLayer(c); ok && f.Kind == flowfile.Chart && len(f.Flows) > 1 && i < len(f.Flows) {
 					valid = true
 				}
 				if valid {
@@ -204,9 +209,25 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		}
 		f := e.cur().doc.Get()
 		if f.Kind == flowfile.Chart {
+			if len(f.Flows) == 1 {
+				nodes := f.Flows[0].Nodes
+				out := make([]any, len(nodes))
+				for j, n := range nodes {
+					out[j] = nodeKey(0, n.ID)
+				}
+				return out
+			}
 			out := make([]any, len(f.Flows))
 			for i := range f.Flows {
 				out[i] = flowLayerKey(i)
+			}
+			return out
+		}
+		if len(f.Screens) == 1 {
+			els := f.Screens[0].UI
+			out := make([]any, len(els))
+			for j := range els {
+				out[j] = elementKey(0, strconv.Itoa(j))
 			}
 			return out
 		}
@@ -381,15 +402,21 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 			if i, ok := parseFlowLayer(containerSel.Get()); ok && i < len(f.Flows) {
 				return flowProperties(cx, f.Flows[i], tr)
 			}
+			if len(f.Flows) == 1 {
+				return flowProperties(cx, f.Flows[0], tr)
+			}
 			return emptyNote(tr.NoSelection(), "properties-empty")
 		}
 		if key := d.element.Get(); key != "" {
 			if el, ok := elementOf(f, key); ok {
-				return elementProperties(cx, f, key, el, tr)
+				return elementProperties(cx, f, e.assets.Get(), key, el, tr)
 			}
 		}
 		if i, ok := parseScreenLayer(containerSel.Get()); ok && i < len(f.Screens) {
 			return screenProperties(cx, f, i, tr)
+		}
+		if len(f.Screens) == 1 {
+			return screenProperties(cx, f, 0, tr)
 		}
 		return emptyNote(tr.NoSelection(), "properties-empty")
 	})
@@ -417,13 +444,13 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 				EdgeColor:    colors.Surface,
 				ContentStyle: core.Style{Padding: core.Edges{Left: 12, Right: 12, Top: 4, Bottom: 12}, Gap: 12},
 				Children: []core.Node{
-					propsBody,
 					core.Show{When: func() bool { return selectedElement() != "" }, Then: func(cx *core.Scope) core.Node {
 						return elementRemarkEditor(cx, e, selectedElement, e.a.ask())
 					}},
 					core.Show{When: func() bool { return selectedNode() != "" }, Then: func(cx *core.Scope) core.Node {
 						return nodeNoteEditor(cx, e, selectedNode)
 					}},
+					propsBody,
 				},
 			},
 		},
@@ -431,7 +458,9 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 
 	style := core.Style{Width: core.Pt(inspectorWidth), MinWidth: core.Pt(inspectorWidth), FlexShrink: core.Shrink(0)}
 	if floating {
-		style = ui.FillRest.Merge(style)
+		// A card stacks its content, which must fill the card's height,
+		// not its own, for the properties to scroll.
+		style = ui.FillRest.Merge(core.Style{Width: core.Pt(inspectorWidth), MinWidth: core.Pt(inspectorWidth)})
 	}
 	return core.View{TestID: "inspector", Style: style,
 		StyleFunc: func() core.Style {
@@ -571,175 +600,361 @@ func layerIcon(f flowfile.File, key string, colors ui.Colors) (func() *core.SVG,
 	return lucide.Square, colors.Muted
 }
 
-// propRow shows a compact key-value property on one row.
-func propRow(cx *core.Scope, label, value string, code bool, testID string) core.Node {
+// propField shows a read-only Sketch-style inspector cell with a muted label
+// over a subtle inset value box.
+func propField(cx *core.Scope, label, value string, code bool, testID string) core.Node {
 	colors := ui.ColorsOf(cx)
 	valStyle := ui.TypeBody
 	if code {
 		valStyle = ui.TypeCode
 	}
-	return core.View{TestID: testID, Style: core.Style{Direction: core.Row, AlignItems: core.AlignStart, Gap: 8}, Children: []core.Node{
-		core.Text{Content: label, Style: ui.TypeCaption.Merge(core.Style{Width: core.Pt(64), FlexShrink: core.Shrink(0)}), StyleFunc: ui.Colored(colors.Muted)},
-		core.Text{Content: value, Style: valStyle.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Text)},
-	}}
+	return propCell(cx, label, testID, core.Text{
+		Content:   value,
+		Style:     valStyle.Merge(core.Style{MinWidth: core.Pt(0)}),
+		StyleFunc: ui.Colored(colors.Text),
+	})
 }
 
-// propBlock shows a label above a full-width wrapping value.
-func propBlock(cx *core.Scope, label, value string, code bool, testID string) core.Node {
+// propIconField shows a read-only Sketch-style inspector cell with a leading
+// icon beside the value.
+func propIconField(cx *core.Scope, label, value string, icon func() *core.SVG, tint func() core.Color, testID string) core.Node {
 	colors := ui.ColorsOf(cx)
-	valStyle := ui.TypeBody
-	if code {
-		valStyle = ui.TypeCode
-	}
-	return core.View{TestID: testID, Style: core.Style{Gap: 2}, Children: []core.Node{
-		core.Text{Content: label, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
-		core.Text{Content: value, Style: valStyle.Merge(core.Style{MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Text)},
+	return propCell(cx, label, testID, core.View{
+		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinWidth: core.Pt(0)},
+		Children: []core.Node{
+			core.View{Style: core.Style{FlexShrink: core.Shrink(0)}, Children: []core.Node{ui.Icon(icon, 14, tint)}},
+			core.Text{Content: value, Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Text)},
+		},
+	})
+}
+
+// propCell wraps a read-only inspector value box under its caption label.
+func propCell(cx *core.Scope, label, testID string, content core.Node) core.Node {
+	colors := ui.ColorsOf(cx)
+	return core.View{TestID: testID, Style: core.Style{Gap: 3, MinWidth: core.Pt(0)}, Children: []core.Node{
+		core.Text{Content: label, MaxLines: 1, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
+		core.View{
+			Style: core.Style{
+				Padding:        core.Symmetric(5, 8),
+				MinHeight:      core.Pt(26),
+				CornerRadius:   ui.RadiusControl,
+				BorderWidth:    1,
+				JustifyContent: core.JustifyCenter,
+			},
+			StyleFunc: func() core.Style {
+				return core.Style{Background: colors.Inset(), BorderColor: colors.Line()}
+			},
+			Children: []core.Node{content},
+		},
 	}}
 }
 
-// elementProperties renders the properties of a selected design or component element.
-func elementProperties(cx *core.Scope, f flowfile.File, key string, el flowfile.Element, tr locales.Messages) core.Node {
-	rows := []core.Node{
-		propRow(cx, tr.PropKind(), el.Kind, true, "prop-kind"),
-		propRow(cx, tr.PropPath(), keyLabel(f, key), true, "prop-path"),
+// propSVGPreview renders an inline SVG preview in a read-only inset well.
+func propSVGPreview(cx *core.Scope, label string, doc *core.SVG, caption, testID string) core.Node {
+	colors := ui.ColorsOf(cx)
+	children := []core.Node{
+		core.Text{Content: label, MaxLines: 1, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
+		core.View{
+			Style: core.Style{
+				Padding:        core.All(10),
+				CornerRadius:   ui.RadiusControl,
+				BorderWidth:    1,
+				AlignItems:     core.AlignCenter,
+				JustifyContent: core.JustifyCenter,
+				Overflow:       core.Hidden,
+			},
+			StyleFunc: func() core.Style {
+				return core.Style{Background: colors.Inset(), BorderColor: colors.Line()}
+			},
+			Children: []core.Node{
+				core.SVGView{
+					SVG:       doc,
+					TestID:    testID + "-preview",
+					Style:     core.Style{Width: core.Pct(100), Height: core.Pt(svgPreviewHeight)},
+					StyleFunc: ui.Colored(colors.Text),
+				},
+			},
+		},
 	}
+	if caption != "" {
+		children = append(children, core.Text{
+			Content:   caption,
+			MaxLines:  1,
+			Style:     ui.TypeCode.Merge(core.Style{FontSize: 11, MinWidth: core.Pt(0)}),
+			StyleFunc: ui.Colored(colors.Muted),
+		})
+	}
+	return core.View{TestID: testID, Style: core.Style{Gap: 4, MinWidth: core.Pt(0)}, Children: children}
+}
+
+// propGrid arranges compact read-only cells into 2-column Sketch-style rows.
+func propGrid(cells []core.Node) []core.Node {
+	var rows []core.Node
+	for i := 0; i < len(cells); i += 2 {
+		if i+1 < len(cells) {
+			rows = append(rows, core.View{
+				Style: core.Style{Direction: core.Row, AlignItems: core.AlignStart, Gap: 8},
+				Children: []core.Node{
+					core.View{Style: core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}, Children: []core.Node{cells[i]}},
+					core.View{Style: core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}, Children: []core.Node{cells[i+1]}},
+				},
+			})
+		} else {
+			rows = append(rows, cells[i])
+		}
+	}
+	return rows
+}
+
+// propGroups stacks non-empty property groups separated by subtle hairline dividers.
+func propGroups(cx *core.Scope, groups ...[]core.Node) core.Node {
+	colors := ui.ColorsOf(cx)
+	var out []core.Node
+	for _, g := range groups {
+		if len(g) == 0 {
+			continue
+		}
+		if len(out) == 0 {
+			out = append(out, core.View{Style: core.Style{Gap: 8}, Children: g})
+		} else {
+			out = append(out, core.View{
+				Style: core.Style{Padding: core.Edges{Top: 10}, Gap: 8},
+				StyleFunc: func() core.Style {
+					return core.Style{Borders: core.Edges{Top: 1}, BorderColors: core.EdgeColors{Top: colors.Line()}}
+				},
+				Children: g,
+			})
+		}
+	}
+	return core.View{Style: core.Style{Gap: 10}, Children: out}
+}
+
+// parseSVGSource parses an SVG from an inline <svg> document, a
+// data:image/svg+xml URI (raw, URL-encoded or base64), or a project .svg asset.
+func parseSVGSource(value string, pics assets) (*core.SVG, bool) {
+	s := strings.TrimSpace(value)
+	if s == "" {
+		return nil, false
+	}
+	lower := strings.ToLower(s)
+	if strings.HasPrefix(lower, "<svg") || strings.HasPrefix(lower, "<?xml") {
+		doc, err := core.ParseSVG([]byte(s))
+		return doc, err == nil
+	}
+	if strings.HasPrefix(lower, "data:image/svg+xml") {
+		header, payload, ok := strings.Cut(s, ",")
+		if !ok {
+			return nil, false
+		}
+		var raw []byte
+		if strings.Contains(strings.ToLower(header), ";base64") {
+			clean := strings.Map(func(r rune) rune {
+				if r == ' ' || r == '\t' || r == '\r' || r == '\n' {
+					return -1
+				}
+				return r
+			}, payload)
+			var err error
+			if raw, err = base64.StdEncoding.DecodeString(clean); err != nil {
+				if raw, err = base64.RawStdEncoding.DecodeString(clean); err != nil {
+					if raw, err = base64.URLEncoding.DecodeString(clean); err != nil {
+						return nil, false
+					}
+				}
+			}
+		} else {
+			if strings.Contains(payload, "%") {
+				if unescaped, err := url.PathUnescape(payload); err == nil {
+					payload = unescaped
+				}
+			}
+			raw = []byte(payload)
+		}
+		doc, err := core.ParseSVG(raw)
+		return doc, err == nil
+	}
+	if p, ok := flowfile.AssetPath(s); ok && strings.EqualFold(path.Ext(p), ".svg") {
+		if pic, ok := pics[p]; ok && len(pic.data) > 0 {
+			doc, err := core.ParseSVG(pic.data)
+			return doc, err == nil
+		}
+	}
+	return nil, false
+}
+
+// svgCaption returns a short file-path caption for an SVG source, omitting
+// raw inline XML and data URIs.
+func svgCaption(src string) string {
+	s := strings.TrimSpace(src)
+	lower := strings.ToLower(s)
+	if s == "" || strings.HasPrefix(lower, "data:") || strings.HasPrefix(lower, "<svg") || strings.HasPrefix(lower, "<?xml") {
+		return ""
+	}
+	return s
+}
+
+// elementProperties renders the read-only Sketch-style properties of a selected
+// design or component element.
+func elementProperties(cx *core.Scope, f flowfile.File, pics assets, key string, el flowfile.Element, tr locales.Messages) core.Node {
+	colors := ui.ColorsOf(cx)
+	identity := []core.Node{
+		propField(cx, tr.PropKind(), el.Kind, true, "prop-kind"),
+		propField(cx, tr.PropPath(), keyLabel(f, key), true, "prop-path"),
+	}
+	shortAttrs := []struct {
+		key   string
+		label string
+	}{
+		{"name", tr.PropName()},
+		{"key", tr.PropKey()},
+		{"outlet", tr.PropOutlet()},
+		{"panel", tr.PropPanel()},
+		{"glass", tr.PropGlass()},
+		{"mode", tr.PropMode()},
+	}
+	seen := map[string]bool{"comment": true, "note": true, "src": true, "tap": true, "class": true}
+	for _, spec := range shortAttrs {
+		seen[spec.key] = true
+		if v := el.Attr(spec.key); v != "" {
+			identity = append(identity, propField(cx, spec.label, v, true, "prop-"+spec.key))
+		}
+	}
+
+	var content []core.Node
 	if el.Text != "" {
 		switch el.Kind {
 		case "use":
-			rows = append(rows, propRow(cx, tr.PropComponent(), el.Text, true, "prop-text"))
+			content = append(content, propIconField(cx, tr.PropComponent(), el.Text, lucide.Component, ui.Fixed(componentColor), "prop-text"))
 		case "icon":
-			rows = append(rows, propRow(cx, tr.PropIcon(), el.Text, true, "prop-text"))
+			content = append(content, propIconField(cx, tr.PropIcon(), el.Text, iconNamed(el.Text), colors.Text, "prop-text"))
 		case "slot", "fill":
-			rows = append(rows, propRow(cx, tr.PropSlot(), el.Text, true, "prop-text"))
+			content = append(content, propField(cx, tr.PropSlot(), el.Text, true, "prop-text"))
 		case "svg":
-			rows = append(rows, propBlock(cx, tr.PropText(), el.Text, true, "prop-text"))
+			if doc, ok := parseSVGSource(el.Text, pics); ok {
+				content = append(content, propSVGPreview(cx, tr.PropText(), doc, "", "prop-text"))
+			} else {
+				content = append(content, propField(cx, tr.PropText(), el.Text, true, "prop-text"))
+			}
 		default:
-			rows = append(rows, propBlock(cx, tr.PropText(), el.Text, false, "prop-text"))
+			content = append(content, propField(cx, tr.PropText(), el.Text, false, "prop-text"))
 		}
 	}
-	type attrSpec struct {
-		key   string
-		label string
-		code  bool
-		block bool
-	}
-	ordered := []attrSpec{
-		{"name", tr.PropName(), true, false},
-		{"key", tr.PropKey(), true, false},
-		{"src", tr.PropSrc(), true, true},
-		{"outlet", tr.PropOutlet(), true, false},
-		{"panel", tr.PropPanel(), true, false},
-		{"glass", tr.PropGlass(), true, false},
-		{"mode", tr.PropMode(), true, false},
-		{"tap", tr.PropTap(), true, true},
-		{"class", tr.PropClass(), true, true},
-	}
-	seen := map[string]bool{"comment": true, "note": true}
-	for _, spec := range ordered {
-		seen[spec.key] = true
-		v := el.Attr(spec.key)
-		if v == "" {
-			continue
-		}
-		if spec.block {
-			rows = append(rows, propBlock(cx, spec.label, v, spec.code, "prop-"+spec.key))
+	if src := el.Attr("src"); src != "" {
+		if doc, ok := parseSVGSource(src, pics); ok {
+			content = append(content, propSVGPreview(cx, tr.PropSrc(), doc, svgCaption(src), "prop-src"))
 		} else {
-			rows = append(rows, propRow(cx, spec.label, v, spec.code, "prop-"+spec.key))
+			content = append(content, propField(cx, tr.PropSrc(), src, true, "prop-src"))
 		}
+	}
+
+	var style []core.Node
+	if tap := el.Attr("tap"); tap != "" {
+		style = append(style, propIconField(cx, tr.PropTap(), tap, lucide.MousePointerClick, colors.Muted, "prop-tap"))
+	}
+	if class := el.Attr("class"); class != "" {
+		style = append(style, propField(cx, tr.PropClass(), class, true, "prop-class"))
 	}
 	for _, k := range slices.Sorted(maps.Keys(el.Attrs)) {
 		if seen[k] || el.Attrs[k] == "" {
 			continue
 		}
-		rows = append(rows, propBlock(cx, k, el.Attrs[k], true, "prop-"+k))
+		v := el.Attrs[k]
+		if doc, ok := parseSVGSource(v, pics); ok {
+			style = append(style, propSVGPreview(cx, k, doc, svgCaption(v), "prop-"+k))
+		} else {
+			style = append(style, propField(cx, k, v, true, "prop-"+k))
+		}
 	}
-	return core.View{Style: core.Style{Gap: 8}, Children: rows}
+	return propGroups(cx, propGrid(identity), content, style)
 }
 
-// screenProperties renders the properties of a selected screen or component root.
+// screenProperties renders the read-only Sketch-style properties of a selected
+// screen or component root.
 func screenProperties(cx *core.Scope, f flowfile.File, idx int, tr locales.Messages) core.Node {
 	s := f.Screens[idx]
-	rows := []core.Node{
-		propRow(cx, tr.PropKind(), string(f.Kind), true, "prop-kind"),
+	short := []core.Node{
+		propField(cx, tr.PropKind(), string(f.Kind), true, "prop-kind"),
 	}
 	if s.ID != "" {
-		rows = append(rows, propRow(cx, tr.PropID(), s.ID, true, "prop-id"))
-	}
-	if s.Name != "" {
-		rows = append(rows, propRow(cx, tr.PropName(), s.Name, false, "prop-name"))
-	}
-	if s.Key != "" {
-		rows = append(rows, propRow(cx, tr.PropKey(), s.Key, true, "prop-key"))
+		short = append(short, propField(cx, tr.PropID(), s.ID, true, "prop-id"))
 	}
 	if f.Kind == flowfile.Design {
 		dev := s.Device
 		if dev == "" {
 			dev = "phone"
 		}
-		rows = append(rows, propRow(cx, tr.PropDevice(), dev, false, "prop-device"))
+		short = append(short, propField(cx, tr.PropDevice(), dev, false, "prop-device"))
 	}
 	if w, h := f.Size(idx); w > 0 || h > 0 {
-		rows = append(rows, propRow(cx, tr.PropSize(), fmt.Sprintf("%d × %d", w, h), true, "prop-size"))
+		short = append(short, propField(cx, tr.PropSize(), fmt.Sprintf("%d × %d", w, h), true, "prop-size"))
+	}
+	if s.Name != "" {
+		short = append(short, propField(cx, tr.PropName(), s.Name, false, "prop-name"))
+	}
+	if s.Key != "" {
+		short = append(short, propField(cx, tr.PropKey(), s.Key, true, "prop-key"))
 	}
 	if s.In != "" {
-		rows = append(rows, propRow(cx, tr.PropIn(), s.In, true, "prop-in"))
+		short = append(short, propField(cx, tr.PropIn(), s.In, true, "prop-in"))
 	}
 	if s.Mode != "" {
-		rows = append(rows, propRow(cx, tr.PropMode(), s.Mode, true, "prop-mode"))
+		short = append(short, propField(cx, tr.PropMode(), s.Mode, true, "prop-mode"))
 	}
+	var long []core.Node
 	if s.Class != "" {
-		rows = append(rows, propBlock(cx, tr.PropClass(), s.Class, true, "prop-class"))
+		long = append(long, propField(cx, tr.PropClass(), s.Class, true, "prop-class"))
 	}
 	if s.Backdrop != "" {
-		rows = append(rows, propBlock(cx, tr.PropBackdrop(), s.Backdrop, true, "prop-backdrop"))
+		long = append(long, propField(cx, tr.PropBackdrop(), s.Backdrop, true, "prop-backdrop"))
 	}
 	if len(s.Variants) > 0 {
 		ids := make([]string, len(s.Variants))
 		for i, v := range s.Variants {
 			ids[i] = v.ID
 		}
-		rows = append(rows, propBlock(cx, tr.PropVariants(), strings.Join(ids, ", "), true, "prop-variants"))
+		long = append(long, propField(cx, tr.PropVariants(), strings.Join(ids, ", "), true, "prop-variants"))
 	}
-	return core.View{Style: core.Style{Gap: 8}, Children: rows}
+	return propGroups(cx, propGrid(short), long)
 }
 
-// flowProperties renders the properties of a selected flow root.
+// flowProperties renders the read-only Sketch-style properties of a selected flow root.
 func flowProperties(cx *core.Scope, fl flowfile.Flow, tr locales.Messages) core.Node {
-	var rows []core.Node
+	var short []core.Node
 	if fl.ID != "" {
-		rows = append(rows, propRow(cx, tr.PropID(), fl.ID, true, "prop-id"))
-	}
-	if fl.Name != "" {
-		rows = append(rows, propRow(cx, tr.PropName(), fl.Name, false, "prop-name"))
-	}
-	if fl.Key != "" {
-		rows = append(rows, propRow(cx, tr.PropKey(), fl.Key, true, "prop-key"))
+		short = append(short, propField(cx, tr.PropID(), fl.ID, true, "prop-id"))
 	}
 	dir := tr.DirectionDown()
 	if fl.Direction == flowfile.Right {
 		dir = tr.LeftToRight()
 	}
-	rows = append(rows, propRow(cx, tr.PropDirection(), dir, false, "prop-direction"))
-	return core.View{Style: core.Style{Gap: 8}, Children: rows}
+	short = append(short, propField(cx, tr.PropDirection(), dir, false, "prop-direction"))
+	if fl.Name != "" {
+		short = append(short, propField(cx, tr.PropName(), fl.Name, false, "prop-name"))
+	}
+	if fl.Key != "" {
+		short = append(short, propField(cx, tr.PropKey(), fl.Key, true, "prop-key"))
+	}
+	return propGroups(cx, propGrid(short))
 }
 
-// nodeProperties renders the properties of a selected flow node.
+// nodeProperties renders the read-only Sketch-style properties of a selected flow node.
 func nodeProperties(cx *core.Scope, n flowfile.Node, tr locales.Messages) core.Node {
 	kind := n.Kind
 	if kind == "" {
 		kind = "task"
 	}
-	rows := []core.Node{
-		propRow(cx, tr.PropID(), n.ID, true, "prop-id"),
-		propRow(cx, tr.PropKind(), kind, true, "prop-kind"),
-	}
-	if n.Label != "" {
-		rows = append(rows, propBlock(cx, tr.PropLabel(), n.Label, false, "prop-label"))
+	short := []core.Node{
+		propField(cx, tr.PropID(), n.ID, true, "prop-id"),
+		propField(cx, tr.PropKind(), kind, true, "prop-kind"),
 	}
 	if n.Status != "" {
-		rows = append(rows, propRow(cx, tr.PropStatus(), statusLabel(n.Status, tr), false, "prop-status"))
+		short = append(short, propField(cx, tr.PropStatus(), statusLabel(n.Status, tr), false, "prop-status"))
 	}
-	return core.View{Style: core.Style{Gap: 8}, Children: rows}
+	var long []core.Node
+	if n.Label != "" {
+		long = append(long, propField(cx, tr.PropLabel(), n.Label, false, "prop-label"))
+	}
+	return propGroups(cx, propGrid(short), long)
 }
 
 // layerMarks says which indicators appear on the right of a layer row.
@@ -825,20 +1040,22 @@ func elementRemarkEditor(cx *core.Scope, e *Editor, key func() string, ask func(
 			input,
 		}}
 	}
-	return core.View{Style: core.Style{Padding: core.Edges{Top: 10}, Gap: 10},
+	return core.View{TestID: "inspector-remarks", Style: core.Style{Padding: core.Edges{Bottom: 12}, Gap: 10},
 		StyleFunc: func() core.Style {
-			return core.Style{Borders: core.Edges{Top: 1}, BorderColors: core.EdgeColors{Top: colors.Line()}}
+			return core.Style{Borders: core.Edges{Bottom: 1}, BorderColors: core.EdgeColors{Bottom: colors.Line()}}
 		},
 		Children: []core.Node{
 			section(lucide.MessageSquare, tr.Comment(), func() bool { return comment.Get() != "" },
 				ui.IconButton{Icon: lucide.Trash, Label: tr.RemoveComment(), TestID: "inspector-comment-remove",
 					Disabled: e.Working, OnPress: func() { e.shown().setComment(path(), "") }},
-				ui.Input{Value: draft.Get, OnChange: draft.Set, OnSubmit: func(string) { save() },
+				ui.Input{Value: draft.Get, OnChange: draft.Set, Multiline: true,
+					Style:    core.Style{MinHeight: core.Pt(remarkInputHeight), MaxHeight: core.Pt(180)},
 					Disabled: e.Working, Placeholder: tr.CommentPlaceholder(), Label: tr.Comment(), TestID: "inspector-comment-input"}),
 			section(lucide.StickyNote, tr.Note(), func() bool { return note.Get() != "" },
 				ui.IconButton{Icon: lucide.Trash, Label: tr.RemoveNote(), TestID: "inspector-note-remove",
 					Disabled: e.Working, OnPress: func() { e.shown().setNote(path(), "") }},
-				ui.Input{Value: noteDraft.Get, OnChange: noteDraft.Set, OnSubmit: func(string) { save() },
+				ui.Input{Value: noteDraft.Get, OnChange: noteDraft.Set, Multiline: true,
+					Style:    core.Style{MinHeight: core.Pt(remarkInputHeight), MaxHeight: core.Pt(180)},
 					Disabled: e.Working, Placeholder: tr.NotePlaceholder(), Label: tr.Note(), TestID: "inspector-note-input"}),
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
 				ui.Spacer{},
@@ -874,9 +1091,9 @@ func nodeNoteEditor(cx *core.Scope, e *Editor, key func() string) core.Node {
 	changed := func() bool { return text() != note.Get() }
 	path := func() string { return core.Untracked(cx, key) }
 	save := func() { e.shown().setNodeNote(path(), core.Untracked(cx, text)) }
-	return core.View{Style: core.Style{Padding: core.Edges{Top: 10}, Gap: 8},
+	return core.View{TestID: "inspector-node-note", Style: core.Style{Padding: core.Edges{Bottom: 12}, Gap: 8},
 		StyleFunc: func() core.Style {
-			return core.Style{Borders: core.Edges{Top: 1}, BorderColors: core.EdgeColors{Top: colors.Line()}}
+			return core.Style{Borders: core.Edges{Bottom: 1}, BorderColors: core.EdgeColors{Bottom: colors.Line()}}
 		},
 		Children: []core.Node{
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinHeight: core.Pt(24)}, Children: []core.Node{
@@ -888,7 +1105,8 @@ func nodeNoteEditor(cx *core.Scope, e *Editor, key func() string) core.Node {
 						Disabled: e.Working, OnPress: func() { e.shown().setNodeNote(path(), "") }}
 				}},
 			}},
-			ui.Input{Value: draft.Get, OnChange: draft.Set, OnSubmit: func(string) { save() },
+			ui.Input{Value: draft.Get, OnChange: draft.Set, Multiline: true,
+				Style:    core.Style{MinHeight: core.Pt(remarkInputHeight), MaxHeight: core.Pt(180)},
 				Disabled: e.Working, Placeholder: tr.NotePlaceholder(), Label: tr.Note(), TestID: "inspector-node-note-input"},
 			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
 				ui.Spacer{},
