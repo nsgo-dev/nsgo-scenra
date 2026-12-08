@@ -115,10 +115,6 @@ type lookOf struct {
 	designs designs
 }
 
-// peekDelay is how long the pointer rests on an element before its card
-// shows, or off it before the card goes.
-const peekDelay = 600 * time.Millisecond
-
 // designPane is the designs of the file shown on the canvas, packed under
 // their captions when there are several, with its zoom
 // tools, played as the app would be. A layer over the designs takes the
@@ -126,13 +122,12 @@ const peekDelay = 600 * time.Millisecond
 // transform moves the design where the platforms' hit testing does not
 // follow: an outline marks the element the pointer is over, pressing an
 // element with a tap plays it, as do those it holds, and pressing another
-// selects it, as Alt does any, and pressing around it clears the
-// selection. What can be tapped glows a moment as a design shows or is
-// read again, and again from the toolbar, and with it the tags of the
-// elements the user noted. Pins mark the elements the user commented on,
-// and a card edits the comment and note of the element the pointer rests on
-// or selected, beside where it pressed or else beside the element; ask,
-// when set, sends the assistant a prompt about them.
+// selects it, as secondary clicking or Alt-pressing does one with a tap,
+// and pressing around it clears the selection. What can be tapped glows a
+// moment as a design shows or is read again, and again from the toolbar,
+// and with it the tags of the elements the user noted. Pins mark the
+// elements the user commented on; ask, when set, sends the assistant a
+// prompt to resolve them.
 func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
@@ -161,18 +156,7 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 	// tappable says the pointer is over an element pressing which plays a
 	// tap.
 	tappable := core.NewSignal(cx, false)
-	// peek is the element whose card shows, held while the pointer is
-	// over the card or the card has changes.
-	peek := core.NewSignal(cx, "")
-	overCard, held := core.NewSignal(cx, false), core.NewSignal(cx, false)
-	// clicked is the element the pointer last selected and where, in the
-	// design's coordinates.
-	type click struct {
-		path string
-		at   core.Point
-	}
-	clicked := core.NewSignal(cx, click{})
-	// Another file shows its tabs at their first, and no card.
+	// Another file shows its tabs at their first.
 	shown := core.NewMemo(cx, e.cur)
 	cx.Effect(func() {
 		shown.Get()
@@ -180,8 +164,6 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 			play.tabs.Set(nil)
 			play.shown.Set(nil)
 			hosted.Set(nil)
-			peek.Set("")
-			clicked.Set(click{})
 			return true
 		})
 	})
@@ -227,13 +209,9 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 		bare:     e.OutlinesHidden,
 		selected: func() string { return e.cur().element.Get() },
 		choose: func(path string) {
-			cx.Batch(func() {
-				e.shown().element.Set(path)
-				peek.Set(path)
-			})
+			e.shown().element.Set(path)
 		},
 		tap: func(t flowfile.Tap, screen int, outlet string) {
-			peek.Set("")
 			switch t.Action {
 			case flowfile.TapOpen:
 				if !play.open(t, screen) {
@@ -266,24 +244,6 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 		laidOut: core.NewSignal(cx, 0),
 		play:    play,
 	}
-	// The card follows the element the pointer rests on, once it has
-	// rested there a while, unless it is held.
-	var stop func() bool
-	cx.Effect(func() {
-		path, over, keep := hovered.Get(), overCard.Get(), held.Get()
-		if stop != nil {
-			stop()
-			stop = nil
-		}
-		if over || keep {
-			return
-		}
-		stop = cx.AfterFunc(peekDelay, func() {
-			if !held.GetUntracked() && !overCard.GetUntracked() {
-				peek.Set(path)
-			}
-		})
-	})
 	// usedAt is the component the element at key of the file shown uses,
 	// and whether it is a use of one.
 	usedAt := func(key string) (flowfile.Part, bool) {
@@ -450,33 +410,6 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 	})
 	// comments counts the designs' comments.
 	comments := func() int { return len(e.cur().doc.Get().Comments()) }
-	// anchor is the point of the view the card opens beside.
-	anchor := func() (core.Point, bool) {
-		path := peek.Get()
-		if k := clicked.Get(); k.path == path {
-			return c.ToView(k.at), true
-		}
-		sel.laidOut.Get()
-		b, ok := sel.bounds(path)
-		return c.ToView(core.Point{X: b.Origin.X + b.Size.Width, Y: b.Origin.Y}), ok
-	}
-	// place keeps a card of size beside the anchor and inside the view.
-	place := func(size core.Size) (core.Point, bool) {
-		p, ok := anchor()
-		if !ok {
-			return core.Point{}, false
-		}
-		const gap, margin = 12, 8
-		w, h := pane.Get().Width, pane.Get().Height
-		x, y := p.X+gap, p.Y+gap
-		if x+size.Width > w-margin {
-			x = p.X - gap - size.Width
-		}
-		if y+size.Height > h-margin {
-			y = p.Y - gap - size.Height
-		}
-		return core.Point{X: max(margin, min(x, w-margin-size.Width)), Y: max(margin, min(y, h-margin-size.Height))}, true
-	}
 	tool := func(icon func() *core.SVG, label string, press func(), testID string) core.Node {
 		return ui.IconButton{Icon: icon, Label: label, OnPress: press, TestID: testID}
 	}
@@ -504,7 +437,6 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 			sel.tap(*tap, screen, outlet)
 			return true
 		}
-		clicked.Set(click{path, at})
 		sel.choose(path)
 		return path != ""
 	}
@@ -525,20 +457,15 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 			}
 			return core.CursorAuto
 		},
-		Children: []core.Node{toolbar,
-			// The user cannot comment while the agent works.
-			core.Show{When: func() bool { return peek.Get() != "" && !e.Working() }, Then: func(cx *core.Scope) core.Node {
-				return remarkCard(cx, e, remarkOptions{path: peek.Get, ask: ask, place: place, over: overCard.Set, held: held.Set})
-			}},
-		}}
+		Children: []core.Node{toolbar}}
 	return core.View{Style: ui.FillRest, NoFocus: true,
-		OnLayout: func(b core.Bounds) { pane.Set(b.Size) }, Children: []core.Node{backdrop(e, colors.Inset), hostsOf(cx, e, look, hosted), withMenu(canvas, elementMenu(e, hovered.GetUntracked))}}
+		OnLayout: func(b core.Bounds) { pane.Set(b.Size) }, Children: []core.Node{backdrop(e, colors.Inset), hostsOf(cx, e, look, hosted), withMenu(canvas, elementMenu(e, hovered.GetUntracked, tappable.GetUntracked, sel.choose))}}
 }
 
 // withMenu has a pane's canvas hear secondary clicks with menu, unless
 // it is nil. The camera passes them on unmoved, so menu reads what the
 // pointer is over from the hovering the camera hands on, which leaves
-// what is over the camera's tools or cards.
+// what is over the camera's tools.
 func withMenu(canvas core.Node, menu func(core.ContextMenuEvent)) core.Node {
 	if menu == nil {
 		return canvas
@@ -546,15 +473,19 @@ func withMenu(canvas core.Node, menu func(core.ContextMenuEvent)) core.Node {
 	return core.View{Style: ui.FillRest, OnContextMenu: menu, Children: []core.Node{canvas}}
 }
 
-// elementMenu tells the editor's host of a secondary click on the element
-// at the key hovered says, nil without a host hearing them.
-func elementMenu(e *Editor, hovered func() string) func(core.ContextMenuEvent) {
-	if e.opts.OnElementMenu == nil {
-		return nil
-	}
+// elementMenu handles secondary clicks on the design canvas: it selects
+// a tappable element (whose primary click plays its tap) and tells the
+// editor's host of a click on any element when OnElementMenu is set.
+func elementMenu(e *Editor, hovered func() string, tappable func() bool, choose func(string)) func(core.ContextMenuEvent) {
 	return func(ev core.ContextMenuEvent) {
-		if screen, path, ok := splitKey(hovered()); ok {
-			e.opts.OnElementMenu(ElementMenuEvent{Design: screen, Path: path, At: ev.PagePosition, Modifiers: ev.Modifiers})
+		path := hovered()
+		if path != "" && tappable() {
+			choose(path)
+		}
+		if e.opts.OnElementMenu != nil {
+			if screen, p, ok := splitKey(path); ok {
+				e.opts.OnElementMenu(ElementMenuEvent{Design: screen, Path: p, At: ev.PagePosition, Modifiers: ev.Modifiers})
+			}
 		}
 	}
 }

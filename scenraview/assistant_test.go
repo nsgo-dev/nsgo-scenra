@@ -371,9 +371,9 @@ func TestSendingSavesWhatTheUserChanged(t *testing.T) {
 	openPath(t, app, e, path)
 	app.WaitFor("design >> text:Welcome", time.Second)
 	app.Press("id:element-0/0.0")
-	app.WaitFor("id:comment-card", time.Second)
-	app.Type("id:comment-input", "Friendlier")
-	app.Press("id:comment-save")
+	app.WaitFor("id:inspector-comment-input", time.Second)
+	app.Type("id:inspector-comment-input", "Friendlier")
+	app.Press("id:inspector-remark-save")
 	app.WaitFor("id:comment-pin-0/0.0", time.Second)
 	if data, _ := os.ReadFile(path); strings.Contains(string(data), "Friendlier") {
 		t.Fatal("the comment was saved before a message was sent")
@@ -455,29 +455,26 @@ func TestCommentsAskTheAssistant(t *testing.T) {
 	app.WaitFor("design >> text:Welcome", time.Second)
 	app.Find("id:comment-pin-0/0.1")
 	app.Find("id:resolve-comments")
-	if app.Exists("id:comment-card") {
-		t.Fatal("a comment card shows with nothing selected")
-	}
 
 	// Commenting on the selected element saves the comment in the file.
 	app.Press("id:element-0/0.0")
-	app.WaitFor("id:comment-card", time.Second)
-	app.Type("id:comment-input", "Friendlier")
-	app.Press("id:comment-save")
+	app.WaitFor("id:inspector-comment-input", time.Second)
+	app.Type("id:inspector-comment-input", "Friendlier")
+	app.Press("id:inspector-remark-save")
 	app.WaitFor("id:comment-pin-0/0.0", time.Second)
 	if got := e.shown().doc.GetUntracked().Format(); !strings.Contains(got, `text "Welcome" comment="Friendlier"`) {
 		t.Fatalf("the comment was not saved:\n%s", got)
 	}
-	app.Press("id:comment-remove")
+	app.Press("id:inspector-comment-remove")
 	app.WaitForGone("id:comment-pin-0/0.0", time.Second)
-	app.Type("id:comment-input", "Friendlier")
+	app.Type("id:inspector-comment-input", "Friendlier")
 
 	// Asking the assistant sends it the comment, which it resolves.
 	d.script(reply{steps: []step{{file: path,
 		text: "design\nbox class=\"flex-1 gap-4 p-6\"\n  text \"Hello there\" class=\"font-bold\"\n  text \"Mail\" comment=\"Smaller\"\nend\n"}},
 		text: "Made it friendlier."})
 	waitComposer(app)
-	app.Press("id:comment-ask")
+	app.Press("id:inspector-comment-ask")
 	app.WaitFor("text:Made it friendlier.", 5*time.Second)
 	if _, prompts, _ := d.get(); len(prompts) != 1 || prompts[0] != "Resolve my comment on element 0.0: Friendlier" {
 		t.Fatalf("prompts %q", prompts)

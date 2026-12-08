@@ -25,7 +25,7 @@ An editor is one folder's tab: the document shown, its history, its conversation
 ## Playing and annotating
 
 - A design plays as the app would: a tap opens another design, moving the camera there, and a close returns along the editor's trail of opened designs.
-- Taps are the press of the design, so its card opens where the pointer rests, and pressing selects only elements without a tap, or any with Alt.
+- Taps are the press of the design, so pressing selects only elements without a tap; elements with a tap are selected by secondary click or Alt-press.
 - The tab shown is the pane's state, not the file's, and resets when another file shows. What can be tapped flashes when a design shows or is read again.
 - A comment or a note is an attribute of its element, so it saves with the file and follows the element through edits where paths shift.
 - A comment asks for a change, which the skill tells agents to remove once resolved; a note stays as part of the design.

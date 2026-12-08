@@ -265,20 +265,8 @@ func TestDesignSelectsWhatThePointerIsOver(t *testing.T) {
 		t.Fatalf("pressing the icon selected %q", got)
 	}
 	app.WaitFor("id:design-selected", time.Second)
-	// The comment card opens beside where the pointer pressed, and typing
-	// in it keeps the element selected.
-	card, pressed := app.Find("id:comment-card").Frame, at("0.1.0")
-	if dx, dy := card.Origin.X-pressed.X, card.Origin.Y-pressed.Y; dx < 0 || dx > 20 || dy < 0 || dy > 20 {
-		t.Fatalf("the card is at %v, pressed at %v", card.Origin, pressed)
-	}
-	app.Type("id:comment-input", "Bigger")
-	if got := e.cur().element.GetUntracked(); got != "0/0.1.0" || !app.Exists("id:comment-card") {
-		t.Fatalf("typing in the card selected %q", got)
-	}
-	// Pressing the card's blank space leaves the canvas under it alone.
-	app.PressAt("id:comment-card", core.Point{X: 4, Y: 4})
-	if got := e.cur().element.GetUntracked(); got != "0/0.1.0" || !app.Exists("id:comment-card") {
-		t.Fatalf("pressing the card selected %q", got)
+	if app.Exists("id:comment-card") {
+		t.Fatal("a floating comment card opened on the canvas")
 	}
 	app.HoverAt("id:design-camera-pointer", at("0.0"))
 	app.PressAt("id:design-camera-pointer", at("0.0"))
@@ -960,7 +948,7 @@ func TestDesignsPlayTheirTaps(t *testing.T) {
 	if !selected("element-0/0.0.1") || selected("element-0/0.0.0") {
 		t.Fatal("the tab shown is not the selected one")
 	}
-	if got := e.cur().element.GetUntracked(); got != "" || app.Exists("id:comment-card") {
+	if got := e.cur().element.GetUntracked(); got != "" {
 		t.Fatalf("playing a tap selected %q", got)
 	}
 	// A tap opens another design, whose close returns to the one that
@@ -995,12 +983,16 @@ func TestDesignsPlayTheirTaps(t *testing.T) {
 	}
 }
 
-func TestTheCardShowsWhereThePointerRests(t *testing.T) {
-	shop := writeFlow(t, "shop.scenra", "design\nbox class=\"flex-1 gap-4 p-6\"\n  text \"Welcome\" class=\"text-2xl\"\n"+
-		"  box class=\"h-12\" tap=\"open menu\"\n    text \"Menu\"\n  end\nend\n")
+func TestSecondaryClickSelectsTappableElements(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"components/nav.scenra": "component\nbox class=\"h-12\" tap=\"open menu\"\n  text \"Nav\"\nend\n",
+		"shop.scenra": "design\nbox class=\"flex-1 gap-4 p-6\"\n  text \"Welcome\" class=\"text-2xl\"\n" +
+			"  box class=\"h-12\" tap=\"open menu\"\n    text \"Menu\"\n  end\n" +
+			"  use nav\nend\n",
+	})
 	app, e := startEditor(t)
-	openPath(t, app, e, shop)
-	app.WaitFor("design >> text:Menu", time.Second)
+	openPath(t, app, e, filepath.Join(dir, "shop.scenra"))
+	app.WaitFor("design >> text:Nav", time.Second)
 	pane, design := app.Find("id:design-camera-pointer").Frame.Size, app.Find("id:design").Frame.Size
 	zoom := min(1, (pane.Width-2*designFitMargin)/design.Width, (pane.Height-2*designFitMargin)/design.Height)
 	at := func(path string) core.Point {
@@ -1011,45 +1003,50 @@ func TestTheCardShowsWhereThePointerRests(t *testing.T) {
 		}
 		return core.Point{X: (pane.Width-design.Width*zoom)/2 + x*zoom, Y: (pane.Height-design.Height*zoom)/2 + y*zoom}
 	}
-	// Resting on an element shows its card, even on one whose tap
-	// pressing plays.
+	// Resting on an element no longer opens a floating card on the canvas.
 	app.HoverAt("id:design-camera-pointer", at("0.1.0"))
-	if app.Exists("id:comment-card") {
-		t.Fatal("the card shows before the pointer rests")
-	}
 	app.Advance(time.Second)
-	app.WaitFor("id:comment-card", time.Second)
-	app.Find("id:comment-tap >> text:Opens menu")
+	if app.Exists("id:comment-card") {
+		t.Fatal("a floating comment card showed on hover")
+	}
 	if got := e.cur().element.GetUntracked(); got != "" {
 		t.Fatalf("resting selected %q", got)
 	}
-	// A note saves with the element, and keeps the card while it is
-	// typed.
-	app.Type("id:note-input", "Lists today's drinks")
-	app.HoverOut()
-	app.Advance(time.Second)
-	app.Find("id:comment-card")
-	app.Press("id:comment-save")
+	// Right-clicking an element without a tap does not select it.
+	app.HoverAt("id:design-camera-pointer", at("0.0"))
+	app.RightClick("id:design-camera-pointer")
+	if got := e.cur().element.GetUntracked(); got != "" {
+		t.Fatalf("right-clicking a non-tappable element selected %q", got)
+	}
+	// Right-clicking an element with a tap selects it instead of playing
+	// its tap, so its note can be edited in the inspector.
+	app.HoverAt("id:design-camera-pointer", at("0.1.0"))
+	app.RightClick("id:design-camera-pointer")
+	if got := e.cur().element.GetUntracked(); got != "0/0.1.0" {
+		t.Fatalf("right-clicking a tappable element selected %q", got)
+	}
+	app.WaitFor("id:inspector-note-input", time.Second)
+	app.Type("id:inspector-note-input", "Lists today's drinks")
+	app.Press("id:inspector-remark-save")
 	app.WaitFor("id:note-pin-0/0.1.0", time.Second)
 	if got := e.shown().doc.GetUntracked().Format(); !strings.Contains(got, `text "Menu" note="Lists today's drinks"`) {
 		t.Fatalf("the note was not saved:\n%s", got)
 	}
-	// Once saved, the card goes when the pointer leaves.
-	app.HoverAt("id:design-camera-pointer", at("0.0"))
-	app.HoverOut()
-	app.Advance(time.Second)
-	app.WaitForGone("id:comment-card", time.Second)
 	view := ""
 	app.Post(func() { view = e.viewOf() })
 	app.Settle()
 	if !strings.Contains(view, `shop.scenra, element 0.1.0: "Lists today's drinks"`) {
 		t.Fatalf("the view tells nothing of the note:\n%s", view)
 	}
-	app.HoverAt("id:design-camera-pointer", at("0.1.0"))
-	app.Advance(time.Second)
-	app.WaitFor("id:comment-card", time.Second)
-	app.Press("id:note-remove")
+	app.Press("id:inspector-note-remove")
 	app.WaitForGone("id:note-pin-0/0.1.0", time.Second)
+
+	// Right-clicking a component use whose element has a tap selects the use.
+	app.HoverAt("id:design-camera-pointer", at("0.2"))
+	app.RightClick("id:design-camera-pointer")
+	if got := e.cur().element.GetUntracked(); got != "0/0.2" {
+		t.Fatalf("right-clicking a tappable use selected %q", got)
+	}
 }
 
 func TestAFileHoldsSeveralDesigns(t *testing.T) {
