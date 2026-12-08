@@ -1234,6 +1234,38 @@ func TestTheHostHearsSecondaryClicksOnElementsAndNodes(t *testing.T) {
 	}
 }
 
+func TestEmptyWorkspaceMatchesDesignBackground(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"home.scenra": "design\ntext \"Welcome\"\n",
+	})
+	var inset core.Color
+	var e *Editor
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		inset = ui.ColorsOf(cx).Inset()
+		e = New(cx, Options{})
+		return Window{Editor: e}
+	}, nsgotest.Size(1000, 700))
+
+	// With no folder open, the workspace fills with the canvas inset color.
+	if got := app.Find("id:workspace").Children[0].Style.Background; got != inset {
+		t.Fatalf("no-folder workspace background = %v, want %v", got, inset)
+	}
+
+	// Opening a folder with no file selected keeps the same background.
+	openPath(t, app, e, dir)
+	app.WaitFor("id:files >> label:home", time.Second)
+	if got := app.Find("id:workspace").Children[0].Style.Background; got != inset {
+		t.Fatalf("no-file-open workspace background = %v, want %v", got, inset)
+	}
+
+	// Selecting a design file uses the same inset color.
+	app.Press("id:files >> label:home")
+	app.WaitFor("id:design", time.Second)
+	if got := app.Find("id:workspace").Children[0].Style.Background; got != inset {
+		t.Fatalf("design workspace background = %v, want %v", got, inset)
+	}
+}
+
 // outlines reports whether mark is the selection's outline of frame:
 // two points on screen at any zoom around it, to the pixel.
 func outlines(e *Editor, mark, frame core.Bounds) bool {

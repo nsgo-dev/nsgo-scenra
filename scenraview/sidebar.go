@@ -219,7 +219,7 @@ func workspacePane(cx *core.Scope, e *Editor) core.Node {
 	// its flow pane must.
 	// What floats over the workspace covers its backdrop, which the
 	// canvases draw on beyond their frames, laid out clear of it.
-	return core.View{Style: ui.FillRest.Merge(core.Style{Overflow: core.Hidden}), StyleFunc: ui.Filled(colors.Background), Children: []core.Node{core.View{
+	return core.View{Style: ui.FillRest.Merge(core.Style{Overflow: core.Hidden}), StyleFunc: ui.Filled(colors.Inset), Children: []core.Node{core.View{
 		StyleFunc: func() core.Style { return ui.FillRest.Merge(core.Style{Margin: e.insets.Get()}) }, Children: []core.Node{
 			probeLayer(cx, e),
 			core.Show{When: e.empty,

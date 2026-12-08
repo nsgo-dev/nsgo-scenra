@@ -107,7 +107,7 @@ func (w Window) Render(cx *core.Scope) core.Node {
 	// A press elsewhere leaves the assistant, as the platform keeps the
 	// focus in its composer.
 	leave := func(core.MouseButtonEvent) { e.a.collapse() }
-	return core.View{Style: ui.FillRest, StyleFunc: ui.Filled(colors.Background), Children: []core.Node{
+	return core.View{Style: ui.FillRest, StyleFunc: ui.Filled(colors.Inset), Children: []core.Node{
 		core.View{TestID: "workspace", Style: fill, OnMouseDown: leave, Children: []core.Node{Workspace{e}}},
 		core.View{Style: fill.Merge(through), Children: []core.Node{
 			core.Show{When: func() bool { return !w.NoHeader }, Then: func(*core.Scope) core.Node {
