@@ -14,6 +14,7 @@ fit: 适合窗口
 leftToRight: 从左到右
 hidePanels: 隐藏两侧面板
 hideOutlines: 隐藏组件虚线边框
+wireframe: 线框模式
 diagramLabel: "包含 {nodes, number} 个节点和 {edges, number} 条连线的流程图。"
 openFailed: "无法打开文件：{error}"
 saveFailed: "无法保存文件：{error}"

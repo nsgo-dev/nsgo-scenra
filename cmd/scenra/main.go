@@ -305,6 +305,7 @@ func menu(cx *core.Scope, t *tabs, settings func()) []desktop.MenuItem {
 			{Label: w.HidePanels(), Shortcut: "mod+b", Checkable: true, Checked: is((*scenraview.Editor).PanelsHidden), Disabled: home, OnSelect: do((*scenraview.Editor).TogglePanels)},
 			{Label: w.Variables(), Disabled: !is((*scenraview.Editor).HasVariables), OnSelect: do((*scenraview.Editor).ShowVariables)},
 			{Label: w.HideOutlines(), Checkable: true, Checked: is((*scenraview.Editor).OutlinesHidden), Disabled: home, OnSelect: do((*scenraview.Editor).ToggleOutlines)},
+			{Label: w.Wireframe(), Shortcut: "mod+y", Checkable: true, Checked: is((*scenraview.Editor).Wireframe), Disabled: home, OnSelect: do((*scenraview.Editor).ToggleWireframe)},
 			{Separator: true},
 			{Label: w.LeftToRight(), Checkable: true, Checked: is((*scenraview.Editor).LeftToRight), Disabled: !is((*scenraview.Editor).FlowOpen), OnSelect: do((*scenraview.Editor).ToggleDirection)},
 		}},

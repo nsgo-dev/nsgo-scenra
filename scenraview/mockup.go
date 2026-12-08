@@ -34,6 +34,11 @@ type selection struct {
 	// bare, when set, says whether a component draws without the dashed
 	// line marking its bounds.
 	bare func() bool
+	// wireframe draws designs as outlines without fills, shadows, glass
+	// or images, with hairline strokes scaled by zoom when set.
+	wireframe bool
+	isView    bool
+	zoom      func() float64
 	// frames are the elements' frames in their parents', by key, which
 	// laidOut counts the changes of, and origins where each design is in
 	// the plane. A key is the index of the element's design, a slash and
@@ -101,6 +106,7 @@ type scope struct {
 	slots  *slots
 	outlet string
 	fill   func(key string) ([]flowfile.Element, bool)
+	tone   wireTone
 }
 
 // top is the scope of the elements at the top of the design at index i.
@@ -131,8 +137,12 @@ func (sc scope) inside(el flowfile.Element, path []int, parts components) (els [
 		if owner == "" {
 			owner = key
 		}
+		tone := wireView
+		if isComponentPart(part) {
+			tone = wireComponent
+		}
 		return flowfile.Instance(el, part), scope{prefix: key + ":", owner: owner, using: append(slices.Clone(sc.using), el.Text),
-			slots: &slots{path: path, fills: el.Children, outer: sc}}, nil, true
+			slots: &slots{path: path, fills: el.Children, outer: sc}, tone: tone}, nil, true
 	case "slot":
 		if sc.slots != nil {
 			if i := slices.IndexFunc(sc.slots.fills, func(f flowfile.Element) bool { return f.Text == el.Text }); i >= 0 {
@@ -147,7 +157,7 @@ func (sc scope) inside(el flowfile.Element, path []int, parts components) (els [
 				if owner == "" {
 					owner = key
 				}
-				return els, scope{prefix: key + outletSep, owner: owner, outlet: key, fill: sc.fill}, nil, true
+				return els, scope{prefix: key + outletSep, owner: owner, outlet: key, fill: sc.fill, tone: wireView}, nil, true
 			}
 		}
 	}
@@ -514,6 +524,11 @@ func screenFrame(cx *core.Scope, f flowfile.File, i int, sel selection) core.Nod
 	colors := ui.ColorsOf(cx)
 	w, h := sizeOf(f, i, sel.hosted)
 	sel.screen, sel.scope = i, sel.top(i)
+	if f.Kind == flowfile.Component {
+		sel.tone = wireComponent
+	} else if _, hosted := f.HostOf(i); hosted || sel.isView {
+		sel.tone = wireView
+	}
 	kids := elements(cx, f.Screens[i].UI, nil, sel)
 	if f.Kind == flowfile.Component {
 		st := core.Style{FlexShrink: core.Shrink(0), AlignSelf: core.AlignStart, FontSize: 15}
@@ -530,7 +545,11 @@ func screenFrame(cx *core.Scope, f flowfile.File, i int, sel selection) core.Nod
 				if sel.bare != nil && sel.bare() {
 					return core.Style{}
 				}
-				return core.Style{BorderWidth: 1, BorderColor: colors.Muted()}
+				borderColor := colors.Muted()
+				if sel.wireframe {
+					borderColor = componentColor.Faded(0.85)
+				}
+				return core.Style{BorderWidth: 1, BorderColor: borderColor}
 			}}
 		// The backdrop's layers draw from the bottom, each over the one
 		// holding it.
@@ -545,11 +564,11 @@ func screenFrame(cx *core.Scope, f flowfile.File, i int, sel selection) core.Nod
 		if len(layers) > 0 {
 			bottom = layers[0]
 			for j := len(layers) - 1; j > 0; j-- {
-				kids = []core.Node{core.View{Class: layers[j], Style: core.Style{FlexGrow: 1}, TestID: layerID, Children: kids}}
+				kids = []core.Node{core.View{Class: layers[j], Style: core.Style{FlexGrow: 1}, StyleFunc: sel.wireBackdropStyle(cx), TestID: layerID, Children: kids}}
 			}
 		}
 		return core.View{Class: bottom, Style: st, TestID: componentID,
-			StyleFunc: func() core.Style { return core.Style{Color: colors.Text()} },
+			StyleFunc: mergeStyleFunc(func() core.Style { return core.Style{Color: colors.Text()} }, sel.wireBackdropStyle(cx)),
 			Children:  append(kids, outline)}
 	}
 	var height core.Length
@@ -578,7 +597,8 @@ func screenFrame(cx *core.Scope, f flowfile.File, i int, sel selection) core.Nod
 	}
 	return core.View{Class: frame, TestID: frameID, Style: core.Style{Width: core.Pt(core.Points(w)), Height: height, FlexShrink: core.Shrink(0),
 		BorderCurve: core.BorderCurveContinuous, Overflow: core.Hidden, FontSize: 15},
-		Children: kids}
+		StyleFunc: sel.wireFrameStyle(cx),
+		Children:  kids}
 }
 
 func elements(cx *core.Scope, els []flowfile.Element, parent []int, sel selection) []core.Node {
@@ -679,7 +699,7 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 	}
 	placeholder := func(icon func() *core.SVG) core.Node {
 		return core.View{Class: "h-40 items-center justify-center overflow-hidden bg-muted " + class, Label: el.Text,
-			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide,
+			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireBoxStyle(cx)),
 			Children: []core.Node{core.Icon{SVG: icon(), Class: "size-8 text-muted-foreground"}}}
 	}
 	// children draws what the element draws inside it, unless it cannot.
@@ -690,10 +710,17 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 		return elements(cx, els, under, inner), ok
 	}
 	glass := glassStyle(el.Attr("glass"))
+	if sel.wireframe {
+		glass = core.Style{}
+	}
 	switch el.Kind {
 	case "box":
 		kids, _ := children()
-		return core.View{Class: class, Style: glass, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide, Selected: selected,
+		boxSel := sel
+		if el.Attr("outlet") != "" {
+			boxSel.tone = wireView
+		}
+		return core.View{Class: class, Style: glass, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, boxSel.wireBoxStyle(cx)), Selected: selected,
 			Children: kids}
 	case "slot":
 		kids, _ := children()
@@ -702,17 +729,20 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			kids = []core.Node{core.Icon{SVG: lucide.SquareDashed(), Class: "size-5 text-muted-foreground"}}
 			class = "min-h-10 items-center justify-center rounded-lg border border-dashed border-border " + class
 		}
-		return core.View{Class: class, Style: glass, Label: el.Text, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide, Selected: selected,
+		return core.View{Class: class, Style: glass, Label: el.Text, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireBoxStyle(cx)), Selected: selected,
 			Children: kids}
 	case "text":
 		if key := el.Attr("key"); key != "" {
 			return core.Text{ContentFunc: func() string { return sel.assets.say(i18n.Language(cx), key, el.Text) }, Class: class,
-				OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide}
+				OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
 		}
-		return core.Text{Content: el.Text, Class: class, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide}
+		return core.Text{Content: el.Text, Class: class, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
 	case "icon":
-		return core.Icon{SVG: iconNamed(el.Text)(), Class: class, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide}
+		return core.Icon{SVG: iconNamed(el.Text)(), Class: class, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
 	case "image":
+		if sel.wireframe {
+			return sel.wireImage(cx, class, el.Text, testID, press, layout, hide)
+		}
 		src := el.Attr("src")
 		if src == "" {
 			return placeholder(lucide.Image)
@@ -732,7 +762,7 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 		if err != nil {
 			return placeholder(lucide.ImageOff)
 		}
-		return core.SVGView{SVG: doc, Class: class, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide}
+		return core.SVGView{SVG: doc, Class: class, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireSVGStyle(cx))}
 	case "use":
 		els, in, under, ok := sel.inside(el, path, sel.parts)
 		if !ok {
@@ -741,7 +771,11 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 		inner := sel
 		inner.scope, inner.holder = in, key
 		if !flowfile.Rooted(els) {
-			return core.View{Class: sel.classes(flowfile.UseClass(el, sel.parts[el.Text])), Style: glassStyle(flowfile.UseGlass(el, sel.parts[el.Text])), Label: el.Text, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide, Selected: selected,
+			useGlass := glassStyle(flowfile.UseGlass(el, sel.parts[el.Text]))
+			if sel.wireframe {
+				useGlass = core.Style{}
+			}
+			return core.View{Class: sel.classes(flowfile.UseClass(el, sel.parts[el.Text])), Style: useGlass, Label: el.Text, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, inner.wireBoxStyle(cx)), Selected: selected,
 				Children: elements(cx, els, under, inner)}
 		}
 		// The component's element at its top, which took the use's

@@ -1280,6 +1280,113 @@ func TestEmptyWorkspaceMatchesDesignBackground(t *testing.T) {
 	}
 }
 
+func TestDesignToolbarTogglesWireframeMode(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"home.scenra": `design
+box class="bg-[#ff0000] shadow-md rounded-xl p-4 border border-black" glass=regular
+  text "Card" class="text-[#ffffff]"
+end
+image "Hero" src="assets/hero.png" class="w-40 h-24 rounded-lg"
+use badge
+use panel
+box outlet=content class="flex-1"
+  text "Default"
+end
+`,
+		"components/badge.scenra": `component
+box class="bg-blue-500 px-2 py-1 rounded"
+  text "New"
+end
+`,
+		"views/panel.scenra": `design in="home#content"
+box class="bg-emerald-500 p-2"
+  text "Subview"
+end
+`,
+		"assets/hero.png": "hero",
+	})
+	app, e := startEditor(t)
+	openPath(t, app, e, filepath.Join(dir, "home.scenra"))
+	app.WaitFor("design >> text:Card", 5*time.Second)
+
+	btn := app.Find("id:design-wireframe")
+	if e.Wireframe() || btn.Props.Selected {
+		t.Fatalf("wireframe started on: editor=%v selected=%v", e.Wireframe(), btn.Props.Selected)
+	}
+	boxBefore := app.Find("id:element-0/0")
+	imgBefore := app.Find("id:element-0/1")
+	if boxBefore.Style.Background != core.RGB(0xff0000) || boxBefore.Style.Glass != core.GlassRegular {
+		t.Fatalf("normal box style = %+v", boxBefore.Style)
+	}
+	if string(imgBefore.Image.Source.Data) != "hero" {
+		t.Fatalf("normal image data = %q, want hero", imgBefore.Image.Source.Data)
+	}
+
+	// Turning wireframe mode on from the toolbar strips fills, shadows,
+	// glass and images, draws outlines, and preserves layout.
+	app.Press("id:design-wireframe")
+	app.Settle()
+
+	if !e.Wireframe() || !app.Find("id:design-wireframe").Props.Selected {
+		t.Fatalf("wireframe did not turn on: editor=%v selected=%v", e.Wireframe(), app.Find("id:design-wireframe").Props.Selected)
+	}
+	frame := app.Find("id:frame-0")
+	if frame.Style.Background != core.Transparent || frame.Style.Outline.Width <= 0 {
+		t.Fatalf("wireframe screen frame = bg:%v outline:%+v", frame.Style.Background, frame.Style.Outline)
+	}
+	boxWire := app.Find("id:element-0/0")
+	if boxWire.Style.Background != core.Transparent || boxWire.Style.Glass != core.GlassNone || boxWire.Style.Effects != nil || boxWire.Style.Outline.Width <= 0 {
+		t.Fatalf("wireframe box style = bg:%v glass:%v effects:%+v outline:%+v", boxWire.Style.Background, boxWire.Style.Glass, boxWire.Style.Effects, boxWire.Style.Outline)
+	}
+	if boxWire.Frame.Size != boxBefore.Frame.Size {
+		t.Fatalf("wireframe shifted box size from %v to %v", boxBefore.Frame.Size, boxWire.Frame.Size)
+	}
+	textWire := app.Find("id:element-0/0.0")
+	if textWire.TextStyle.Color == core.RGB(0xffffff) || textWire.Style.Outline.Width <= 0 {
+		t.Fatalf("wireframe text style = color:%v outline:%+v", textWire.TextStyle.Color, textWire.Style.Outline)
+	}
+	imgWire := app.Find("id:element-0/1")
+	if imgWire.Drawing == nil || len(imgWire.Ops) == 0 || imgWire.Style.Outline.Width <= 0 {
+		t.Fatalf("wireframe image drawing=%v ops=%d outline=%+v", imgWire.Drawing != nil, len(imgWire.Ops), imgWire.Style.Outline)
+	}
+	if imgWire.Frame.Size != imgBefore.Frame.Size {
+		t.Fatalf("wireframe shifted image size from %v to %v", imgBefore.Frame.Size, imgWire.Frame.Size)
+	}
+
+	// Components use purple wireframes, subviews and outlets use teal, and
+	// regular screen boxes stay neutral.
+	compWire := app.Find("id:element-0/2")
+	viewWire := app.Find("id:element-0/3")
+	outletWire := app.Find("id:element-0/4")
+	if got, want := compWire.Style.Outline.Color, componentColor.Faded(0.75); got != want {
+		t.Fatalf("component wireframe color = %v, want %v", got, want)
+	}
+	if got, want := viewWire.Style.Outline.Color, viewWireColor.Faded(0.75); got != want {
+		t.Fatalf("subview wireframe color = %v, want %v", got, want)
+	}
+	if got, want := outletWire.Style.Outline.Color, viewWireColor.Faded(0.75); got != want {
+		t.Fatalf("outlet wireframe color = %v, want %v", got, want)
+	}
+	if boxWire.Style.Outline.Color == compWire.Style.Outline.Color || boxWire.Style.Outline.Color == viewWire.Style.Outline.Color {
+		t.Fatalf("regular box wireframe color %v collided with component/subview", boxWire.Style.Outline.Color)
+	}
+
+	// Pressing the button again restores normal rendering.
+	app.Press("id:design-wireframe")
+	app.Settle()
+
+	if e.Wireframe() || app.Find("id:design-wireframe").Props.Selected {
+		t.Fatalf("wireframe did not turn off: editor=%v selected=%v", e.Wireframe(), app.Find("id:design-wireframe").Props.Selected)
+	}
+	boxAfter := app.Find("id:element-0/0")
+	if boxAfter.Style.Background != core.RGB(0xff0000) || boxAfter.Style.Glass != core.GlassRegular || boxAfter.Style.Outline.Width != 0 {
+		t.Fatalf("restored box style = bg:%v glass:%v outline:%+v", boxAfter.Style.Background, boxAfter.Style.Glass, boxAfter.Style.Outline)
+	}
+	if got := string(app.Find("id:element-0/1").Image.Source.Data); got != "hero" {
+		t.Fatalf("restored image data = %q, want hero", got)
+	}
+}
+
 // outlines reports whether mark is the selection's outline of frame:
 // two points on screen at any zoom around it, to the pixel.
 func outlines(e *Editor, mark, frame core.Bounds) bool {

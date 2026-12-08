@@ -178,7 +178,10 @@ type Editor struct {
 	// outlinesHidden hides the dashed line marking a component's bounds,
 	// kept under the Remember prefix.
 	outlinesHidden *core.Signal[bool]
-	a              *assistant
+	// wireframe draws designs as outlines without fills, shadows, glass
+	// or images.
+	wireframe *core.Signal[bool]
+	a         *assistant
 	// probe is what the unseen layer of the Workspace lays out, probes
 	// those waiting for it, and probing counts the layers mounted.
 	probe   *core.Signal[*probe]
@@ -204,7 +207,7 @@ func New(cx *core.Scope, opts Options) *Editor {
 		parts: core.NewSignalFunc(cx, components(nil), sameComponents), designs: core.NewSignalFunc(cx, designs(nil), sameDesigns), assets: core.NewSignalFunc(cx, assets(nil), sameAssets),
 		changes: core.NewSignalFunc(cx, changes(nil), sameChanges),
 		active:  core.NewSignal[*document](cx, nil),
-		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), outlinesHidden: core.NewSignal(cx, false), rescan: make(chan struct{}, 1),
+		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), rescan: make(chan struct{}, 1),
 		focus: core.NewSignal(cx, focusing{}), page: core.NewSignal(cx, ""), probe: core.NewSignal[*probe](cx, nil)}
 	e.blank = e.newDocument(flowfile.File{}, "")
 	e.a = newAssistant(cx, e)
@@ -972,6 +975,11 @@ func (e *Editor) TogglePanels()      { e.panelsHidden.Set(!e.panelsHidden.GetUnt
 // their bounds, which ToggleOutlines draws again.
 func (e *Editor) OutlinesHidden() bool { return e.outlinesHidden.Get() }
 func (e *Editor) ToggleOutlines()      { e.outlinesHidden.Set(!e.outlinesHidden.GetUntracked()) }
+
+// Wireframe says designs draw in wireframe mode, which ToggleWireframe
+// switches on and off.
+func (e *Editor) Wireframe() bool  { return e.wireframe.Get() }
+func (e *Editor) ToggleWireframe() { e.wireframe.Set(!e.wireframe.GetUntracked()) }
 
 // ShowComponents shows every component of the open folder together, and
 // Showcase says they show; choosing a file shows it again.
