@@ -189,6 +189,7 @@ type Editor struct {
 	// folder now.
 	mu            sync.Mutex
 	scanning, sub string
+	scans         int
 	rescan        chan struct{}
 }
 

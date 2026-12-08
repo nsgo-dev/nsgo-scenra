@@ -29,6 +29,8 @@ func In(locale string) Messages { return Messages{lang: Catalog.Match(locale)} }
 // For returns the messages in the language the app shows under cx
 // (i18n.Language), their times as the user reads them; a binding that
 // says them follows both as they change.
+//
+//go:noinline
 func For(cx *core.Scope) Messages {
 	msgs := In(i18n.Language(cx))
 	msgs.hc = cx.Env().LocaleSettings().HourCycle
@@ -36,8 +38,8 @@ func For(cx *core.Scope) Messages {
 }
 
 // Parameters names the parameters of each message that has some, by
-// its method, for the TSX declarations of the messages
-// (tsx.RegisterMessages).
+// its method, for code that calls the messages by name, such as a
+// binding that declares them to another language.
 var Parameters = map[string][]string{
 	"DiagramLabel":          {"nodes", "edges"},
 	"OpenFailed":            {"error_"},
@@ -376,528 +378,30 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts(""+
-	"Edited"+
-	"Open Folder…"+
-	"Save"+
-	"Open a folder to design an app in its Scenra files, a design or a flow chart each."+
-	"Choose a file in the sidebar, or ask the assistant to design an app or draw a flow."+
-	"Files"+
-	"The designs and flows of this folder appear here."+
-	"Expand"+
-	"Settings…"+
-	"Actual Size"+
-	"Zoom In"+
-	"Zoom Out"+
-	"Fit to Window"+
-	"Left to Right"+
-	"Hide Side Panels"+
-	"Hide Component Outlines"+
-	"Saved"+
-	"Assistant"+
-	"New Chat"+
-	"Conversations"+
-	"Delete Conversation"+
-	"Let's design an app together"+
-	"Describe an app or a process, and the assistant asks what it needs and draws its designs and flows in this folder."+
-	"To do"+
-	"In progress"+
-	"Done"+
-	"Blocked"+
-	"Skipped"+
-	"This flow has no steps yet. Ask the assistant to draw them."+
-	"This design is empty. Ask the assistant to draw it."+
-	"Comment"+
-	"What should change here?"+
-	"Save"+
-	"Remove Comment"+
-	"Ask Assistant"+
-	"Ask the Assistant to Resolve Comments"+
-	"This file could not be opened"+
-	"Ask the Assistant to Fix It"+
-	"Note"+
-	"What should others know here?"+
-	"Remove Note"+
-	"Closes this screen"+
-	"Closes the window"+
-	"Show What Can Be Tapped and Notes"+
-	"Flows"+
-	"Views"+
-	"Projects"+
-	"Screens"+
-	"No flows yet."+
-	"No views yet."+
-	"No components yet."+
-	"Desktop"+
-	"Phone"+
-	"Tablet"+
-	"Components"+
-	"The components of this folder's components folder show here together."+
-	"Default"+
-	"Variables"+
-	"The variables of this folder's variables.yaml show here."+
-	"Name"+
-	"Light"+
-	"Dark"+
-	"Message"+
-	"Send"+
-	"Stop"+
-	"Jump to latest"+
-	"Reply…"+
-	"Describe an app or a process to design…"+
-	"Interrupt and redirect…"+
-	"Looking for coding agents…"+
-	"No coding agent found. Install a supported one, such as Claude Code, Codex or Cursor, then look again."+
-	"Look again"+
-	"Starting the agent…"+
-	"Loading the conversation…"+
-	"Thinking"+
-	"Thinking"+
-	"Minimal"+
-	"Low"+
-	"Medium"+
-	"High"+
-	"Extra high"+
-	"Max"+
-	"Ultra"+
-	"Standard"+
-	"Fast"+
-	"Choose a model"+
-	"Search models"+
-	"No matching results."+
-	"Looking for models…"+
-	"No models are enabled. Enable them in Settings › Agents."+
-	"Context window"+
-	"Think"+
-	"Run"+
-	"Read"+
-	"Edit"+
-	"Search"+
-	"List"+
-	"Tool"+
-	"Thought"+
-	"Worked"+
-	"Layers"+
-	"Properties"+
-	"No layers"+
-	"No selection"+
-	"Kind"+
-	"ID"+
-	"Name"+
-	"Path"+
-	"Text"+
-	"Label"+
-	"Device"+
-	"Size"+
-	"Direction"+
-	"Status"+
-	"Class"+
-	"Key"+
-	"Source"+
-	"In"+
-	"Outlet"+
-	"Panel"+
-	"Glass"+
-	"Mode"+
-	"Tap"+
-	"Backdrop"+
-	"Variants"+
-	"Component"+
-	"Icon"+
-	"Slot"+
-	"Top to Bottom",
+var textsEn = i18n.NewTexts("EditedOpen Folder…SaveOpen a folder to design an app in its Scenra files, a design or a flow chart each.Choose a file in the sidebar, or ask the assistant to design an app or draw a flow.FilesThe designs and flows of this folder appear here.ExpandSettings…Actual SizeZoom InZoom OutFit to WindowLeft to RightHide Side PanelsHide Component OutlinesSavedAssistantNew ChatConversationsDelete ConversationLet's design an app togetherDescribe an app or a process, and the assistant asks what it needs and draws its designs and flows in this folder.To doIn progressDoneBlockedSkippedThis flow has no steps yet. Ask the assistant to draw them.This design is empty. Ask the assistant to draw it.CommentWhat should change here?SaveRemove CommentAsk AssistantAsk the Assistant to Resolve CommentsThis file could not be openedAsk the Assistant to Fix ItNoteWhat should others know here?Remove NoteCloses this screenCloses the windowShow What Can Be Tapped and NotesFlowsViewsProjectsScreensNo flows yet.No views yet.No components yet.DesktopPhoneTabletComponentsThe components of this folder's components folder show here together.DefaultVariablesThe variables of this folder's variables.yaml show here.NameLightDarkMessageSendStopJump to latestReply…Describe an app or a process to design…Interrupt and redirect…Looking for coding agents…No coding agent found. Install a supported one, such as Claude Code, Codex or Cursor, then look again.Look againStarting the agent…Loading the conversation…ThinkingThinkingMinimalLowMediumHighExtra highMaxUltraStandardFastChoose a modelSearch modelsNo matching results.Looking for models…No models are enabled. Enable them in Settings › Agents.Context windowThinkRunReadEditSearchListToolThoughtWorkedLayersPropertiesNo layersNo selectionKindIDNamePathTextLabelDeviceSizeDirectionStatusClassKeySourceInOutletPanelGlassModeTapBackdropVariantsComponentIconSlotTop to Bottom",
 	[]uint16{
-		6,
-		14,
-		4,
-		82,
-		83,
-		5,
-		49,
-		6,
-		11,
-		11,
-		7,
-		8,
-		13,
-		13,
-		16,
-		23,
-		5,
-		9,
-		8,
-		13,
-		19,
-		28,
-		114,
-		5,
-		11,
-		4,
-		7,
-		7,
-		59,
-		51,
-		7,
-		24,
-		4,
-		14,
-		13,
-		37,
-		29,
-		27,
-		4,
-		29,
-		11,
-		18,
-		17,
-		33,
-		5,
-		5,
-		8,
-		7,
-		13,
-		13,
-		18,
-		7,
-		5,
-		6,
-		10,
-		69,
-		7,
-		9,
-		56,
-		4,
-		5,
-		4,
-		7,
-		4,
-		4,
-		14,
-		8,
-		41,
-		25,
-		28,
-		102,
-		10,
-		21,
-		27,
-		8,
-		8,
-		7,
-		3,
-		6,
-		4,
-		10,
-		3,
-		5,
-		8,
-		4,
-		14,
-		13,
-		20,
-		21,
-		58,
-		14,
-		5,
-		3,
-		4,
-		4,
-		6,
-		4,
-		4,
-		7,
-		6,
-		6,
-		10,
-		9,
-		12,
-		4,
-		2,
-		4,
-		4,
-		4,
-		5,
-		6,
-		4,
-		9,
-		6,
-		5,
-		3,
-		6,
-		2,
-		6,
-		5,
-		5,
-		4,
-		3,
-		8,
-		8,
-		9,
-		4,
-		4,
+		6, 14, 4, 82, 83, 5, 49, 6, 11, 11, 7, 8, 13, 13, 16, 23,
+		5, 9, 8, 13, 19, 28, 114, 5, 11, 4, 7, 7, 59, 51, 7, 24,
+		4, 14, 13, 37, 29, 27, 4, 29, 11, 18, 17, 33, 5, 5, 8, 7,
+		13, 13, 18, 7, 5, 6, 10, 69, 7, 9, 56, 4, 5, 4, 7, 4,
+		4, 14, 8, 41, 25, 28, 102, 10, 21, 27, 8, 8, 7, 3, 6, 4,
+		10, 3, 5, 8, 4, 14, 13, 20, 21, 58, 14, 5, 3, 4, 4, 6,
+		4, 4, 7, 6, 6, 10, 9, 12, 4, 2, 4, 4, 4, 5, 6, 4,
+		9, 6, 5, 3, 6, 2, 6, 5, 5, 4, 3, 8, 8, 9, 4, 4,
 		13,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts(""+
-	"已编辑"+
-	"打开文件夹…"+
-	"保存"+
-	"打开一个文件夹，在其中的 Scenra 文件里设计应用，每个文件是一张设计图或一张流程图。"+
-	"在侧边栏选择一个文件，或让助手设计应用、绘制流程。"+
-	"文件"+
-	"这个文件夹中的设计和流程会出现在这里。"+
-	"展开"+
-	"设置…"+
-	"实际大小"+
-	"放大"+
-	"缩小"+
-	"适合窗口"+
-	"从左到右"+
-	"隐藏两侧面板"+
-	"隐藏组件虚线边框"+
-	"已保存"+
-	"助手"+
-	"新对话"+
-	"对话"+
-	"删除对话"+
-	"一起来设计应用"+
-	"描述一个应用或流程，助手会询问所需的细节，并在这个文件夹中画出它的设计和流程。"+
-	"待办"+
-	"进行中"+
-	"已完成"+
-	"受阻"+
-	"已跳过"+
-	"这个流程还没有步骤，让助手画出来吧。"+
-	"这张设计还是空的，让助手画出来吧。"+
-	"评论"+
-	"这里需要怎么改？"+
-	"保存"+
-	"删除评论"+
-	"问助手"+
-	"让助手处理评论"+
-	"无法打开这个文件"+
-	"让助手修复"+
-	"备注"+
-	"这里有什么需要说明的？"+
-	"删除备注"+
-	"关闭这个界面"+
-	"关闭窗口"+
-	"显示可点击的区域和备注"+
-	"流程"+
-	"子视图"+
-	"项目"+
-	"界面"+
-	"还没有流程。"+
-	"还没有子视图。"+
-	"还没有组件。"+
-	"桌面"+
-	"手机"+
-	"平板"+
-	"组件"+
-	"此文件夹 components 中的组件会在这里一起展示。"+
-	"默认"+
-	"变量"+
-	"此文件夹 variables.yaml 中的变量会在这里展示。"+
-	"名称"+
-	"浅色"+
-	"深色"+
-	"消息"+
-	"发送"+
-	"停止"+
-	"跳到最新"+
-	"回复…"+
-	"描述要设计的应用或流程…"+
-	"中断并重新引导…"+
-	"正在查找编程智能体…"+
-	"没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Cursor，然后重新查找。"+
-	"重新查找"+
-	"正在启动智能体…"+
-	"正在加载对话…"+
-	"思考"+
-	"思考中…"+
-	"最低"+
-	"低"+
-	"中"+
-	"高"+
-	"超高"+
-	"最高"+
-	"极致"+
-	"标准"+
-	"快速"+
-	"选择模型"+
-	"搜索模型"+
-	"没有匹配结果。"+
-	"正在查找模型…"+
-	"没有已启用的模型。请在“设置 › 智能体”中启用。"+
-	"上下文窗口"+
-	"思考"+
-	"运行"+
-	"读取"+
-	"编辑"+
-	"搜索"+
-	"列出"+
-	"工具"+
-	"已思考"+
-	"已完成"+
-	"图层"+
-	"属性"+
-	"暂无图层"+
-	"未选中图层"+
-	"类型"+
-	"ID"+
-	"名称"+
-	"路径"+
-	"文本"+
-	"标签"+
-	"设备"+
-	"尺寸"+
-	"方向"+
-	"状态"+
-	"样式"+
-	"键"+
-	"来源"+
-	"嵌入"+
-	"插槽口"+
-	"面板"+
-	"玻璃"+
-	"模式"+
-	"点击"+
-	"背景"+
-	"变体"+
-	"组件"+
-	"图标"+
-	"插槽"+
-	"从上到下",
+var textsZhHans = i18n.NewTexts("已编辑打开文件夹…保存打开一个文件夹，在其中的 Scenra 文件里设计应用，每个文件是一张设计图或一张流程图。在侧边栏选择一个文件，或让助手设计应用、绘制流程。文件这个文件夹中的设计和流程会出现在这里。展开设置…实际大小放大缩小适合窗口从左到右隐藏两侧面板隐藏组件虚线边框已保存助手新对话对话删除对话一起来设计应用描述一个应用或流程，助手会询问所需的细节，并在这个文件夹中画出它的设计和流程。待办进行中已完成受阻已跳过这个流程还没有步骤，让助手画出来吧。这张设计还是空的，让助手画出来吧。评论这里需要怎么改？保存删除评论问助手让助手处理评论无法打开这个文件让助手修复备注这里有什么需要说明的？删除备注关闭这个界面关闭窗口显示可点击的区域和备注流程子视图项目界面还没有流程。还没有子视图。还没有组件。桌面手机平板组件此文件夹 components 中的组件会在这里一起展示。默认变量此文件夹 variables.yaml 中的变量会在这里展示。名称浅色深色消息发送停止跳到最新回复…描述要设计的应用或流程…中断并重新引导…正在查找编程智能体…没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Cursor，然后重新查找。重新查找正在启动智能体…正在加载对话…思考思考中…最低低中高超高最高极致标准快速选择模型搜索模型没有匹配结果。正在查找模型…没有已启用的模型。请在“设置 › 智能体”中启用。上下文窗口思考运行读取编辑搜索列出工具已思考已完成图层属性暂无图层未选中图层类型ID名称路径文本标签设备尺寸方向状态样式键来源嵌入插槽口面板玻璃模式点击背景变体组件图标插槽从上到下",
 	[]uint16{
-		9,
-		18,
-		6,
-		119,
-		75,
-		6,
-		57,
-		6,
-		9,
-		12,
-		6,
-		6,
-		12,
-		12,
-		18,
-		24,
-		9,
-		6,
-		9,
-		6,
-		12,
-		21,
-		117,
-		6,
-		9,
-		9,
-		6,
-		9,
-		54,
-		51,
-		6,
-		24,
-		6,
-		12,
-		9,
-		21,
-		24,
-		15,
-		6,
-		33,
-		12,
-		18,
-		12,
-		33,
-		6,
-		9,
-		6,
-		6,
-		18,
-		21,
-		18,
-		6,
-		6,
-		6,
-		6,
-		63,
-		6,
-		6,
-		61,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
-		12,
-		9,
-		36,
-		24,
-		30,
-		121,
-		12,
-		24,
-		21,
-		6,
-		12,
-		6,
-		3,
-		3,
-		3,
-		6,
-		6,
-		6,
-		6,
-		6,
-		12,
-		12,
-		21,
-		21,
-		71,
-		15,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
-		9,
-		9,
-		6,
-		6,
-		12,
-		15,
-		6,
-		2,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
-		3,
-		6,
-		6,
-		9,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
-		6,
+		9, 18, 6, 119, 75, 6, 57, 6, 9, 12, 6, 6, 12, 12, 18, 24,
+		9, 6, 9, 6, 12, 21, 117, 6, 9, 9, 6, 9, 54, 51, 6, 24,
+		6, 12, 9, 21, 24, 15, 6, 33, 12, 18, 12, 33, 6, 9, 6, 6,
+		18, 21, 18, 6, 6, 6, 6, 63, 6, 6, 61, 6, 6, 6, 6, 6,
+		6, 12, 9, 36, 24, 30, 121, 12, 24, 21, 6, 12, 6, 3, 3, 3,
+		6, 6, 6, 6, 6, 12, 12, 21, 21, 71, 15, 6, 6, 6, 6, 6,
+		6, 6, 9, 9, 6, 6, 12, 15, 6, 2, 6, 6, 6, 6, 6, 6,
+		6, 6, 6, 3, 6, 6, 9, 6, 6, 6, 6, 6, 6, 6, 6, 6,
 		12,
 	})
 
@@ -919,6 +423,8 @@ var suppliedTexts = map[string]*[numTexts]string{}
 
 // text says the message without arguments at i in the language of msgs,
 // else of the languages it falls back to, else of the source.
+//
+//go:noinline
 func (msgs Messages) text(i int) string {
 	if i18n.IsPseudo(msgs.lang) {
 		return i18n.Pseudo(msgs.lang, textsEn.At(i))
@@ -936,6 +442,14 @@ func (msgs Messages) text(i int) string {
 			}
 		}
 	}
+}
+
+// textFor says the message without arguments at i in the language the app
+// shows under cx.
+//
+//go:noinline
+func textFor(cx *core.Scope, i int) string {
+	return In(i18n.Language(cx)).text(i)
 }
 
 // Supply adds the messages t has in lang to the catalog, over its own.
@@ -1054,112 +568,112 @@ func (msgs Messages) arg(s string) string {
 
 // Edited says "Edited"
 // in the language the app shows under cx.
-func Edited(cx *core.Scope) string { return For(cx).Edited() }
+func Edited(cx *core.Scope) string { return textFor(cx, textEdited) }
 
 // Edited is the package's Edited in the language of msgs.
 func (msgs Messages) Edited() string { return msgs.text(textEdited) }
 
 // OpenFolder says "Open Folder…"
 // in the language the app shows under cx.
-func OpenFolder(cx *core.Scope) string { return For(cx).OpenFolder() }
+func OpenFolder(cx *core.Scope) string { return textFor(cx, textOpenFolder) }
 
 // OpenFolder is the package's OpenFolder in the language of msgs.
 func (msgs Messages) OpenFolder() string { return msgs.text(textOpenFolder) }
 
 // Save says "Save"
 // in the language the app shows under cx.
-func Save(cx *core.Scope) string { return For(cx).Save() }
+func Save(cx *core.Scope) string { return textFor(cx, textSave) }
 
 // Save is the package's Save in the language of msgs.
 func (msgs Messages) Save() string { return msgs.text(textSave) }
 
 // NoFolder says "Open a folder to design an app in its Scenra files, a design or a flow chart each."
 // in the language the app shows under cx.
-func NoFolder(cx *core.Scope) string { return For(cx).NoFolder() }
+func NoFolder(cx *core.Scope) string { return textFor(cx, textNoFolder) }
 
 // NoFolder is the package's NoFolder in the language of msgs.
 func (msgs Messages) NoFolder() string { return msgs.text(textNoFolder) }
 
 // NoFileOpen says "Choose a file in the sidebar, or ask the assistant to design an app or draw a flow."
 // in the language the app shows under cx.
-func NoFileOpen(cx *core.Scope) string { return For(cx).NoFileOpen() }
+func NoFileOpen(cx *core.Scope) string { return textFor(cx, textNoFileOpen) }
 
 // NoFileOpen is the package's NoFileOpen in the language of msgs.
 func (msgs Messages) NoFileOpen() string { return msgs.text(textNoFileOpen) }
 
 // Files says "Files"
 // in the language the app shows under cx.
-func Files(cx *core.Scope) string { return For(cx).Files() }
+func Files(cx *core.Scope) string { return textFor(cx, textFiles) }
 
 // Files is the package's Files in the language of msgs.
 func (msgs Messages) Files() string { return msgs.text(textFiles) }
 
 // FilesEmpty says "The designs and flows of this folder appear here."
 // in the language the app shows under cx.
-func FilesEmpty(cx *core.Scope) string { return For(cx).FilesEmpty() }
+func FilesEmpty(cx *core.Scope) string { return textFor(cx, textFilesEmpty) }
 
 // FilesEmpty is the package's FilesEmpty in the language of msgs.
 func (msgs Messages) FilesEmpty() string { return msgs.text(textFilesEmpty) }
 
 // Expand says "Expand"
 // in the language the app shows under cx.
-func Expand(cx *core.Scope) string { return For(cx).Expand() }
+func Expand(cx *core.Scope) string { return textFor(cx, textExpand) }
 
 // Expand is the package's Expand in the language of msgs.
 func (msgs Messages) Expand() string { return msgs.text(textExpand) }
 
 // Settings says "Settings…"
 // in the language the app shows under cx.
-func Settings(cx *core.Scope) string { return For(cx).Settings() }
+func Settings(cx *core.Scope) string { return textFor(cx, textSettings) }
 
 // Settings is the package's Settings in the language of msgs.
 func (msgs Messages) Settings() string { return msgs.text(textSettings) }
 
 // ActualSize says "Actual Size"
 // in the language the app shows under cx.
-func ActualSize(cx *core.Scope) string { return For(cx).ActualSize() }
+func ActualSize(cx *core.Scope) string { return textFor(cx, textActualSize) }
 
 // ActualSize is the package's ActualSize in the language of msgs.
 func (msgs Messages) ActualSize() string { return msgs.text(textActualSize) }
 
 // ZoomIn says "Zoom In"
 // in the language the app shows under cx.
-func ZoomIn(cx *core.Scope) string { return For(cx).ZoomIn() }
+func ZoomIn(cx *core.Scope) string { return textFor(cx, textZoomIn) }
 
 // ZoomIn is the package's ZoomIn in the language of msgs.
 func (msgs Messages) ZoomIn() string { return msgs.text(textZoomIn) }
 
 // ZoomOut says "Zoom Out"
 // in the language the app shows under cx.
-func ZoomOut(cx *core.Scope) string { return For(cx).ZoomOut() }
+func ZoomOut(cx *core.Scope) string { return textFor(cx, textZoomOut) }
 
 // ZoomOut is the package's ZoomOut in the language of msgs.
 func (msgs Messages) ZoomOut() string { return msgs.text(textZoomOut) }
 
 // Fit says "Fit to Window"
 // in the language the app shows under cx.
-func Fit(cx *core.Scope) string { return For(cx).Fit() }
+func Fit(cx *core.Scope) string { return textFor(cx, textFit) }
 
 // Fit is the package's Fit in the language of msgs.
 func (msgs Messages) Fit() string { return msgs.text(textFit) }
 
 // LeftToRight says "Left to Right"
 // in the language the app shows under cx.
-func LeftToRight(cx *core.Scope) string { return For(cx).LeftToRight() }
+func LeftToRight(cx *core.Scope) string { return textFor(cx, textLeftToRight) }
 
 // LeftToRight is the package's LeftToRight in the language of msgs.
 func (msgs Messages) LeftToRight() string { return msgs.text(textLeftToRight) }
 
 // HidePanels says "Hide Side Panels"
 // in the language the app shows under cx.
-func HidePanels(cx *core.Scope) string { return For(cx).HidePanels() }
+func HidePanels(cx *core.Scope) string { return textFor(cx, textHidePanels) }
 
 // HidePanels is the package's HidePanels in the language of msgs.
 func (msgs Messages) HidePanels() string { return msgs.text(textHidePanels) }
 
 // HideOutlines says "Hide Component Outlines"
 // in the language the app shows under cx.
-func HideOutlines(cx *core.Scope) string { return For(cx).HideOutlines() }
+func HideOutlines(cx *core.Scope) string { return textFor(cx, textHideOutlines) }
 
 // HideOutlines is the package's HideOutlines in the language of msgs.
 func (msgs Messages) HideOutlines() string { return msgs.text(textHideOutlines) }
@@ -1254,133 +768,133 @@ func (msgs Messages) SaveFailed(error_ string) string {
 
 // Saved says "Saved"
 // in the language the app shows under cx.
-func Saved(cx *core.Scope) string { return For(cx).Saved() }
+func Saved(cx *core.Scope) string { return textFor(cx, textSaved) }
 
 // Saved is the package's Saved in the language of msgs.
 func (msgs Messages) Saved() string { return msgs.text(textSaved) }
 
 // Assistant says "Assistant"
 // in the language the app shows under cx.
-func Assistant(cx *core.Scope) string { return For(cx).Assistant() }
+func Assistant(cx *core.Scope) string { return textFor(cx, textAssistant) }
 
 // Assistant is the package's Assistant in the language of msgs.
 func (msgs Messages) Assistant() string { return msgs.text(textAssistant) }
 
 // NewChat says "New Chat"
 // in the language the app shows under cx.
-func NewChat(cx *core.Scope) string { return For(cx).NewChat() }
+func NewChat(cx *core.Scope) string { return textFor(cx, textNewChat) }
 
 // NewChat is the package's NewChat in the language of msgs.
 func (msgs Messages) NewChat() string { return msgs.text(textNewChat) }
 
 // Chats says "Conversations"
 // in the language the app shows under cx.
-func Chats(cx *core.Scope) string { return For(cx).Chats() }
+func Chats(cx *core.Scope) string { return textFor(cx, textChats) }
 
 // Chats is the package's Chats in the language of msgs.
 func (msgs Messages) Chats() string { return msgs.text(textChats) }
 
 // RemoveChat says "Delete Conversation"
 // in the language the app shows under cx.
-func RemoveChat(cx *core.Scope) string { return For(cx).RemoveChat() }
+func RemoveChat(cx *core.Scope) string { return textFor(cx, textRemoveChat) }
 
 // RemoveChat is the package's RemoveChat in the language of msgs.
 func (msgs Messages) RemoveChat() string { return msgs.text(textRemoveChat) }
 
 // EmptyTitle says "Let's design an app together"
 // in the language the app shows under cx.
-func EmptyTitle(cx *core.Scope) string { return For(cx).EmptyTitle() }
+func EmptyTitle(cx *core.Scope) string { return textFor(cx, textEmptyTitle) }
 
 // EmptyTitle is the package's EmptyTitle in the language of msgs.
 func (msgs Messages) EmptyTitle() string { return msgs.text(textEmptyTitle) }
 
 // EmptyDetail says "Describe an app or a process, and the assistant asks what it needs and draws its designs and flows in this folder."
 // in the language the app shows under cx.
-func EmptyDetail(cx *core.Scope) string { return For(cx).EmptyDetail() }
+func EmptyDetail(cx *core.Scope) string { return textFor(cx, textEmptyDetail) }
 
 // EmptyDetail is the package's EmptyDetail in the language of msgs.
 func (msgs Messages) EmptyDetail() string { return msgs.text(textEmptyDetail) }
 
 // StatusTodo says "To do"
 // in the language the app shows under cx.
-func StatusTodo(cx *core.Scope) string { return For(cx).StatusTodo() }
+func StatusTodo(cx *core.Scope) string { return textFor(cx, textStatusTodo) }
 
 // StatusTodo is the package's StatusTodo in the language of msgs.
 func (msgs Messages) StatusTodo() string { return msgs.text(textStatusTodo) }
 
 // StatusDoing says "In progress"
 // in the language the app shows under cx.
-func StatusDoing(cx *core.Scope) string { return For(cx).StatusDoing() }
+func StatusDoing(cx *core.Scope) string { return textFor(cx, textStatusDoing) }
 
 // StatusDoing is the package's StatusDoing in the language of msgs.
 func (msgs Messages) StatusDoing() string { return msgs.text(textStatusDoing) }
 
 // StatusDone says "Done"
 // in the language the app shows under cx.
-func StatusDone(cx *core.Scope) string { return For(cx).StatusDone() }
+func StatusDone(cx *core.Scope) string { return textFor(cx, textStatusDone) }
 
 // StatusDone is the package's StatusDone in the language of msgs.
 func (msgs Messages) StatusDone() string { return msgs.text(textStatusDone) }
 
 // StatusBlocked says "Blocked"
 // in the language the app shows under cx.
-func StatusBlocked(cx *core.Scope) string { return For(cx).StatusBlocked() }
+func StatusBlocked(cx *core.Scope) string { return textFor(cx, textStatusBlocked) }
 
 // StatusBlocked is the package's StatusBlocked in the language of msgs.
 func (msgs Messages) StatusBlocked() string { return msgs.text(textStatusBlocked) }
 
 // StatusSkipped says "Skipped"
 // in the language the app shows under cx.
-func StatusSkipped(cx *core.Scope) string { return For(cx).StatusSkipped() }
+func StatusSkipped(cx *core.Scope) string { return textFor(cx, textStatusSkipped) }
 
 // StatusSkipped is the package's StatusSkipped in the language of msgs.
 func (msgs Messages) StatusSkipped() string { return msgs.text(textStatusSkipped) }
 
 // FlowEmpty says "This flow has no steps yet. Ask the assistant to draw them."
 // in the language the app shows under cx.
-func FlowEmpty(cx *core.Scope) string { return For(cx).FlowEmpty() }
+func FlowEmpty(cx *core.Scope) string { return textFor(cx, textFlowEmpty) }
 
 // FlowEmpty is the package's FlowEmpty in the language of msgs.
 func (msgs Messages) FlowEmpty() string { return msgs.text(textFlowEmpty) }
 
 // DesignEmpty says "This design is empty. Ask the assistant to draw it."
 // in the language the app shows under cx.
-func DesignEmpty(cx *core.Scope) string { return For(cx).DesignEmpty() }
+func DesignEmpty(cx *core.Scope) string { return textFor(cx, textDesignEmpty) }
 
 // DesignEmpty is the package's DesignEmpty in the language of msgs.
 func (msgs Messages) DesignEmpty() string { return msgs.text(textDesignEmpty) }
 
 // Comment says "Comment"
 // in the language the app shows under cx.
-func Comment(cx *core.Scope) string { return For(cx).Comment() }
+func Comment(cx *core.Scope) string { return textFor(cx, textComment) }
 
 // Comment is the package's Comment in the language of msgs.
 func (msgs Messages) Comment() string { return msgs.text(textComment) }
 
 // CommentPlaceholder says "What should change here?"
 // in the language the app shows under cx.
-func CommentPlaceholder(cx *core.Scope) string { return For(cx).CommentPlaceholder() }
+func CommentPlaceholder(cx *core.Scope) string { return textFor(cx, textCommentPlaceholder) }
 
 // CommentPlaceholder is the package's CommentPlaceholder in the language of msgs.
 func (msgs Messages) CommentPlaceholder() string { return msgs.text(textCommentPlaceholder) }
 
 // SaveComment says "Save"
 // in the language the app shows under cx.
-func SaveComment(cx *core.Scope) string { return For(cx).SaveComment() }
+func SaveComment(cx *core.Scope) string { return textFor(cx, textSaveComment) }
 
 // SaveComment is the package's SaveComment in the language of msgs.
 func (msgs Messages) SaveComment() string { return msgs.text(textSaveComment) }
 
 // RemoveComment says "Remove Comment"
 // in the language the app shows under cx.
-func RemoveComment(cx *core.Scope) string { return For(cx).RemoveComment() }
+func RemoveComment(cx *core.Scope) string { return textFor(cx, textRemoveComment) }
 
 // RemoveComment is the package's RemoveComment in the language of msgs.
 func (msgs Messages) RemoveComment() string { return msgs.text(textRemoveComment) }
 
 // AskAssistant says "Ask Assistant"
 // in the language the app shows under cx.
-func AskAssistant(cx *core.Scope) string { return For(cx).AskAssistant() }
+func AskAssistant(cx *core.Scope) string { return textFor(cx, textAskAssistant) }
 
 // AskAssistant is the package's AskAssistant in the language of msgs.
 func (msgs Messages) AskAssistant() string { return msgs.text(textAskAssistant) }
@@ -1435,7 +949,7 @@ func (msgs Messages) ResolveDesignComment(path string, design string, comment st
 
 // ResolveComments says "Ask the Assistant to Resolve Comments"
 // in the language the app shows under cx.
-func ResolveComments(cx *core.Scope) string { return For(cx).ResolveComments() }
+func ResolveComments(cx *core.Scope) string { return textFor(cx, textResolveComments) }
 
 // ResolveComments is the package's ResolveComments in the language of msgs.
 func (msgs Messages) ResolveComments() string { return msgs.text(textResolveComments) }
@@ -1475,14 +989,14 @@ func (msgs Messages) ResolveCommentsPrompt(count int) string {
 
 // FileBroken says "This file could not be opened"
 // in the language the app shows under cx.
-func FileBroken(cx *core.Scope) string { return For(cx).FileBroken() }
+func FileBroken(cx *core.Scope) string { return textFor(cx, textFileBroken) }
 
 // FileBroken is the package's FileBroken in the language of msgs.
 func (msgs Messages) FileBroken() string { return msgs.text(textFileBroken) }
 
 // FixFile says "Ask the Assistant to Fix It"
 // in the language the app shows under cx.
-func FixFile(cx *core.Scope) string { return For(cx).FixFile() }
+func FixFile(cx *core.Scope) string { return textFor(cx, textFixFile) }
 
 // FixFile is the package's FixFile in the language of msgs.
 func (msgs Messages) FixFile() string { return msgs.text(textFixFile) }
@@ -1513,21 +1027,21 @@ func (msgs Messages) FixFilePrompt(path string, error_ string) string {
 
 // Note says "Note"
 // in the language the app shows under cx.
-func Note(cx *core.Scope) string { return For(cx).Note() }
+func Note(cx *core.Scope) string { return textFor(cx, textNote) }
 
 // Note is the package's Note in the language of msgs.
 func (msgs Messages) Note() string { return msgs.text(textNote) }
 
 // NotePlaceholder says "What should others know here?"
 // in the language the app shows under cx.
-func NotePlaceholder(cx *core.Scope) string { return For(cx).NotePlaceholder() }
+func NotePlaceholder(cx *core.Scope) string { return textFor(cx, textNotePlaceholder) }
 
 // NotePlaceholder is the package's NotePlaceholder in the language of msgs.
 func (msgs Messages) NotePlaceholder() string { return msgs.text(textNotePlaceholder) }
 
 // RemoveNote says "Remove Note"
 // in the language the app shows under cx.
-func RemoveNote(cx *core.Scope) string { return For(cx).RemoveNote() }
+func RemoveNote(cx *core.Scope) string { return textFor(cx, textRemoveNote) }
 
 // RemoveNote is the package's RemoveNote in the language of msgs.
 func (msgs Messages) RemoveNote() string { return msgs.text(textRemoveNote) }
@@ -1578,14 +1092,14 @@ func (msgs Messages) TapOpens(design string) string {
 
 // TapCloses says "Closes this screen"
 // in the language the app shows under cx.
-func TapCloses(cx *core.Scope) string { return For(cx).TapCloses() }
+func TapCloses(cx *core.Scope) string { return textFor(cx, textTapCloses) }
 
 // TapCloses is the package's TapCloses in the language of msgs.
 func (msgs Messages) TapCloses() string { return msgs.text(textTapCloses) }
 
 // TapClosesWindow says "Closes the window"
 // in the language the app shows under cx.
-func TapClosesWindow(cx *core.Scope) string { return For(cx).TapClosesWindow() }
+func TapClosesWindow(cx *core.Scope) string { return textFor(cx, textTapClosesWindow) }
 
 // TapClosesWindow is the package's TapClosesWindow in the language of msgs.
 func (msgs Messages) TapClosesWindow() string { return msgs.text(textTapClosesWindow) }
@@ -1636,112 +1150,112 @@ func (msgs Messages) TapShows(panel string) string {
 
 // ShowTaps says "Show What Can Be Tapped and Notes"
 // in the language the app shows under cx.
-func ShowTaps(cx *core.Scope) string { return For(cx).ShowTaps() }
+func ShowTaps(cx *core.Scope) string { return textFor(cx, textShowTaps) }
 
 // ShowTaps is the package's ShowTaps in the language of msgs.
 func (msgs Messages) ShowTaps() string { return msgs.text(textShowTaps) }
 
 // Flows says "Flows"
 // in the language the app shows under cx.
-func Flows(cx *core.Scope) string { return For(cx).Flows() }
+func Flows(cx *core.Scope) string { return textFor(cx, textFlows) }
 
 // Flows is the package's Flows in the language of msgs.
 func (msgs Messages) Flows() string { return msgs.text(textFlows) }
 
 // Views says "Views"
 // in the language the app shows under cx.
-func Views(cx *core.Scope) string { return For(cx).Views() }
+func Views(cx *core.Scope) string { return textFor(cx, textViews) }
 
 // Views is the package's Views in the language of msgs.
 func (msgs Messages) Views() string { return msgs.text(textViews) }
 
 // Projects says "Projects"
 // in the language the app shows under cx.
-func Projects(cx *core.Scope) string { return For(cx).Projects() }
+func Projects(cx *core.Scope) string { return textFor(cx, textProjects) }
 
 // Projects is the package's Projects in the language of msgs.
 func (msgs Messages) Projects() string { return msgs.text(textProjects) }
 
 // Screens says "Screens"
 // in the language the app shows under cx.
-func Screens(cx *core.Scope) string { return For(cx).Screens() }
+func Screens(cx *core.Scope) string { return textFor(cx, textScreens) }
 
 // Screens is the package's Screens in the language of msgs.
 func (msgs Messages) Screens() string { return msgs.text(textScreens) }
 
 // FlowsEmpty says "No flows yet."
 // in the language the app shows under cx.
-func FlowsEmpty(cx *core.Scope) string { return For(cx).FlowsEmpty() }
+func FlowsEmpty(cx *core.Scope) string { return textFor(cx, textFlowsEmpty) }
 
 // FlowsEmpty is the package's FlowsEmpty in the language of msgs.
 func (msgs Messages) FlowsEmpty() string { return msgs.text(textFlowsEmpty) }
 
 // ViewsEmpty says "No views yet."
 // in the language the app shows under cx.
-func ViewsEmpty(cx *core.Scope) string { return For(cx).ViewsEmpty() }
+func ViewsEmpty(cx *core.Scope) string { return textFor(cx, textViewsEmpty) }
 
 // ViewsEmpty is the package's ViewsEmpty in the language of msgs.
 func (msgs Messages) ViewsEmpty() string { return msgs.text(textViewsEmpty) }
 
 // ComponentsNone says "No components yet."
 // in the language the app shows under cx.
-func ComponentsNone(cx *core.Scope) string { return For(cx).ComponentsNone() }
+func ComponentsNone(cx *core.Scope) string { return textFor(cx, textComponentsNone) }
 
 // ComponentsNone is the package's ComponentsNone in the language of msgs.
 func (msgs Messages) ComponentsNone() string { return msgs.text(textComponentsNone) }
 
 // DesktopScreens says "Desktop"
 // in the language the app shows under cx.
-func DesktopScreens(cx *core.Scope) string { return For(cx).DesktopScreens() }
+func DesktopScreens(cx *core.Scope) string { return textFor(cx, textDesktopScreens) }
 
 // DesktopScreens is the package's DesktopScreens in the language of msgs.
 func (msgs Messages) DesktopScreens() string { return msgs.text(textDesktopScreens) }
 
 // PhoneScreens says "Phone"
 // in the language the app shows under cx.
-func PhoneScreens(cx *core.Scope) string { return For(cx).PhoneScreens() }
+func PhoneScreens(cx *core.Scope) string { return textFor(cx, textPhoneScreens) }
 
 // PhoneScreens is the package's PhoneScreens in the language of msgs.
 func (msgs Messages) PhoneScreens() string { return msgs.text(textPhoneScreens) }
 
 // TabletScreens says "Tablet"
 // in the language the app shows under cx.
-func TabletScreens(cx *core.Scope) string { return For(cx).TabletScreens() }
+func TabletScreens(cx *core.Scope) string { return textFor(cx, textTabletScreens) }
 
 // TabletScreens is the package's TabletScreens in the language of msgs.
 func (msgs Messages) TabletScreens() string { return msgs.text(textTabletScreens) }
 
 // Components says "Components"
 // in the language the app shows under cx.
-func Components(cx *core.Scope) string { return For(cx).Components() }
+func Components(cx *core.Scope) string { return textFor(cx, textComponents) }
 
 // Components is the package's Components in the language of msgs.
 func (msgs Messages) Components() string { return msgs.text(textComponents) }
 
 // ComponentsEmpty says "The components of this folder's components folder show here together."
 // in the language the app shows under cx.
-func ComponentsEmpty(cx *core.Scope) string { return For(cx).ComponentsEmpty() }
+func ComponentsEmpty(cx *core.Scope) string { return textFor(cx, textComponentsEmpty) }
 
 // ComponentsEmpty is the package's ComponentsEmpty in the language of msgs.
 func (msgs Messages) ComponentsEmpty() string { return msgs.text(textComponentsEmpty) }
 
 // ComponentDefault says "Default"
 // in the language the app shows under cx.
-func ComponentDefault(cx *core.Scope) string { return For(cx).ComponentDefault() }
+func ComponentDefault(cx *core.Scope) string { return textFor(cx, textComponentDefault) }
 
 // ComponentDefault is the package's ComponentDefault in the language of msgs.
 func (msgs Messages) ComponentDefault() string { return msgs.text(textComponentDefault) }
 
 // Variables says "Variables"
 // in the language the app shows under cx.
-func Variables(cx *core.Scope) string { return For(cx).Variables() }
+func Variables(cx *core.Scope) string { return textFor(cx, textVariables) }
 
 // Variables is the package's Variables in the language of msgs.
 func (msgs Messages) Variables() string { return msgs.text(textVariables) }
 
 // VariablesEmpty says "The variables of this folder's variables.yaml show here."
 // in the language the app shows under cx.
-func VariablesEmpty(cx *core.Scope) string { return For(cx).VariablesEmpty() }
+func VariablesEmpty(cx *core.Scope) string { return textFor(cx, textVariablesEmpty) }
 
 // VariablesEmpty is the package's VariablesEmpty in the language of msgs.
 func (msgs Messages) VariablesEmpty() string { return msgs.text(textVariablesEmpty) }
@@ -1770,21 +1284,21 @@ func (msgs Messages) VariablesBroken(error_ string) string {
 
 // VariableName says "Name"
 // in the language the app shows under cx.
-func VariableName(cx *core.Scope) string { return For(cx).VariableName() }
+func VariableName(cx *core.Scope) string { return textFor(cx, textVariableName) }
 
 // VariableName is the package's VariableName in the language of msgs.
 func (msgs Messages) VariableName() string { return msgs.text(textVariableName) }
 
 // VariableLight says "Light"
 // in the language the app shows under cx.
-func VariableLight(cx *core.Scope) string { return For(cx).VariableLight() }
+func VariableLight(cx *core.Scope) string { return textFor(cx, textVariableLight) }
 
 // VariableLight is the package's VariableLight in the language of msgs.
 func (msgs Messages) VariableLight() string { return msgs.text(textVariableLight) }
 
 // VariableDark says "Dark"
 // in the language the app shows under cx.
-func VariableDark(cx *core.Scope) string { return For(cx).VariableDark() }
+func VariableDark(cx *core.Scope) string { return textFor(cx, textVariableDark) }
 
 // VariableDark is the package's VariableDark in the language of msgs.
 func (msgs Messages) VariableDark() string { return msgs.text(textVariableDark) }
@@ -1793,84 +1307,84 @@ func (msgs Messages) VariableDark() string { return msgs.text(textVariableDark) 
 // in the language the app shows under cx.
 //
 // What screen readers say of the composer's editor.
-func MessageInput(cx *core.Scope) string { return For(cx).MessageInput() }
+func MessageInput(cx *core.Scope) string { return textFor(cx, textMessageInput) }
 
 // MessageInput is the package's MessageInput in the language of msgs.
 func (msgs Messages) MessageInput() string { return msgs.text(textMessageInput) }
 
 // Send says "Send"
 // in the language the app shows under cx.
-func Send(cx *core.Scope) string { return For(cx).Send() }
+func Send(cx *core.Scope) string { return textFor(cx, textSend) }
 
 // Send is the package's Send in the language of msgs.
 func (msgs Messages) Send() string { return msgs.text(textSend) }
 
 // Stop says "Stop"
 // in the language the app shows under cx.
-func Stop(cx *core.Scope) string { return For(cx).Stop() }
+func Stop(cx *core.Scope) string { return textFor(cx, textStop) }
 
 // Stop is the package's Stop in the language of msgs.
 func (msgs Messages) Stop() string { return msgs.text(textStop) }
 
 // JumpLatest says "Jump to latest"
 // in the language the app shows under cx.
-func JumpLatest(cx *core.Scope) string { return For(cx).JumpLatest() }
+func JumpLatest(cx *core.Scope) string { return textFor(cx, textJumpLatest) }
 
 // JumpLatest is the package's JumpLatest in the language of msgs.
 func (msgs Messages) JumpLatest() string { return msgs.text(textJumpLatest) }
 
 // ReplyPlaceholder says "Reply…"
 // in the language the app shows under cx.
-func ReplyPlaceholder(cx *core.Scope) string { return For(cx).ReplyPlaceholder() }
+func ReplyPlaceholder(cx *core.Scope) string { return textFor(cx, textReplyPlaceholder) }
 
 // ReplyPlaceholder is the package's ReplyPlaceholder in the language of msgs.
 func (msgs Messages) ReplyPlaceholder() string { return msgs.text(textReplyPlaceholder) }
 
 // NewPlaceholder says "Describe an app or a process to design…"
 // in the language the app shows under cx.
-func NewPlaceholder(cx *core.Scope) string { return For(cx).NewPlaceholder() }
+func NewPlaceholder(cx *core.Scope) string { return textFor(cx, textNewPlaceholder) }
 
 // NewPlaceholder is the package's NewPlaceholder in the language of msgs.
 func (msgs Messages) NewPlaceholder() string { return msgs.text(textNewPlaceholder) }
 
 // InterruptPlaceholder says "Interrupt and redirect…"
 // in the language the app shows under cx.
-func InterruptPlaceholder(cx *core.Scope) string { return For(cx).InterruptPlaceholder() }
+func InterruptPlaceholder(cx *core.Scope) string { return textFor(cx, textInterruptPlaceholder) }
 
 // InterruptPlaceholder is the package's InterruptPlaceholder in the language of msgs.
 func (msgs Messages) InterruptPlaceholder() string { return msgs.text(textInterruptPlaceholder) }
 
 // LookingForAgents says "Looking for coding agents…"
 // in the language the app shows under cx.
-func LookingForAgents(cx *core.Scope) string { return For(cx).LookingForAgents() }
+func LookingForAgents(cx *core.Scope) string { return textFor(cx, textLookingForAgents) }
 
 // LookingForAgents is the package's LookingForAgents in the language of msgs.
 func (msgs Messages) LookingForAgents() string { return msgs.text(textLookingForAgents) }
 
 // NoAgents says "No coding agent found. Install a supported one, such as Claude Code, Codex or Cursor, then look again."
 // in the language the app shows under cx.
-func NoAgents(cx *core.Scope) string { return For(cx).NoAgents() }
+func NoAgents(cx *core.Scope) string { return textFor(cx, textNoAgents) }
 
 // NoAgents is the package's NoAgents in the language of msgs.
 func (msgs Messages) NoAgents() string { return msgs.text(textNoAgents) }
 
 // LookAgain says "Look again"
 // in the language the app shows under cx.
-func LookAgain(cx *core.Scope) string { return For(cx).LookAgain() }
+func LookAgain(cx *core.Scope) string { return textFor(cx, textLookAgain) }
 
 // LookAgain is the package's LookAgain in the language of msgs.
 func (msgs Messages) LookAgain() string { return msgs.text(textLookAgain) }
 
 // StartingStatus says "Starting the agent…"
 // in the language the app shows under cx.
-func StartingStatus(cx *core.Scope) string { return For(cx).StartingStatus() }
+func StartingStatus(cx *core.Scope) string { return textFor(cx, textStartingStatus) }
 
 // StartingStatus is the package's StartingStatus in the language of msgs.
 func (msgs Messages) StartingStatus() string { return msgs.text(textStartingStatus) }
 
 // LoadingHistory says "Loading the conversation…"
 // in the language the app shows under cx.
-func LoadingHistory(cx *core.Scope) string { return For(cx).LoadingHistory() }
+func LoadingHistory(cx *core.Scope) string { return textFor(cx, textLoadingHistory) }
 
 // LoadingHistory is the package's LoadingHistory in the language of msgs.
 func (msgs Messages) LoadingHistory() string { return msgs.text(textLoadingHistory) }
@@ -1879,7 +1393,7 @@ func (msgs Messages) LoadingHistory() string { return msgs.text(textLoadingHisto
 // in the language the app shows under cx.
 //
 // The reasoning level picker's name.
-func Thinking(cx *core.Scope) string { return For(cx).Thinking() }
+func Thinking(cx *core.Scope) string { return textFor(cx, textThinking) }
 
 // Thinking is the package's Thinking in the language of msgs.
 func (msgs Messages) Thinking() string { return msgs.text(textThinking) }
@@ -1888,112 +1402,112 @@ func (msgs Messages) Thinking() string { return msgs.text(textThinking) }
 // in the language the app shows under cx.
 //
 // A running group's title while the agent reasons.
-func ThinkingStatus(cx *core.Scope) string { return For(cx).ThinkingStatus() }
+func ThinkingStatus(cx *core.Scope) string { return textFor(cx, textThinkingStatus) }
 
 // ThinkingStatus is the package's ThinkingStatus in the language of msgs.
 func (msgs Messages) ThinkingStatus() string { return msgs.text(textThinkingStatus) }
 
 // ThinkingMinimal says "Minimal"
 // in the language the app shows under cx.
-func ThinkingMinimal(cx *core.Scope) string { return For(cx).ThinkingMinimal() }
+func ThinkingMinimal(cx *core.Scope) string { return textFor(cx, textThinkingMinimal) }
 
 // ThinkingMinimal is the package's ThinkingMinimal in the language of msgs.
 func (msgs Messages) ThinkingMinimal() string { return msgs.text(textThinkingMinimal) }
 
 // ThinkingLow says "Low"
 // in the language the app shows under cx.
-func ThinkingLow(cx *core.Scope) string { return For(cx).ThinkingLow() }
+func ThinkingLow(cx *core.Scope) string { return textFor(cx, textThinkingLow) }
 
 // ThinkingLow is the package's ThinkingLow in the language of msgs.
 func (msgs Messages) ThinkingLow() string { return msgs.text(textThinkingLow) }
 
 // ThinkingMedium says "Medium"
 // in the language the app shows under cx.
-func ThinkingMedium(cx *core.Scope) string { return For(cx).ThinkingMedium() }
+func ThinkingMedium(cx *core.Scope) string { return textFor(cx, textThinkingMedium) }
 
 // ThinkingMedium is the package's ThinkingMedium in the language of msgs.
 func (msgs Messages) ThinkingMedium() string { return msgs.text(textThinkingMedium) }
 
 // ThinkingHigh says "High"
 // in the language the app shows under cx.
-func ThinkingHigh(cx *core.Scope) string { return For(cx).ThinkingHigh() }
+func ThinkingHigh(cx *core.Scope) string { return textFor(cx, textThinkingHigh) }
 
 // ThinkingHigh is the package's ThinkingHigh in the language of msgs.
 func (msgs Messages) ThinkingHigh() string { return msgs.text(textThinkingHigh) }
 
 // ThinkingXhigh says "Extra high"
 // in the language the app shows under cx.
-func ThinkingXhigh(cx *core.Scope) string { return For(cx).ThinkingXhigh() }
+func ThinkingXhigh(cx *core.Scope) string { return textFor(cx, textThinkingXhigh) }
 
 // ThinkingXhigh is the package's ThinkingXhigh in the language of msgs.
 func (msgs Messages) ThinkingXhigh() string { return msgs.text(textThinkingXhigh) }
 
 // ThinkingMax says "Max"
 // in the language the app shows under cx.
-func ThinkingMax(cx *core.Scope) string { return For(cx).ThinkingMax() }
+func ThinkingMax(cx *core.Scope) string { return textFor(cx, textThinkingMax) }
 
 // ThinkingMax is the package's ThinkingMax in the language of msgs.
 func (msgs Messages) ThinkingMax() string { return msgs.text(textThinkingMax) }
 
 // ThinkingUltra says "Ultra"
 // in the language the app shows under cx.
-func ThinkingUltra(cx *core.Scope) string { return For(cx).ThinkingUltra() }
+func ThinkingUltra(cx *core.Scope) string { return textFor(cx, textThinkingUltra) }
 
 // ThinkingUltra is the package's ThinkingUltra in the language of msgs.
 func (msgs Messages) ThinkingUltra() string { return msgs.text(textThinkingUltra) }
 
 // TierStandard says "Standard"
 // in the language the app shows under cx.
-func TierStandard(cx *core.Scope) string { return For(cx).TierStandard() }
+func TierStandard(cx *core.Scope) string { return textFor(cx, textTierStandard) }
 
 // TierStandard is the package's TierStandard in the language of msgs.
 func (msgs Messages) TierStandard() string { return msgs.text(textTierStandard) }
 
 // TierFast says "Fast"
 // in the language the app shows under cx.
-func TierFast(cx *core.Scope) string { return For(cx).TierFast() }
+func TierFast(cx *core.Scope) string { return textFor(cx, textTierFast) }
 
 // TierFast is the package's TierFast in the language of msgs.
 func (msgs Messages) TierFast() string { return msgs.text(textTierFast) }
 
 // ChooseModel says "Choose a model"
 // in the language the app shows under cx.
-func ChooseModel(cx *core.Scope) string { return For(cx).ChooseModel() }
+func ChooseModel(cx *core.Scope) string { return textFor(cx, textChooseModel) }
 
 // ChooseModel is the package's ChooseModel in the language of msgs.
 func (msgs Messages) ChooseModel() string { return msgs.text(textChooseModel) }
 
 // SearchModels says "Search models"
 // in the language the app shows under cx.
-func SearchModels(cx *core.Scope) string { return For(cx).SearchModels() }
+func SearchModels(cx *core.Scope) string { return textFor(cx, textSearchModels) }
 
 // SearchModels is the package's SearchModels in the language of msgs.
 func (msgs Messages) SearchModels() string { return msgs.text(textSearchModels) }
 
 // NoResults says "No matching results."
 // in the language the app shows under cx.
-func NoResults(cx *core.Scope) string { return For(cx).NoResults() }
+func NoResults(cx *core.Scope) string { return textFor(cx, textNoResults) }
 
 // NoResults is the package's NoResults in the language of msgs.
 func (msgs Messages) NoResults() string { return msgs.text(textNoResults) }
 
 // LoadingModels says "Looking for models…"
 // in the language the app shows under cx.
-func LoadingModels(cx *core.Scope) string { return For(cx).LoadingModels() }
+func LoadingModels(cx *core.Scope) string { return textFor(cx, textLoadingModels) }
 
 // LoadingModels is the package's LoadingModels in the language of msgs.
 func (msgs Messages) LoadingModels() string { return msgs.text(textLoadingModels) }
 
 // NoEnabledModels says "No models are enabled. Enable them in Settings › Agents."
 // in the language the app shows under cx.
-func NoEnabledModels(cx *core.Scope) string { return For(cx).NoEnabledModels() }
+func NoEnabledModels(cx *core.Scope) string { return textFor(cx, textNoEnabledModels) }
 
 // NoEnabledModels is the package's NoEnabledModels in the language of msgs.
 func (msgs Messages) NoEnabledModels() string { return msgs.text(textNoEnabledModels) }
 
 // ContextWindow says "Context window"
 // in the language the app shows under cx.
-func ContextWindow(cx *core.Scope) string { return For(cx).ContextWindow() }
+func ContextWindow(cx *core.Scope) string { return textFor(cx, textContextWindow) }
 
 // ContextWindow is the package's ContextWindow in the language of msgs.
 func (msgs Messages) ContextWindow() string { return msgs.text(textContextWindow) }
@@ -2123,49 +1637,49 @@ func (msgs Messages) DurationDays(count int) string {
 
 // ActionThink says "Think"
 // in the language the app shows under cx.
-func ActionThink(cx *core.Scope) string { return For(cx).ActionThink() }
+func ActionThink(cx *core.Scope) string { return textFor(cx, textActionThink) }
 
 // ActionThink is the package's ActionThink in the language of msgs.
 func (msgs Messages) ActionThink() string { return msgs.text(textActionThink) }
 
 // ActionRun says "Run"
 // in the language the app shows under cx.
-func ActionRun(cx *core.Scope) string { return For(cx).ActionRun() }
+func ActionRun(cx *core.Scope) string { return textFor(cx, textActionRun) }
 
 // ActionRun is the package's ActionRun in the language of msgs.
 func (msgs Messages) ActionRun() string { return msgs.text(textActionRun) }
 
 // ActionRead says "Read"
 // in the language the app shows under cx.
-func ActionRead(cx *core.Scope) string { return For(cx).ActionRead() }
+func ActionRead(cx *core.Scope) string { return textFor(cx, textActionRead) }
 
 // ActionRead is the package's ActionRead in the language of msgs.
 func (msgs Messages) ActionRead() string { return msgs.text(textActionRead) }
 
 // ActionEdit says "Edit"
 // in the language the app shows under cx.
-func ActionEdit(cx *core.Scope) string { return For(cx).ActionEdit() }
+func ActionEdit(cx *core.Scope) string { return textFor(cx, textActionEdit) }
 
 // ActionEdit is the package's ActionEdit in the language of msgs.
 func (msgs Messages) ActionEdit() string { return msgs.text(textActionEdit) }
 
 // ActionSearch says "Search"
 // in the language the app shows under cx.
-func ActionSearch(cx *core.Scope) string { return For(cx).ActionSearch() }
+func ActionSearch(cx *core.Scope) string { return textFor(cx, textActionSearch) }
 
 // ActionSearch is the package's ActionSearch in the language of msgs.
 func (msgs Messages) ActionSearch() string { return msgs.text(textActionSearch) }
 
 // ActionList says "List"
 // in the language the app shows under cx.
-func ActionList(cx *core.Scope) string { return For(cx).ActionList() }
+func ActionList(cx *core.Scope) string { return textFor(cx, textActionList) }
 
 // ActionList is the package's ActionList in the language of msgs.
 func (msgs Messages) ActionList() string { return msgs.text(textActionList) }
 
 // ActionTool says "Tool"
 // in the language the app shows under cx.
-func ActionTool(cx *core.Scope) string { return For(cx).ActionTool() }
+func ActionTool(cx *core.Scope) string { return textFor(cx, textActionTool) }
 
 // ActionTool is the package's ActionTool in the language of msgs.
 func (msgs Messages) ActionTool() string { return msgs.text(textActionTool) }
@@ -2406,14 +1920,14 @@ func (msgs Messages) CountTool(count int) string {
 
 // Thought says "Thought"
 // in the language the app shows under cx.
-func Thought(cx *core.Scope) string { return For(cx).Thought() }
+func Thought(cx *core.Scope) string { return textFor(cx, textThought) }
 
 // Thought is the package's Thought in the language of msgs.
 func (msgs Messages) Thought() string { return msgs.text(textThought) }
 
 // Worked says "Worked"
 // in the language the app shows under cx.
-func Worked(cx *core.Scope) string { return For(cx).Worked() }
+func Worked(cx *core.Scope) string { return textFor(cx, textWorked) }
 
 // Worked is the package's Worked in the language of msgs.
 func (msgs Messages) Worked() string { return msgs.text(textWorked) }
@@ -2486,203 +2000,203 @@ func (msgs Messages) StoppedAfter(duration string) string {
 
 // Layers says "Layers"
 // in the language the app shows under cx.
-func Layers(cx *core.Scope) string { return For(cx).Layers() }
+func Layers(cx *core.Scope) string { return textFor(cx, textLayers) }
 
 // Layers is the package's Layers in the language of msgs.
 func (msgs Messages) Layers() string { return msgs.text(textLayers) }
 
 // Properties says "Properties"
 // in the language the app shows under cx.
-func Properties(cx *core.Scope) string { return For(cx).Properties() }
+func Properties(cx *core.Scope) string { return textFor(cx, textProperties) }
 
 // Properties is the package's Properties in the language of msgs.
 func (msgs Messages) Properties() string { return msgs.text(textProperties) }
 
 // LayersEmpty says "No layers"
 // in the language the app shows under cx.
-func LayersEmpty(cx *core.Scope) string { return For(cx).LayersEmpty() }
+func LayersEmpty(cx *core.Scope) string { return textFor(cx, textLayersEmpty) }
 
 // LayersEmpty is the package's LayersEmpty in the language of msgs.
 func (msgs Messages) LayersEmpty() string { return msgs.text(textLayersEmpty) }
 
 // NoSelection says "No selection"
 // in the language the app shows under cx.
-func NoSelection(cx *core.Scope) string { return For(cx).NoSelection() }
+func NoSelection(cx *core.Scope) string { return textFor(cx, textNoSelection) }
 
 // NoSelection is the package's NoSelection in the language of msgs.
 func (msgs Messages) NoSelection() string { return msgs.text(textNoSelection) }
 
 // PropKind says "Kind"
 // in the language the app shows under cx.
-func PropKind(cx *core.Scope) string { return For(cx).PropKind() }
+func PropKind(cx *core.Scope) string { return textFor(cx, textPropKind) }
 
 // PropKind is the package's PropKind in the language of msgs.
 func (msgs Messages) PropKind() string { return msgs.text(textPropKind) }
 
 // PropID says "ID"
 // in the language the app shows under cx.
-func PropID(cx *core.Scope) string { return For(cx).PropID() }
+func PropID(cx *core.Scope) string { return textFor(cx, textPropID) }
 
 // PropID is the package's PropID in the language of msgs.
 func (msgs Messages) PropID() string { return msgs.text(textPropID) }
 
 // PropName says "Name"
 // in the language the app shows under cx.
-func PropName(cx *core.Scope) string { return For(cx).PropName() }
+func PropName(cx *core.Scope) string { return textFor(cx, textPropName) }
 
 // PropName is the package's PropName in the language of msgs.
 func (msgs Messages) PropName() string { return msgs.text(textPropName) }
 
 // PropPath says "Path"
 // in the language the app shows under cx.
-func PropPath(cx *core.Scope) string { return For(cx).PropPath() }
+func PropPath(cx *core.Scope) string { return textFor(cx, textPropPath) }
 
 // PropPath is the package's PropPath in the language of msgs.
 func (msgs Messages) PropPath() string { return msgs.text(textPropPath) }
 
 // PropText says "Text"
 // in the language the app shows under cx.
-func PropText(cx *core.Scope) string { return For(cx).PropText() }
+func PropText(cx *core.Scope) string { return textFor(cx, textPropText) }
 
 // PropText is the package's PropText in the language of msgs.
 func (msgs Messages) PropText() string { return msgs.text(textPropText) }
 
 // PropLabel says "Label"
 // in the language the app shows under cx.
-func PropLabel(cx *core.Scope) string { return For(cx).PropLabel() }
+func PropLabel(cx *core.Scope) string { return textFor(cx, textPropLabel) }
 
 // PropLabel is the package's PropLabel in the language of msgs.
 func (msgs Messages) PropLabel() string { return msgs.text(textPropLabel) }
 
 // PropDevice says "Device"
 // in the language the app shows under cx.
-func PropDevice(cx *core.Scope) string { return For(cx).PropDevice() }
+func PropDevice(cx *core.Scope) string { return textFor(cx, textPropDevice) }
 
 // PropDevice is the package's PropDevice in the language of msgs.
 func (msgs Messages) PropDevice() string { return msgs.text(textPropDevice) }
 
 // PropSize says "Size"
 // in the language the app shows under cx.
-func PropSize(cx *core.Scope) string { return For(cx).PropSize() }
+func PropSize(cx *core.Scope) string { return textFor(cx, textPropSize) }
 
 // PropSize is the package's PropSize in the language of msgs.
 func (msgs Messages) PropSize() string { return msgs.text(textPropSize) }
 
 // PropDirection says "Direction"
 // in the language the app shows under cx.
-func PropDirection(cx *core.Scope) string { return For(cx).PropDirection() }
+func PropDirection(cx *core.Scope) string { return textFor(cx, textPropDirection) }
 
 // PropDirection is the package's PropDirection in the language of msgs.
 func (msgs Messages) PropDirection() string { return msgs.text(textPropDirection) }
 
 // PropStatus says "Status"
 // in the language the app shows under cx.
-func PropStatus(cx *core.Scope) string { return For(cx).PropStatus() }
+func PropStatus(cx *core.Scope) string { return textFor(cx, textPropStatus) }
 
 // PropStatus is the package's PropStatus in the language of msgs.
 func (msgs Messages) PropStatus() string { return msgs.text(textPropStatus) }
 
 // PropClass says "Class"
 // in the language the app shows under cx.
-func PropClass(cx *core.Scope) string { return For(cx).PropClass() }
+func PropClass(cx *core.Scope) string { return textFor(cx, textPropClass) }
 
 // PropClass is the package's PropClass in the language of msgs.
 func (msgs Messages) PropClass() string { return msgs.text(textPropClass) }
 
 // PropKey says "Key"
 // in the language the app shows under cx.
-func PropKey(cx *core.Scope) string { return For(cx).PropKey() }
+func PropKey(cx *core.Scope) string { return textFor(cx, textPropKey) }
 
 // PropKey is the package's PropKey in the language of msgs.
 func (msgs Messages) PropKey() string { return msgs.text(textPropKey) }
 
 // PropSrc says "Source"
 // in the language the app shows under cx.
-func PropSrc(cx *core.Scope) string { return For(cx).PropSrc() }
+func PropSrc(cx *core.Scope) string { return textFor(cx, textPropSrc) }
 
 // PropSrc is the package's PropSrc in the language of msgs.
 func (msgs Messages) PropSrc() string { return msgs.text(textPropSrc) }
 
 // PropIn says "In"
 // in the language the app shows under cx.
-func PropIn(cx *core.Scope) string { return For(cx).PropIn() }
+func PropIn(cx *core.Scope) string { return textFor(cx, textPropIn) }
 
 // PropIn is the package's PropIn in the language of msgs.
 func (msgs Messages) PropIn() string { return msgs.text(textPropIn) }
 
 // PropOutlet says "Outlet"
 // in the language the app shows under cx.
-func PropOutlet(cx *core.Scope) string { return For(cx).PropOutlet() }
+func PropOutlet(cx *core.Scope) string { return textFor(cx, textPropOutlet) }
 
 // PropOutlet is the package's PropOutlet in the language of msgs.
 func (msgs Messages) PropOutlet() string { return msgs.text(textPropOutlet) }
 
 // PropPanel says "Panel"
 // in the language the app shows under cx.
-func PropPanel(cx *core.Scope) string { return For(cx).PropPanel() }
+func PropPanel(cx *core.Scope) string { return textFor(cx, textPropPanel) }
 
 // PropPanel is the package's PropPanel in the language of msgs.
 func (msgs Messages) PropPanel() string { return msgs.text(textPropPanel) }
 
 // PropGlass says "Glass"
 // in the language the app shows under cx.
-func PropGlass(cx *core.Scope) string { return For(cx).PropGlass() }
+func PropGlass(cx *core.Scope) string { return textFor(cx, textPropGlass) }
 
 // PropGlass is the package's PropGlass in the language of msgs.
 func (msgs Messages) PropGlass() string { return msgs.text(textPropGlass) }
 
 // PropMode says "Mode"
 // in the language the app shows under cx.
-func PropMode(cx *core.Scope) string { return For(cx).PropMode() }
+func PropMode(cx *core.Scope) string { return textFor(cx, textPropMode) }
 
 // PropMode is the package's PropMode in the language of msgs.
 func (msgs Messages) PropMode() string { return msgs.text(textPropMode) }
 
 // PropTap says "Tap"
 // in the language the app shows under cx.
-func PropTap(cx *core.Scope) string { return For(cx).PropTap() }
+func PropTap(cx *core.Scope) string { return textFor(cx, textPropTap) }
 
 // PropTap is the package's PropTap in the language of msgs.
 func (msgs Messages) PropTap() string { return msgs.text(textPropTap) }
 
 // PropBackdrop says "Backdrop"
 // in the language the app shows under cx.
-func PropBackdrop(cx *core.Scope) string { return For(cx).PropBackdrop() }
+func PropBackdrop(cx *core.Scope) string { return textFor(cx, textPropBackdrop) }
 
 // PropBackdrop is the package's PropBackdrop in the language of msgs.
 func (msgs Messages) PropBackdrop() string { return msgs.text(textPropBackdrop) }
 
 // PropVariants says "Variants"
 // in the language the app shows under cx.
-func PropVariants(cx *core.Scope) string { return For(cx).PropVariants() }
+func PropVariants(cx *core.Scope) string { return textFor(cx, textPropVariants) }
 
 // PropVariants is the package's PropVariants in the language of msgs.
 func (msgs Messages) PropVariants() string { return msgs.text(textPropVariants) }
 
 // PropComponent says "Component"
 // in the language the app shows under cx.
-func PropComponent(cx *core.Scope) string { return For(cx).PropComponent() }
+func PropComponent(cx *core.Scope) string { return textFor(cx, textPropComponent) }
 
 // PropComponent is the package's PropComponent in the language of msgs.
 func (msgs Messages) PropComponent() string { return msgs.text(textPropComponent) }
 
 // PropIcon says "Icon"
 // in the language the app shows under cx.
-func PropIcon(cx *core.Scope) string { return For(cx).PropIcon() }
+func PropIcon(cx *core.Scope) string { return textFor(cx, textPropIcon) }
 
 // PropIcon is the package's PropIcon in the language of msgs.
 func (msgs Messages) PropIcon() string { return msgs.text(textPropIcon) }
 
 // PropSlot says "Slot"
 // in the language the app shows under cx.
-func PropSlot(cx *core.Scope) string { return For(cx).PropSlot() }
+func PropSlot(cx *core.Scope) string { return textFor(cx, textPropSlot) }
 
 // PropSlot is the package's PropSlot in the language of msgs.
 func (msgs Messages) PropSlot() string { return msgs.text(textPropSlot) }
 
 // DirectionDown says "Top to Bottom"
 // in the language the app shows under cx.
-func DirectionDown(cx *core.Scope) string { return For(cx).DirectionDown() }
+func DirectionDown(cx *core.Scope) string { return textFor(cx, textDirectionDown) }
 
 // DirectionDown is the package's DirectionDown in the language of msgs.
 func (msgs Messages) DirectionDown() string { return msgs.text(textDirectionDown) }

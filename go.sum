@@ -83,6 +83,8 @@ github.com/nsgo-dev/nsgo v0.4.1-nightly.20261201.0.20261202112007-56bd8d3a2e9f h
 github.com/nsgo-dev/nsgo v0.4.1-nightly.20261201.0.20261202112007-56bd8d3a2e9f/go.mod h1:S4K/Has0BI5wIs62DlKmPkSeAwLGcFsYiaxfZCVVB08=
 github.com/nsgo-dev/nsgo v0.5.0 h1:gRD9VV5gO6QC7gZ6JETbzo0E4GD3stZ8AZagPRRPdJo=
 github.com/nsgo-dev/nsgo v0.5.0/go.mod h1:weK7ObZRZGoiy/bZRJuEcVEtz9Za5IJC5/t7jvJ6up0=
+github.com/nsgo-dev/nsgo v0.5.1-nightly.20261207.0.20261208103002-6a8ffb5b83bc h1:3Cg5c0eFn/8AQ0N4Q+cDNimjxiDzhro4B7fp5/uXS8I=
+github.com/nsgo-dev/nsgo v0.5.1-nightly.20261207.0.20261208103002-6a8ffb5b83bc/go.mod h1:UFbd8I9VCnbwPS/Wg1Fd6Iy6Xt9wEmMHeEIh8CbfLIY=
 github.com/oneo-me/nsgo v0.0.0-20261109142343-48361112bf0e h1:eoN4iZyLPrPJhNg+04YkDPdBlgWbDkYNNsjkTQdt/AE=
 github.com/oneo-me/nsgo v0.0.0-20261109142343-48361112bf0e/go.mod h1:F3+8EfWgGWoEN8ZfBfXPhLKKOTNClkj5uUOCa2P36iM=
 github.com/oneo-me/nsgo-agio v0.1.1-0.20261117183144-dd5c9b78d4e0 h1:IpDn2YQdLzY8qjN8nqqMIMGrg99ycg+ckXwoImCrj38=
@@ -95,6 +97,8 @@ github.com/oneo-me/nsgo-agio v0.4.0 h1:blYftN/KR9Msr0T/94eDa7/2aVo/a8BYr3Ur/4LvV
 github.com/oneo-me/nsgo-agio v0.4.0/go.mod h1:0CrNs12neqJ+Fz8WJvVgucWxiLf2vhMtmaa4MgV4Nlc=
 github.com/oneo-me/nsgo-agio v0.4.1-0.20261208094545-ad296678739f h1:jfZmCSicDMGWtsbevapOzCOyOtqoXj9VOuCsp4yrils=
 github.com/oneo-me/nsgo-agio v0.4.1-0.20261208094545-ad296678739f/go.mod h1:0CrNs12neqJ+Fz8WJvVgucWxiLf2vhMtmaa4MgV4Nlc=
+github.com/oneo-me/nsgo-agio v0.4.1-0.20261208103620-ec838cde898f h1:DrlJZTU2mVSRIjwRMOPlvLT9t5Yywe8ztD6ilGibieQ=
+github.com/oneo-me/nsgo-agio v0.4.1-0.20261208103620-ec838cde898f/go.mod h1:jOw/Zi0zFuvdlXKubij/ICrfN2in2IgsGwUacD9npaY=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/segmentio/asm v1.1.3 h1:WM03sfUOENvvKexOLp+pCqgb/WDjsi7EK8gIsICtzhc=
 github.com/segmentio/asm v1.1.3/go.mod h1:Ld3L4ZXGNcSLRg4JBsZ3//1+f/TjYl0Mzen/DQy1EJg=

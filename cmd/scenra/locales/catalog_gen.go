@@ -33,6 +33,8 @@ func In(locale string) Messages { return Messages{lang: Catalog.Match(locale)} }
 // For returns the messages in the language the app shows under cx
 // (i18n.Language), their times as the user reads them; a binding that
 // says them follows both as they change.
+//
+//go:noinline
 func For(cx *core.Scope) Messages {
 	msgs := In(i18n.Language(cx))
 	msgs.hc = cx.Env().LocaleSettings().HourCycle
@@ -40,8 +42,8 @@ func For(cx *core.Scope) Messages {
 }
 
 // Parameters names the parameters of each message that has some, by
-// its method, for the TSX declarations of the messages
-// (tsx.RegisterMessages).
+// its method, for code that calls the messages by name, such as a
+// binding that declares them to another language.
 var Parameters = map[string][]string{
 	"NamingFailed": {"error_"},
 }
@@ -146,169 +148,19 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts(""+
-	"Scenra"+
-	"File"+
-	"Edit"+
-	"View"+
-	"Undo Change"+
-	"Redo Change"+
-	"Home"+
-	"Recent"+
-	"The folders you open show here, each with one of its designs."+
-	"Remove from Recent"+
-	"Check for Updates…"+
-	"Close Tab"+
-	"Tabs"+
-	"Settings"+
-	"General"+
-	"Language"+
-	"Follow system"+
-	"Theme"+
-	"Follow system"+
-	"Light"+
-	"Dark"+
-	"English"+
-	"Conversation titles"+
-	"Titles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line."+
-	"Base URL"+
-	"API key"+
-	"Optional for local servers"+
-	"Model"+
-	"Off when empty"+
-	"Reasoning effort"+
-	"Model default"+
-	"Off"+
-	"Low"+
-	"Medium"+
-	"High"+
-	"Max"+
-	"Statistics"+
-	"Send usage statistics"+
-	"Sends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.",
+var textsEn = i18n.NewTexts("ScenraFileEditViewUndo ChangeRedo ChangeHomeRecentThe folders you open show here, each with one of its designs.Remove from RecentCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.",
 	[]uint16{
-		6,
-		4,
-		4,
-		4,
-		11,
-		11,
-		4,
-		6,
-		61,
-		18,
-		20,
-		9,
-		4,
-		8,
-		7,
-		8,
-		13,
-		5,
-		13,
-		5,
-		4,
-		7,
-		19,
-		131,
-		8,
-		7,
-		26,
-		5,
-		14,
-		16,
-		13,
-		3,
-		3,
-		6,
-		4,
-		3,
-		10,
-		21,
-		112,
+		6, 4, 4, 4, 11, 11, 4, 6, 61, 18, 20, 9, 4, 8, 7, 8,
+		13, 5, 13, 5, 4, 7, 19, 131, 8, 7, 26, 5, 14, 16, 13, 3,
+		3, 6, 4, 3, 10, 21, 112,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts(""+
-	"Scenra"+
-	"文件"+
-	"编辑"+
-	"显示"+
-	"撤销更改"+
-	"重做更改"+
-	"首页"+
-	"最近"+
-	"打开过的文件夹会显示在这里，各以其中一个设计为封面。"+
-	"从最近中移除"+
-	"检查更新…"+
-	"关闭标签页"+
-	"标签页"+
-	"设置"+
-	"通用"+
-	"语言"+
-	"跟随系统"+
-	"主题"+
-	"跟随系统"+
-	"浅色"+
-	"深色"+
-	"简体中文"+
-	"对话命名"+
-	"用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。"+
-	"Base URL"+
-	"API Key"+
-	"本地服务可留空"+
-	"模型"+
-	"留空则不启用"+
-	"推理强度"+
-	"模型默认"+
-	"关闭"+
-	"低"+
-	"中"+
-	"高"+
-	"最高"+
-	"统计"+
-	"发送使用统计"+
-	"发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。",
+var textsZhHans = i18n.NewTexts("Scenra文件编辑显示撤销更改重做更改首页最近打开过的文件夹会显示在这里，各以其中一个设计为封面。从最近中移除检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。",
 	[]uint16{
-		6,
-		6,
-		6,
-		6,
-		12,
-		12,
-		6,
-		6,
-		78,
-		18,
-		15,
-		15,
-		9,
-		6,
-		6,
-		6,
-		12,
-		6,
-		12,
-		6,
-		6,
-		12,
-		12,
-		113,
-		8,
-		7,
-		21,
-		6,
-		18,
-		12,
-		12,
-		6,
-		3,
-		3,
-		3,
-		6,
-		6,
-		18,
-		103,
+		6, 6, 6, 6, 12, 12, 6, 6, 78, 18, 15, 15, 9, 6, 6, 6,
+		12, 6, 12, 6, 6, 12, 12, 113, 8, 7, 21, 6, 18, 12, 12, 6,
+		3, 3, 3, 6, 6, 18, 103,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -329,6 +181,8 @@ var suppliedTexts = map[string]*[numTexts]string{}
 
 // text says the message without arguments at i in the language of msgs,
 // else of the languages it falls back to, else of the source.
+//
+//go:noinline
 func (msgs Messages) text(i int) string {
 	if i18n.IsPseudo(msgs.lang) {
 		return i18n.Pseudo(msgs.lang, textsEn.At(i))
@@ -346,6 +200,14 @@ func (msgs Messages) text(i int) string {
 			}
 		}
 	}
+}
+
+// textFor says the message without arguments at i in the language the app
+// shows under cx.
+//
+//go:noinline
+func textFor(cx *core.Scope, i int) string {
+	return In(i18n.Language(cx)).text(i)
 }
 
 // Supply adds the messages t has in lang to the catalog, over its own.
@@ -385,112 +247,112 @@ func (msgs Messages) arg(s string) string {
 // in the language the app shows under cx.
 //
 // The app's name.
-func AppName(cx *core.Scope) string { return For(cx).AppName() }
+func AppName(cx *core.Scope) string { return textFor(cx, textAppName) }
 
 // AppName is the package's AppName in the language of msgs.
 func (msgs Messages) AppName() string { return msgs.text(textAppName) }
 
 // FileMenu says "File"
 // in the language the app shows under cx.
-func FileMenu(cx *core.Scope) string { return For(cx).FileMenu() }
+func FileMenu(cx *core.Scope) string { return textFor(cx, textFileMenu) }
 
 // FileMenu is the package's FileMenu in the language of msgs.
 func (msgs Messages) FileMenu() string { return msgs.text(textFileMenu) }
 
 // EditMenu says "Edit"
 // in the language the app shows under cx.
-func EditMenu(cx *core.Scope) string { return For(cx).EditMenu() }
+func EditMenu(cx *core.Scope) string { return textFor(cx, textEditMenu) }
 
 // EditMenu is the package's EditMenu in the language of msgs.
 func (msgs Messages) EditMenu() string { return msgs.text(textEditMenu) }
 
 // ViewMenu says "View"
 // in the language the app shows under cx.
-func ViewMenu(cx *core.Scope) string { return For(cx).ViewMenu() }
+func ViewMenu(cx *core.Scope) string { return textFor(cx, textViewMenu) }
 
 // ViewMenu is the package's ViewMenu in the language of msgs.
 func (msgs Messages) ViewMenu() string { return msgs.text(textViewMenu) }
 
 // UndoChange says "Undo Change"
 // in the language the app shows under cx.
-func UndoChange(cx *core.Scope) string { return For(cx).UndoChange() }
+func UndoChange(cx *core.Scope) string { return textFor(cx, textUndoChange) }
 
 // UndoChange is the package's UndoChange in the language of msgs.
 func (msgs Messages) UndoChange() string { return msgs.text(textUndoChange) }
 
 // RedoChange says "Redo Change"
 // in the language the app shows under cx.
-func RedoChange(cx *core.Scope) string { return For(cx).RedoChange() }
+func RedoChange(cx *core.Scope) string { return textFor(cx, textRedoChange) }
 
 // RedoChange is the package's RedoChange in the language of msgs.
 func (msgs Messages) RedoChange() string { return msgs.text(textRedoChange) }
 
 // Home says "Home"
 // in the language the app shows under cx.
-func Home(cx *core.Scope) string { return For(cx).Home() }
+func Home(cx *core.Scope) string { return textFor(cx, textHome) }
 
 // Home is the package's Home in the language of msgs.
 func (msgs Messages) Home() string { return msgs.text(textHome) }
 
 // Recent says "Recent"
 // in the language the app shows under cx.
-func Recent(cx *core.Scope) string { return For(cx).Recent() }
+func Recent(cx *core.Scope) string { return textFor(cx, textRecent) }
 
 // Recent is the package's Recent in the language of msgs.
 func (msgs Messages) Recent() string { return msgs.text(textRecent) }
 
 // RecentEmpty says "The folders you open show here, each with one of its designs."
 // in the language the app shows under cx.
-func RecentEmpty(cx *core.Scope) string { return For(cx).RecentEmpty() }
+func RecentEmpty(cx *core.Scope) string { return textFor(cx, textRecentEmpty) }
 
 // RecentEmpty is the package's RecentEmpty in the language of msgs.
 func (msgs Messages) RecentEmpty() string { return msgs.text(textRecentEmpty) }
 
 // RemoveRecent says "Remove from Recent"
 // in the language the app shows under cx.
-func RemoveRecent(cx *core.Scope) string { return For(cx).RemoveRecent() }
+func RemoveRecent(cx *core.Scope) string { return textFor(cx, textRemoveRecent) }
 
 // RemoveRecent is the package's RemoveRecent in the language of msgs.
 func (msgs Messages) RemoveRecent() string { return msgs.text(textRemoveRecent) }
 
 // CheckForUpdates says "Check for Updates…"
 // in the language the app shows under cx.
-func CheckForUpdates(cx *core.Scope) string { return For(cx).CheckForUpdates() }
+func CheckForUpdates(cx *core.Scope) string { return textFor(cx, textCheckForUpdates) }
 
 // CheckForUpdates is the package's CheckForUpdates in the language of msgs.
 func (msgs Messages) CheckForUpdates() string { return msgs.text(textCheckForUpdates) }
 
 // CloseTab says "Close Tab"
 // in the language the app shows under cx.
-func CloseTab(cx *core.Scope) string { return For(cx).CloseTab() }
+func CloseTab(cx *core.Scope) string { return textFor(cx, textCloseTab) }
 
 // CloseTab is the package's CloseTab in the language of msgs.
 func (msgs Messages) CloseTab() string { return msgs.text(textCloseTab) }
 
 // Tabs says "Tabs"
 // in the language the app shows under cx.
-func Tabs(cx *core.Scope) string { return For(cx).Tabs() }
+func Tabs(cx *core.Scope) string { return textFor(cx, textTabs) }
 
 // Tabs is the package's Tabs in the language of msgs.
 func (msgs Messages) Tabs() string { return msgs.text(textTabs) }
 
 // SettingsTitle says "Settings"
 // in the language the app shows under cx.
-func SettingsTitle(cx *core.Scope) string { return For(cx).SettingsTitle() }
+func SettingsTitle(cx *core.Scope) string { return textFor(cx, textSettingsTitle) }
 
 // SettingsTitle is the package's SettingsTitle in the language of msgs.
 func (msgs Messages) SettingsTitle() string { return msgs.text(textSettingsTitle) }
 
 // SettingsGeneral says "General"
 // in the language the app shows under cx.
-func SettingsGeneral(cx *core.Scope) string { return For(cx).SettingsGeneral() }
+func SettingsGeneral(cx *core.Scope) string { return textFor(cx, textSettingsGeneral) }
 
 // SettingsGeneral is the package's SettingsGeneral in the language of msgs.
 func (msgs Messages) SettingsGeneral() string { return msgs.text(textSettingsGeneral) }
 
 // LanguageSection says "Language"
 // in the language the app shows under cx.
-func LanguageSection(cx *core.Scope) string { return For(cx).LanguageSection() }
+func LanguageSection(cx *core.Scope) string { return textFor(cx, textLanguageSection) }
 
 // LanguageSection is the package's LanguageSection in the language of msgs.
 func (msgs Messages) LanguageSection() string { return msgs.text(textLanguageSection) }
@@ -499,14 +361,14 @@ func (msgs Messages) LanguageSection() string { return msgs.text(textLanguageSec
 // in the language the app shows under cx.
 //
 // The language setting's choice that follows the system's language.
-func LanguageSystem(cx *core.Scope) string { return For(cx).LanguageSystem() }
+func LanguageSystem(cx *core.Scope) string { return textFor(cx, textLanguageSystem) }
 
 // LanguageSystem is the package's LanguageSystem in the language of msgs.
 func (msgs Messages) LanguageSystem() string { return msgs.text(textLanguageSystem) }
 
 // Theme says "Theme"
 // in the language the app shows under cx.
-func Theme(cx *core.Scope) string { return For(cx).Theme() }
+func Theme(cx *core.Scope) string { return textFor(cx, textTheme) }
 
 // Theme is the package's Theme in the language of msgs.
 func (msgs Messages) Theme() string { return msgs.text(textTheme) }
@@ -515,21 +377,21 @@ func (msgs Messages) Theme() string { return msgs.text(textTheme) }
 // in the language the app shows under cx.
 //
 // The theme setting's choice that follows the system's appearance.
-func ThemeSystem(cx *core.Scope) string { return For(cx).ThemeSystem() }
+func ThemeSystem(cx *core.Scope) string { return textFor(cx, textThemeSystem) }
 
 // ThemeSystem is the package's ThemeSystem in the language of msgs.
 func (msgs Messages) ThemeSystem() string { return msgs.text(textThemeSystem) }
 
 // ThemeLight says "Light"
 // in the language the app shows under cx.
-func ThemeLight(cx *core.Scope) string { return For(cx).ThemeLight() }
+func ThemeLight(cx *core.Scope) string { return textFor(cx, textThemeLight) }
 
 // ThemeLight is the package's ThemeLight in the language of msgs.
 func (msgs Messages) ThemeLight() string { return msgs.text(textThemeLight) }
 
 // ThemeDark says "Dark"
 // in the language the app shows under cx.
-func ThemeDark(cx *core.Scope) string { return For(cx).ThemeDark() }
+func ThemeDark(cx *core.Scope) string { return textFor(cx, textThemeDark) }
 
 // ThemeDark is the package's ThemeDark in the language of msgs.
 func (msgs Messages) ThemeDark() string { return msgs.text(textThemeDark) }
@@ -538,105 +400,105 @@ func (msgs Messages) ThemeDark() string { return msgs.text(textThemeDark) }
 // in the language the app shows under cx.
 //
 // This language's name in itself, as the language setting lists it.
-func LanguageName(cx *core.Scope) string { return For(cx).LanguageName() }
+func LanguageName(cx *core.Scope) string { return textFor(cx, textLanguageName) }
 
 // LanguageName is the package's LanguageName in the language of msgs.
 func (msgs Messages) LanguageName() string { return msgs.text(textLanguageName) }
 
 // NamingSection says "Conversation titles"
 // in the language the app shows under cx.
-func NamingSection(cx *core.Scope) string { return For(cx).NamingSection() }
+func NamingSection(cx *core.Scope) string { return textFor(cx, textNamingSection) }
 
 // NamingSection is the package's NamingSection in the language of msgs.
 func (msgs Messages) NamingSection() string { return msgs.text(textNamingSection) }
 
 // NamingDetail says "Titles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line."
 // in the language the app shows under cx.
-func NamingDetail(cx *core.Scope) string { return For(cx).NamingDetail() }
+func NamingDetail(cx *core.Scope) string { return textFor(cx, textNamingDetail) }
 
 // NamingDetail is the package's NamingDetail in the language of msgs.
 func (msgs Messages) NamingDetail() string { return msgs.text(textNamingDetail) }
 
 // NamingURL says "Base URL"
 // in the language the app shows under cx.
-func NamingURL(cx *core.Scope) string { return For(cx).NamingURL() }
+func NamingURL(cx *core.Scope) string { return textFor(cx, textNamingURL) }
 
 // NamingURL is the package's NamingURL in the language of msgs.
 func (msgs Messages) NamingURL() string { return msgs.text(textNamingURL) }
 
 // NamingKey says "API key"
 // in the language the app shows under cx.
-func NamingKey(cx *core.Scope) string { return For(cx).NamingKey() }
+func NamingKey(cx *core.Scope) string { return textFor(cx, textNamingKey) }
 
 // NamingKey is the package's NamingKey in the language of msgs.
 func (msgs Messages) NamingKey() string { return msgs.text(textNamingKey) }
 
 // NamingKeyPlaceholder says "Optional for local servers"
 // in the language the app shows under cx.
-func NamingKeyPlaceholder(cx *core.Scope) string { return For(cx).NamingKeyPlaceholder() }
+func NamingKeyPlaceholder(cx *core.Scope) string { return textFor(cx, textNamingKeyPlaceholder) }
 
 // NamingKeyPlaceholder is the package's NamingKeyPlaceholder in the language of msgs.
 func (msgs Messages) NamingKeyPlaceholder() string { return msgs.text(textNamingKeyPlaceholder) }
 
 // NamingModel says "Model"
 // in the language the app shows under cx.
-func NamingModel(cx *core.Scope) string { return For(cx).NamingModel() }
+func NamingModel(cx *core.Scope) string { return textFor(cx, textNamingModel) }
 
 // NamingModel is the package's NamingModel in the language of msgs.
 func (msgs Messages) NamingModel() string { return msgs.text(textNamingModel) }
 
 // NamingModelPlaceholder says "Off when empty"
 // in the language the app shows under cx.
-func NamingModelPlaceholder(cx *core.Scope) string { return For(cx).NamingModelPlaceholder() }
+func NamingModelPlaceholder(cx *core.Scope) string { return textFor(cx, textNamingModelPlaceholder) }
 
 // NamingModelPlaceholder is the package's NamingModelPlaceholder in the language of msgs.
 func (msgs Messages) NamingModelPlaceholder() string { return msgs.text(textNamingModelPlaceholder) }
 
 // NamingEffort says "Reasoning effort"
 // in the language the app shows under cx.
-func NamingEffort(cx *core.Scope) string { return For(cx).NamingEffort() }
+func NamingEffort(cx *core.Scope) string { return textFor(cx, textNamingEffort) }
 
 // NamingEffort is the package's NamingEffort in the language of msgs.
 func (msgs Messages) NamingEffort() string { return msgs.text(textNamingEffort) }
 
 // NamingEffortDefault says "Model default"
 // in the language the app shows under cx.
-func NamingEffortDefault(cx *core.Scope) string { return For(cx).NamingEffortDefault() }
+func NamingEffortDefault(cx *core.Scope) string { return textFor(cx, textNamingEffortDefault) }
 
 // NamingEffortDefault is the package's NamingEffortDefault in the language of msgs.
 func (msgs Messages) NamingEffortDefault() string { return msgs.text(textNamingEffortDefault) }
 
 // NamingEffortOff says "Off"
 // in the language the app shows under cx.
-func NamingEffortOff(cx *core.Scope) string { return For(cx).NamingEffortOff() }
+func NamingEffortOff(cx *core.Scope) string { return textFor(cx, textNamingEffortOff) }
 
 // NamingEffortOff is the package's NamingEffortOff in the language of msgs.
 func (msgs Messages) NamingEffortOff() string { return msgs.text(textNamingEffortOff) }
 
 // NamingEffortLow says "Low"
 // in the language the app shows under cx.
-func NamingEffortLow(cx *core.Scope) string { return For(cx).NamingEffortLow() }
+func NamingEffortLow(cx *core.Scope) string { return textFor(cx, textNamingEffortLow) }
 
 // NamingEffortLow is the package's NamingEffortLow in the language of msgs.
 func (msgs Messages) NamingEffortLow() string { return msgs.text(textNamingEffortLow) }
 
 // NamingEffortMedium says "Medium"
 // in the language the app shows under cx.
-func NamingEffortMedium(cx *core.Scope) string { return For(cx).NamingEffortMedium() }
+func NamingEffortMedium(cx *core.Scope) string { return textFor(cx, textNamingEffortMedium) }
 
 // NamingEffortMedium is the package's NamingEffortMedium in the language of msgs.
 func (msgs Messages) NamingEffortMedium() string { return msgs.text(textNamingEffortMedium) }
 
 // NamingEffortHigh says "High"
 // in the language the app shows under cx.
-func NamingEffortHigh(cx *core.Scope) string { return For(cx).NamingEffortHigh() }
+func NamingEffortHigh(cx *core.Scope) string { return textFor(cx, textNamingEffortHigh) }
 
 // NamingEffortHigh is the package's NamingEffortHigh in the language of msgs.
 func (msgs Messages) NamingEffortHigh() string { return msgs.text(textNamingEffortHigh) }
 
 // NamingEffortMax says "Max"
 // in the language the app shows under cx.
-func NamingEffortMax(cx *core.Scope) string { return For(cx).NamingEffortMax() }
+func NamingEffortMax(cx *core.Scope) string { return textFor(cx, textNamingEffortMax) }
 
 // NamingEffortMax is the package's NamingEffortMax in the language of msgs.
 func (msgs Messages) NamingEffortMax() string { return msgs.text(textNamingEffortMax) }
@@ -667,21 +529,21 @@ func (msgs Messages) NamingFailed(error_ string) string {
 
 // StatsSection says "Statistics"
 // in the language the app shows under cx.
-func StatsSection(cx *core.Scope) string { return For(cx).StatsSection() }
+func StatsSection(cx *core.Scope) string { return textFor(cx, textStatsSection) }
 
 // StatsSection is the package's StatsSection in the language of msgs.
 func (msgs Messages) StatsSection() string { return msgs.text(textStatsSection) }
 
 // StatsSend says "Send usage statistics"
 // in the language the app shows under cx.
-func StatsSend(cx *core.Scope) string { return For(cx).StatsSend() }
+func StatsSend(cx *core.Scope) string { return textFor(cx, textStatsSend) }
 
 // StatsSend is the package's StatsSend in the language of msgs.
 func (msgs Messages) StatsSend() string { return msgs.text(textStatsSend) }
 
 // StatsDetail says "Sends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra."
 // in the language the app shows under cx.
-func StatsDetail(cx *core.Scope) string { return For(cx).StatsDetail() }
+func StatsDetail(cx *core.Scope) string { return textFor(cx, textStatsDetail) }
 
 // StatsDetail is the package's StatsDetail in the language of msgs.
 func (msgs Messages) StatsDetail() string { return msgs.text(textStatsDetail) }

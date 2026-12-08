@@ -50,11 +50,27 @@ func writeFlow(t *testing.T, name, text string) string {
 
 // openPath opens the folder or file at path in e.
 func openPath(t *testing.T, app *nsgotest.App, e *Editor, path string) {
+	t.Helper()
+	var prevFolder, newFolder string
+	var before int
 	app.Post(func() {
+		prevFolder = e.folder.GetUntracked()
+		e.mu.Lock()
+		before = e.scans
+		e.mu.Unlock()
 		if err := e.OpenPath(path); err != nil {
 			t.Error(err)
 		}
+		newFolder = e.folder.GetUntracked()
 	})
+	app.Settle()
+	if newFolder != "" && newFolder != prevFolder {
+		app.WaitUntil(5*time.Second, func() bool {
+			e.mu.Lock()
+			defer e.mu.Unlock()
+			return e.scans > before
+		})
+	}
 	// What can be tapped glows a moment, which a step would otherwise
 	// wait out with the clock.
 	app.Advance(2 * time.Second)
@@ -1218,6 +1234,7 @@ func TestTheHostHearsSecondaryClicksOnElementsAndNodes(t *testing.T) {
 		t.Fatalf("the click selected %q", got)
 	}
 
+	app.WaitFor("id:tab-flows", time.Second)
 	app.Press("id:tab-flows")
 	app.Press("id:files >> label:pay")
 	app.WaitFor("flow >> label:Charge card", time.Second)

@@ -608,6 +608,9 @@ func (e *Editor) scannedFiles(dir, sub, root string, files []entry, nested []str
 		e.assets.Set(pics)
 		e.changes.Set(diffs)
 	})
+	e.mu.Lock()
+	e.scans++
+	e.mu.Unlock()
 	if first || !e.a.busy() {
 		return
 	}
