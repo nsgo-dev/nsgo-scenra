@@ -859,8 +859,6 @@ var (
 	codeBuddySVG []byte
 	//go:embed agenticons/xai.svg
 	xaiSVG []byte
-	//go:embed agenticons/cursor.svg
-	cursorSVG []byte
 	//go:embed agenticons/opencode.svg
 	openCodeSVG []byte
 	//go:embed agenticons/antigravity.svg
@@ -873,7 +871,6 @@ var (
 	claudeIcon      = lazySVG(claudeSVG)
 	codeBuddyIcon   = lazySVG(codeBuddySVG)
 	xaiIcon         = lazySVG(xaiSVG)
-	cursorIcon      = lazySVG(cursorSVG)
 	openCodeIcon    = lazySVG(openCodeSVG)
 	antigravityIcon = lazySVG(antigravitySVG)
 	kiroIcon        = lazySVG(kiroSVG)
@@ -888,8 +885,6 @@ func toolIcon(tool agent.Tool) func() *core.SVG {
 		return codexIcon
 	case agent.Claude:
 		return claudeIcon
-	case agent.Cursor:
-		return cursorIcon
 	case agent.OpenCode:
 		return openCodeIcon
 	case agent.Grok:

@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/nsgo-dev/nsgo v0.5.0
-	github.com/oneo-me/nsgo-agio v0.4.0
+	github.com/oneo-me/nsgo-agio v0.4.1-0.20261208094545-ad296678739f
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/text v0.44.0
 )
