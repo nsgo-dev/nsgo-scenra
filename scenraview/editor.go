@@ -5,9 +5,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -175,6 +177,9 @@ type Editor struct {
 	// Window's panels, reaches into it from its edges: its canvases draw
 	// under them but lay out and fit clear of them.
 	insets *core.Signal[core.Edges]
+	// sidebarWidth, inspectorWidth and layersHeight are the resizable panel
+	// dimensions, kept under the Remember prefix.
+	sidebarWidth, inspectorWidth, layersHeight *core.Signal[core.Points]
 	// outlinesHidden hides the dashed line marking a component's bounds,
 	// kept under the Remember prefix.
 	outlinesHidden *core.Signal[bool]
@@ -207,7 +212,7 @@ func New(cx *core.Scope, opts Options) *Editor {
 		parts: core.NewSignalFunc(cx, components(nil), sameComponents), designs: core.NewSignalFunc(cx, designs(nil), sameDesigns), assets: core.NewSignalFunc(cx, assets(nil), sameAssets),
 		changes: core.NewSignalFunc(cx, changes(nil), sameChanges),
 		active:  core.NewSignal[*document](cx, nil),
-		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), rescan: make(chan struct{}, 1),
+		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), sidebarWidth: core.NewSignal(cx, core.Points(sidebarWidth)), inspectorWidth: core.NewSignal(cx, core.Points(inspectorWidth)), layersHeight: core.NewSignal(cx, core.Points(layersHeight)), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), rescan: make(chan struct{}, 1),
 		focus: core.NewSignal(cx, focusing{}), page: core.NewSignal(cx, ""), probe: core.NewSignal[*probe](cx, nil)}
 	e.blank = e.newDocument(flowfile.File{}, "")
 	e.a = newAssistant(cx, e)
@@ -222,6 +227,9 @@ func New(cx *core.Scope, opts Options) *Editor {
 			e.remember(opts.Remember+".folder", opts.Remember+".file")
 		}
 		e.rememberOutlines(opts.Remember + ".outlines")
+		e.restoreSize(opts.Remember+".sidebarWidth", e.sidebarWidth, sidebarMinWidth, sidebarMaxWidth)
+		e.restoreSize(opts.Remember+".inspectorWidth", e.inspectorWidth, inspectorMinWidth, inspectorMaxWidth)
+		e.restoreSize(opts.Remember+".layersHeight", e.layersHeight, layersMinHeight, layersMaxHeight)
 	}
 	if opts.Folder != "" {
 		e.setFolder(opts.Folder)
@@ -280,6 +288,48 @@ func (e *Editor) rememberOutlines(key string) {
 			return true
 		})
 	})
+}
+
+func clampSize(v, minV, maxV core.Points) core.Points {
+	v = core.Points(math.Round(float64(v)))
+	return min(max(v, minV), maxV)
+}
+
+// restoreSize loads a remembered panel dimension from storage into sig.
+func (e *Editor) restoreSize(key string, sig *core.Signal[core.Points], minV, maxV core.Points) {
+	v, ok := e.cx.Storage().GetItem(key)
+	if !ok || v == "" {
+		return
+	}
+	n, err := strconv.ParseFloat(v, 64)
+	if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
+		return
+	}
+	sig.Set(clampSize(core.Points(n), minV, maxV))
+}
+
+func (e *Editor) setSidebarWidth(w core.Points, save bool) {
+	w = clampSize(w, sidebarMinWidth, sidebarMaxWidth)
+	e.sidebarWidth.Set(w)
+	if save && e.opts.Remember != "" {
+		e.cx.Storage().SetItem(e.opts.Remember+".sidebarWidth", strconv.Itoa(int(w)))
+	}
+}
+
+func (e *Editor) setInspectorWidth(w core.Points, save bool) {
+	w = clampSize(w, inspectorMinWidth, inspectorMaxWidth)
+	e.inspectorWidth.Set(w)
+	if save && e.opts.Remember != "" {
+		e.cx.Storage().SetItem(e.opts.Remember+".inspectorWidth", strconv.Itoa(int(w)))
+	}
+}
+
+func (e *Editor) setLayersHeight(h core.Points, save bool) {
+	h = clampSize(h, layersMinHeight, layersMaxHeight)
+	e.layersHeight.Set(h)
+	if save && e.opts.Remember != "" {
+		e.cx.Storage().SetItem(e.opts.Remember+".layersHeight", strconv.Itoa(int(h)))
+	}
 }
 
 // Toaster shows the editor's messages.

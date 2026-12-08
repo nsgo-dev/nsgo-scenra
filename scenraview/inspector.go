@@ -9,7 +9,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
@@ -21,7 +23,14 @@ import (
 
 const (
 	inspectorWidth                = 280
+	inspectorMinWidth core.Points = 220
+	inspectorMaxWidth core.Points = 520
 	layersHeight      core.Points = 260
+	layersMinHeight   core.Points = 120
+	layersMaxHeight   core.Points = 640
+	propsMinHeight    core.Points = 120
+	layerIndent       core.Points = 10
+	layerChevronSize  core.Points = 14
 	remarkInputHeight core.Points = 84
 	svgPreviewHeight  core.Points = 88
 
@@ -203,7 +212,7 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		})
 	})
 
-	roots := func() []any {
+	roots := func() []string {
 		if !hasDoc() {
 			return nil
 		}
@@ -211,13 +220,13 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		if f.Kind == flowfile.Chart {
 			if len(f.Flows) == 1 {
 				nodes := f.Flows[0].Nodes
-				out := make([]any, len(nodes))
+				out := make([]string, len(nodes))
 				for j, n := range nodes {
 					out[j] = nodeKey(0, n.ID)
 				}
 				return out
 			}
-			out := make([]any, len(f.Flows))
+			out := make([]string, len(f.Flows))
 			for i := range f.Flows {
 				out[i] = flowLayerKey(i)
 			}
@@ -225,29 +234,28 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		}
 		if len(f.Screens) == 1 {
 			els := f.Screens[0].UI
-			out := make([]any, len(els))
+			out := make([]string, len(els))
 			for j := range els {
 				out[j] = elementKey(0, strconv.Itoa(j))
 			}
 			return out
 		}
-		out := make([]any, len(f.Screens))
+		out := make([]string, len(f.Screens))
 		for i := range f.Screens {
 			out[i] = screenLayerKey(i)
 		}
 		return out
 	}
 
-	children := func(raw any) []any {
-		key, ok := raw.(string)
-		if !ok || !hasDoc() {
+	children := func(key string) []string {
+		if !hasDoc() {
 			return nil
 		}
 		f := e.cur().doc.Get()
 		if f.Kind == flowfile.Chart {
 			if i, ok := parseFlowLayer(key); ok && i < len(f.Flows) {
 				nodes := f.Flows[i].Nodes
-				out := make([]any, len(nodes))
+				out := make([]string, len(nodes))
 				for j, n := range nodes {
 					out[j] = nodeKey(i, n.ID)
 				}
@@ -257,7 +265,7 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		}
 		if i, ok := parseScreenLayer(key); ok && i < len(f.Screens) {
 			els := f.Screens[i].UI
-			out := make([]any, len(els))
+			out := make([]string, len(els))
 			for j := range els {
 				out[j] = elementKey(i, strconv.Itoa(j))
 			}
@@ -265,7 +273,7 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		}
 		if screen, path, ok := splitKey(key); ok && screen < len(f.Screens) {
 			if el, ok := flowfile.ElementAt(f.Screens[screen].UI, path); ok && len(el.Children) > 0 {
-				out := make([]any, len(el.Children))
+				out := make([]string, len(el.Children))
 				for j := range el.Children {
 					out[j] = elementKey(screen, path+"."+strconv.Itoa(j))
 				}
@@ -275,17 +283,15 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		return nil
 	}
 
-	labelOf := func(raw any) string {
-		key, ok := raw.(string)
-		if !ok || !hasDoc() {
+	labelOf := func(key string) string {
+		if !hasDoc() {
 			return ""
 		}
 		return layerLabel(e.cur().doc.Get(), e.assets.Get(), i18n.Language(cx), key, tr)
 	}
 
-	iconOf := func(raw any) (func() *core.SVG, func() core.Color) {
-		key, ok := raw.(string)
-		if !ok || !hasDoc() {
+	iconOf := func(key string) (func() *core.SVG, func() core.Color) {
+		if !hasDoc() {
 			return lucide.Square, colors.Muted
 		}
 		return layerIcon(e.cur().doc.Get(), key, colors)
@@ -304,54 +310,145 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		}}
 	}
 
-	layersTree := ui.Tree{
+	setExpanded := func(key string, open bool) {
+		next := maps.Clone(collapsed.GetUntracked())
+		if next == nil {
+			next = map[string]bool{}
+		}
+		if open {
+			delete(next, key)
+		} else {
+			next[key] = true
+		}
+		collapsed.Set(next)
+	}
+
+	var expandedIDs []string
+	var buildItems func(keys []string) []base.TreeItem
+	buildItems = func(keys []string) []base.TreeItem {
+		out := make([]base.TreeItem, 0, len(keys))
+		for _, key := range keys {
+			item := base.TreeItem{ID: key, Label: labelOf(key)}
+			if kids := children(key); len(kids) > 0 {
+				if !collapsed.Get()[key] {
+					expandedIDs = append(expandedIDs, key)
+					item.Children = buildItems(kids)
+				} else {
+					item.Children = []base.TreeItem{{ID: key + "\x00"}}
+				}
+			}
+			out = append(out, item)
+		}
+		return out
+	}
+	walked := core.NewMemoFunc(cx, func() []base.TreeItem {
+		expandedIDs = nil
+		return buildItems(roots())
+	}, func(a, b []base.TreeItem) bool { return false })
+
+	rowSurface := core.Style{
+		Direction: core.Row, AlignItems: core.AlignCenter,
+		MinHeight: core.Pt(ui.RowHeight - 8), Padding: core.Symmetric(0, 4),
+		CornerRadius: ui.RadiusControl, MinWidth: core.Pt(0), Cursor: core.CursorDefault,
+	}
+	layersTree := base.Tree{
 		TestID:        "layers",
 		Label:         tr.Layers(),
-		ToggleLabel:   tr.Expand(),
 		EstimatedSize: 28,
-		Style:         ui.FillRest,
-		Selection:     treeSel,
-		Roots:         roots,
-		Children:      children,
-		Expanded: func(raw any) bool {
-			key, _ := raw.(string)
-			return !collapsed.Get()[key]
+		Items:         walked.Get,
+		Expanded: func() []string {
+			walked.Get()
+			return expandedIDs
 		},
-		OnExpand: func(raw any, open bool) {
-			key, ok := raw.(string)
-			if !ok {
-				return
+		Selected: func() *string {
+			if key, ok := treeSel.Cursor().(string); ok {
+				return &key
 			}
-			next := maps.Clone(collapsed.GetUntracked())
-			if next == nil {
-				next = map[string]bool{}
-			}
-			if open {
-				delete(next, key)
-			} else {
-				next[key] = true
-			}
-			collapsed.Set(next)
+			return nil
 		},
-		RowLabel: labelOf,
-		Empty:    emptyNote(tr.LayersEmpty(), "layers-empty"),
-		Row: func(cx *core.Scope, item ui.TreeItem) core.Node {
-			return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
+		OnSelectedChange: func(id string) { treeSel.Set(id) },
+		OnExpand:         func(id string) { setExpanded(id, true) },
+		OnCollapse:       func(id string) { setExpanded(id, false) },
+		Empty:            emptyNote(tr.LayersEmpty(), "layers-empty"),
+		Style:            core.Style{MinHeight: core.Pt(0), CornerRadius: ui.RadiusControl}.Merge(ui.FillRest),
+		StyleFunc:        func() core.Style { return core.Style{FocusVisible: ui.FocusRing(cx, 2)} },
+		ListStyle:        core.Style{Padding: core.All(4)},
+		ItemStyle:        core.Style{CornerRadius: ui.RadiusControl, MinWidth: core.Pt(0)},
+		ItemStyleFunc:    func() core.Style { return core.Style{FocusVisible: ui.FocusRing(cx, -2)} },
+		Row: func(cx *core.Scope, r base.TreeRow) core.Node {
+			key := func() string { return r.Entry().ID }
+			chevron := base.Button{
+				Label:                       tr.Expand(),
+				NoFocus:                     true,
+				Expanded:                    r.Expanded,
+				AccessibilityElementsHidden: func() bool { return !r.Entry().Folder },
+				OnPress:                     func(core.PressEvent) { r.Toggle() },
+				Style: core.Style{
+					Width: core.Pt(layerChevronSize), Height: core.Pt(layerChevronSize),
+					FlexShrink: core.NoShrink, CornerRadius: ui.RadiusSmall,
+					AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+				},
+				StyleFunc: func() core.Style {
+					s := core.Style{Color: colors.Muted()}
+					if !r.Entry().Folder {
+						s.Opacity, s.Cursor = core.Alpha(0), core.CursorDefault
+					}
+					if r.Expanded() {
+						s.Transform = core.Transform{Rotate: 90}
+					}
+					return s
+				},
+				Children: []core.Node{ui.Icon(lucide.ChevronRight, 11, ui.Inherited)},
+			}
+			if !ui.ReduceMotion(cx) {
+				chevron.Style.Transition = core.Transition{Duration: 120 * time.Millisecond, Easing: core.EaseOut, Properties: core.TransitionTransform}
+			}
+			return core.View{
+				Style: rowSurface,
+				StyleFunc: func() core.Style {
+					c := colors.Now()
+					return core.Style{
+						Color:    c.Text,
+						Selected: &core.Style{Background: ui.Alpha(c.Text, 0.1)},
+						Focus:    &core.Style{OutlineWidth: 2, OutlineColor: c.Info, OutlineOffset: -2},
+					}
+				},
+				Selected: func() bool { return treeSel.Has(key()) },
+				OnPress: func(ev core.PressEvent) {
+					treeSel.Set(key())
+					r.TakeKeys()
+					if ev.Clicks == 2 {
+						r.Toggle()
+					}
+				},
 				Children: []core.Node{
-					core.Dynamic(func(cx *core.Scope) core.Node {
-						svg, tint := iconOf(item.Key())
-						return ui.Icon(svg, 13, tint)
-					}),
-					core.Text{ContentFunc: func() string { return labelOf(item.Key()) }, MaxLines: 1,
-						Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Text)},
-					layerBadges(cx, func() layerMarks {
-						key, ok := item.Key().(string)
-						if !ok || !hasDoc() {
-							return layerMarks{}
-						}
-						return marksOf(e.cur().doc.Get(), key)
-					}),
-				}}
+					core.View{
+						Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
+						StyleFunc: func() core.Style {
+							return core.Style{Padding: core.Edges{Left: core.Points(r.Entry().Depth) * layerIndent}}
+						},
+						Children: []core.Node{
+							chevron,
+							core.Dynamic(func(cx *core.Scope) core.Node {
+								svg, tint := iconOf(key())
+								return ui.Icon(svg, 13, tint)
+							}),
+							core.Text{
+								ContentFunc: func() string { return labelOf(key()) },
+								MaxLines:    1,
+								Style:       ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}),
+								StyleFunc:   ui.Colored(colors.Text),
+							},
+							layerBadges(cx, func() layerMarks {
+								if !hasDoc() {
+									return layerMarks{}
+								}
+								return marksOf(e.cur().doc.Get(), key())
+							}),
+						},
+					},
+				},
+			}
 		},
 	}
 
@@ -421,15 +518,31 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		return emptyNote(tr.NoSelection(), "properties-empty")
 	})
 
+	var totalHeight core.Points
+	setLayersHeight := func(h core.Points, save bool) {
+		if totalHeight > 0 {
+			if limit := max(layersMinHeight, totalHeight-propsMinHeight); h > limit {
+				h = limit
+			}
+		}
+		e.setLayersHeight(h, save)
+	}
+
 	layersPanel := core.View{
 		TestID: "layers-panel",
-		Style:  core.Style{Height: core.Pt(layersHeight), MinHeight: core.Pt(layersHeight), FlexShrink: core.Shrink(0), Overflow: core.Hidden},
+		Style:  core.Style{FlexShrink: core.Shrink(0), Overflow: core.Hidden},
 		StyleFunc: func() core.Style {
-			return core.Style{Borders: core.Edges{Bottom: 1}, BorderColors: core.EdgeColors{Bottom: colors.Line()}}
+			h := e.layersHeight.Get()
+			return core.Style{
+				Height: core.Pt(h), MinHeight: core.Pt(h),
+				Borders: core.Edges{Bottom: 1}, BorderColors: core.EdgeColors{Bottom: colors.Line()},
+			}
 		},
 		Children: []core.Node{
 			sectionHeader(tr.Layers()),
 			layersTree,
+			panelResizeHandle(cx, base.Vertical, base.HandleTrailing, 1, tr.ResizeLayers(), "layers-resize",
+				e.layersHeight.GetUntracked, setLayersHeight, layersHeight),
 		},
 	}
 
@@ -456,20 +569,28 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		},
 	}
 
-	style := core.Style{Width: core.Pt(inspectorWidth), MinWidth: core.Pt(inspectorWidth), FlexShrink: core.Shrink(0)}
+	style := core.Style{FlexShrink: core.Shrink(0)}
 	if floating {
 		// A card stacks its content, which must fill the card's height,
 		// not its own, for the properties to scroll.
-		style = ui.FillRest.Merge(core.Style{Width: core.Pt(inspectorWidth), MinWidth: core.Pt(inspectorWidth)})
+		style = ui.FillRest
 	}
 	return core.View{TestID: "inspector", Style: style,
+		OnLayout: func(b core.Bounds) { totalHeight = b.Size.Height },
 		StyleFunc: func() core.Style {
+			w := e.inspectorWidth.Get()
+			s := core.Style{Width: core.Pt(w), MinWidth: core.Pt(w)}
 			if floating {
-				return core.Style{}
+				return s
 			}
-			return core.Style{Background: colors.Surface(), Borders: core.Edges{Left: 1}, BorderColors: core.EdgeColors{Left: colors.Line()}}
+			return s.Merge(core.Style{Background: colors.Surface(), Borders: core.Edges{Left: 1}, BorderColors: core.EdgeColors{Left: colors.Line()}})
 		},
-		Children: []core.Node{layersPanel, propsPanel}}
+		Children: []core.Node{
+			layersPanel,
+			propsPanel,
+			panelResizeHandle(cx, base.Horizontal, base.HandleLeading, -1, tr.ResizeInspector(), "inspector-resize",
+				e.inspectorWidth.GetUntracked, e.setInspectorWidth, inspectorWidth),
+		}}
 }
 
 // layerLabel is the display label of a layer row in the tree.

@@ -6,6 +6,7 @@
 package scenraview
 
 import (
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 )
@@ -120,8 +121,8 @@ func (w Window) Render(cx *core.Scope) core.Node {
 	cx.Effect(func() {
 		in := core.Edges{Top: header.Get()}
 		if shown() {
-			in.Left = floatGap + sidebarWidth
-			in.Right = floatGap + inspectorWidth
+			in.Left = floatGap + e.sidebarWidth.Get()
+			in.Right = floatGap + e.inspectorWidth.Get()
 		}
 		core.Untracked(cx, func() bool { e.insets.Set(in); return true })
 	})
@@ -163,9 +164,44 @@ func (w Window) Render(cx *core.Scope) core.Node {
 				return core.Style{Display: core.DisplayNone}
 			}
 			return core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(header.Get()), Right: core.Pt(0), Bottom: core.Pt(0),
-				AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd, Padding: core.Edges{Top: floatGap, Right: 2*floatGap + inspectorWidth, Bottom: composerBottom, Left: 2*floatGap + sidebarWidth}}
+				AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd, Padding: core.Edges{Top: floatGap, Right: 2*floatGap + e.inspectorWidth.Get(), Bottom: composerBottom, Left: 2*floatGap + e.sidebarWidth.Get()}}
 		}, Children: []core.Node{assistantPane(cx, e.a, false, true)}},
 	}}
+}
+
+// panelResizeHandle sits along a panel's edge to drag-resize its dimension and
+// double-click to restore the default size.
+func panelResizeHandle(cx *core.Scope, axis base.Axis, edge base.HandleEdge, delta core.Points, label, testID string, size func() core.Points, set func(core.Points, bool), resetSize core.Points) core.Node {
+	colors := ui.ColorsOf(cx)
+	state := core.NewSignal(cx, base.HandleIdle)
+	var start core.Points
+	lineStyle := core.Style{Width: core.Pt(2)}
+	if axis == base.Vertical {
+		lineStyle = core.Style{Height: core.Pt(2)}
+	}
+	return base.ResizeHandle{
+		Axis:          axis,
+		Edge:          edge,
+		Thickness:     6,
+		Label:         label,
+		TestID:        testID,
+		OnStateChange: state.Set,
+		OnDragStart:   func() { start = size() },
+		OnDragMove:    func(offset core.Points) { set(start+delta*offset, false) },
+		OnDragEnd:     func(offset core.Points) { set(start+delta*offset, true) },
+		OnDoublePress: func() { set(resetSize, true) },
+		Style:         lineStyle,
+		StyleFunc: func() core.Style {
+			switch state.Get() {
+			case base.HandleHovered, base.HandlePressed:
+				return core.Style{Background: ui.Alpha(colors.Accent(), 0.45)}
+			case base.HandleDragging:
+				return core.Style{Background: colors.Accent()}
+			default:
+				return core.Style{Background: core.Transparent}
+			}
+		},
+	}
 }
 
 // floatingCard is a panel floating over the workspace: rounded, edged and

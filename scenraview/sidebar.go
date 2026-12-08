@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
@@ -14,7 +15,11 @@ import (
 	"github.com/oneo-me/nsgo-scenra/scenraview/locales"
 )
 
-const sidebarWidth = 240
+const (
+	sidebarWidth                = 240
+	sidebarMinWidth core.Points = 180
+	sidebarMaxWidth core.Points = 480
+)
 
 // deviceIcon is the icon of a design's device.
 func deviceIcon(device string) func() *core.SVG {
@@ -150,24 +155,28 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 		core.Text{Content: tr.NoFolder(), Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
 		ui.Button{Text: tr.OpenFolder(), Icon: lucide.FolderOpen, Variant: ui.ButtonOutline, OnPress: e.OpenFolder, TestID: "sidebar-open-folder"},
 	}}
-	style := core.Style{Width: core.Pt(sidebarWidth), FlexShrink: core.Shrink(0), Padding: core.Edges{Top: 8}}
+	style := core.Style{FlexShrink: core.Shrink(0), Padding: core.Edges{Top: 8}}
 	if floating {
 		// A card stacks its content, which must fill the card's height,
 		// not its own, for the files to scroll.
-		style = ui.FillRest.Merge(core.Style{Width: core.Pt(sidebarWidth), Padding: core.Edges{Top: 8}})
+		style = ui.FillRest.Merge(core.Style{Padding: core.Edges{Top: 8}})
 	}
-	return core.View{Style: style,
+	return core.View{TestID: "sidebar", Style: style,
 		StyleFunc: func() core.Style {
+			w := e.sidebarWidth.Get()
+			s := core.Style{Width: core.Pt(w), MinWidth: core.Pt(w)}
 			// A floating sidebar is a card's, which draws its edge.
 			if floating {
-				return core.Style{}
+				return s
 			}
-			return core.Style{Background: colors.Surface(), Borders: core.Edges{Right: 1}, BorderColors: core.EdgeColors{Right: colors.Line()}}
+			return s.Merge(core.Style{Background: colors.Surface(), Borders: core.Edges{Right: 1}, BorderColors: core.EdgeColors{Right: colors.Line()}})
 		},
 		Children: []core.Node{
 			core.Show{When: func() bool { return e.folder.Get() == "" },
 				Then: func(*core.Scope) core.Node { return noFolder },
 				Else: func(*core.Scope) core.Node { return files }},
+			panelResizeHandle(cx, base.Horizontal, base.HandleTrailing, 1, tr.ResizeSidebar(), "sidebar-resize",
+				e.sidebarWidth.GetUntracked, e.setSidebarWidth, sidebarWidth),
 		}}
 }
 

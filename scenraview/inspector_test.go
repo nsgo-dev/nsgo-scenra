@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
 func TestInspectorShowsDesignLayersAndProperties(t *testing.T) {
@@ -279,5 +282,152 @@ func TestParseSVGSource(t *testing.T) {
 				t.Fatalf("parseSVGSource(%q) = (%v, %v), want %v", tc.src, doc != nil, ok, tc.want)
 			}
 		})
+	}
+}
+
+func TestInspectorLayerTreeUsesCompactIndent(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"nested.scenra": `design nested name="Nested" device=phone
+box name=root class="flex-1 p-4"
+  box name=cta class="h-10"
+    icon mail class="size-4"
+  end
+end
+`,
+	})
+	app, e := startEditor(t)
+	openPath(t, app, e, filepath.Join(dir, "nested.scenra"))
+	app.WaitFor("id:layers >> label:mail", time.Second)
+
+	rootX := app.Find("id:layers >> label:root >> text:root").Bounds().Origin.X
+	ctaX := app.Find("id:layers >> label:cta >> text:cta").Bounds().Origin.X
+	mailX := app.Find("id:layers >> label:mail >> text:mail").Bounds().Origin.X
+	if got := ctaX - rootX; got != layerIndent {
+		t.Fatalf("depth 1 indent = %v, want %v", got, layerIndent)
+	}
+	if got := mailX - ctaX; got != layerIndent {
+		t.Fatalf("depth 2 indent = %v, want %v", got, layerIndent)
+	}
+}
+
+func TestSidebarsResizeAndRememberWidths(t *testing.T) {
+	app, e := startEditor(t)
+
+	if got := app.Find("id:sidebar").Bounds().Size.Width; got != sidebarWidth {
+		t.Fatalf("initial sidebar width = %v, want %d", got, sidebarWidth)
+	}
+	if got := app.Find("id:inspector").Bounds().Size.Width; got != inspectorWidth {
+		t.Fatalf("initial inspector width = %v, want %d", got, inspectorWidth)
+	}
+
+	// Drag left sidebar wider by 60pt and right inspector wider by 50pt.
+	app.Pan("id:sidebar-resize", core.Point{X: 60})
+	app.Pan("id:inspector-resize", core.Point{X: -50})
+	if got := app.Find("id:sidebar").Bounds().Size.Width; got != sidebarWidth+60 {
+		t.Fatalf("resized sidebar width = %v, want %d", got, sidebarWidth+60)
+	}
+	if got := app.Find("id:inspector").Bounds().Size.Width; got != inspectorWidth+50 {
+		t.Fatalf("resized inspector width = %v, want %d", got, inspectorWidth+50)
+	}
+	insets := e.insets.GetUntracked()
+	if insets.Left != floatGap+sidebarWidth+60 || insets.Right != floatGap+inspectorWidth+50 {
+		t.Fatalf("insets = %+v, want left=%v right=%v", insets, floatGap+sidebarWidth+60, floatGap+inspectorWidth+50)
+	}
+
+	// Clamp to min and max bounds.
+	app.Pan("id:sidebar-resize", core.Point{X: -500})
+	if got := app.Find("id:sidebar").Bounds().Size.Width; got != sidebarMinWidth {
+		t.Fatalf("min sidebar width = %v, want %v", got, sidebarMinWidth)
+	}
+	app.Pan("id:sidebar-resize", core.Point{X: 600})
+	if got := app.Find("id:sidebar").Bounds().Size.Width; got != sidebarMaxWidth {
+		t.Fatalf("max sidebar width = %v, want %v", got, sidebarMaxWidth)
+	}
+	app.Pan("id:inspector-resize", core.Point{X: 500})
+	if got := app.Find("id:inspector").Bounds().Size.Width; got != inspectorMinWidth {
+		t.Fatalf("min inspector width = %v, want %v", got, inspectorMinWidth)
+	}
+	app.Pan("id:inspector-resize", core.Point{X: -600})
+	if got := app.Find("id:inspector").Bounds().Size.Width; got != inspectorMaxWidth {
+		t.Fatalf("max inspector width = %v, want %v", got, inspectorMaxWidth)
+	}
+
+	// Set remembered widths and verify a new editor restores them.
+	app.Pan("id:sidebar-resize", core.Point{X: -170})  // 480 - 170 = 310
+	app.Pan("id:inspector-resize", core.Point{X: 170}) // 520 - 170 = 350
+	savedLeft, ok := app.Storage().GetItem("editor.sidebarWidth")
+	if !ok || savedLeft != "310" {
+		t.Fatalf("stored sidebarWidth = %q (%v), want 310", savedLeft, ok)
+	}
+	savedRight, ok := app.Storage().GetItem("editor.inspectorWidth")
+	if !ok || savedRight != "350" {
+		t.Fatalf("stored inspectorWidth = %q (%v), want 350", savedRight, ok)
+	}
+
+	reopened, _ := startEditor(t, nsgotest.Storage(map[string]string{
+		"editor.sidebarWidth":   savedLeft,
+		"editor.inspectorWidth": savedRight,
+	}))
+	if got := reopened.Find("id:sidebar").Bounds().Size.Width; got != core.Points(310) {
+		t.Fatalf("restored sidebar width = %v, want 310", got)
+	}
+	if got := reopened.Find("id:inspector").Bounds().Size.Width; got != core.Points(350) {
+		t.Fatalf("restored inspector width = %v, want 350", got)
+	}
+
+	// Double-pressing a resize handle restores its default width.
+	reopened.DoublePress("id:sidebar-resize")
+	reopened.DoublePress("id:inspector-resize")
+	if got := reopened.Find("id:sidebar").Bounds().Size.Width; got != sidebarWidth {
+		t.Fatalf("reset sidebar width = %v, want %d", got, sidebarWidth)
+	}
+	if got := reopened.Find("id:inspector").Bounds().Size.Width; got != inspectorWidth {
+		t.Fatalf("reset inspector width = %v, want %d", got, inspectorWidth)
+	}
+}
+
+func TestLayersPanelResizesAndRemembersHeight(t *testing.T) {
+	app, _ := startEditor(t)
+
+	if got := app.Find("id:layers-panel").Bounds().Size.Height; got != layersHeight {
+		t.Fatalf("initial layers height = %v, want %v", got, layersHeight)
+	}
+
+	// Drag the divider down by 80pt to grow the layers tree panel.
+	app.Pan("id:layers-resize", core.Point{Y: 80})
+	if got := app.Find("id:layers-panel").Bounds().Size.Height; got != layersHeight+80 {
+		t.Fatalf("resized layers height = %v, want %v", got, layersHeight+80)
+	}
+
+	// Clamp to min height and keep room for properties at the bottom.
+	app.Pan("id:layers-resize", core.Point{Y: -500})
+	if got := app.Find("id:layers-panel").Bounds().Size.Height; got != layersMinHeight {
+		t.Fatalf("min layers height = %v, want %v", got, layersMinHeight)
+	}
+	app.Pan("id:layers-resize", core.Point{Y: 900})
+	inspH := app.Find("id:inspector").Bounds().Size.Height
+	layersH := app.Find("id:layers-panel").Bounds().Size.Height
+	if layersH > layersMaxHeight || inspH-layersH < propsMinHeight-1 {
+		t.Fatalf("max layers height = %v in inspector %v, want <= %v and >= %v left for properties", layersH, inspH, layersMaxHeight, propsMinHeight)
+	}
+
+	// Persist and restore the resized height in a new editor.
+	app.Pan("id:layers-resize", core.Point{Y: -200})
+	wantH := app.Find("id:layers-panel").Bounds().Size.Height
+	saved, ok := app.Storage().GetItem("editor.layersHeight")
+	if !ok || saved == "" {
+		t.Fatalf("stored layersHeight missing")
+	}
+	reopened, _ := startEditor(t, nsgotest.Storage(map[string]string{
+		"editor.layersHeight": saved,
+	}))
+	if got := reopened.Find("id:layers-panel").Bounds().Size.Height; got != wantH {
+		t.Fatalf("restored layers height = %v, want %v", got, wantH)
+	}
+
+	// Double-pressing the divider restores the default layers height.
+	reopened.DoublePress("id:layers-resize")
+	if got := reopened.Find("id:layers-panel").Bounds().Size.Height; got != layersHeight {
+		t.Fatalf("reset layers height = %v, want %v", got, layersHeight)
 	}
 }

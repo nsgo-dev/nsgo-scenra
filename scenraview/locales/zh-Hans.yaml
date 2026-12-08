@@ -156,3 +156,6 @@ propComponent: 组件
 propIcon: 图标
 propSlot: 插槽
 directionDown: 从上到下
+resizeSidebar: 调整侧边栏宽度
+resizeInspector: 调整检查器宽度
+resizeLayers: 调整图层区域高度

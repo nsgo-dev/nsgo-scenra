@@ -180,3 +180,6 @@ propComponent: Component
 propIcon: Icon
 propSlot: Slot
 directionDown: Top to Bottom
+resizeSidebar: Resize sidebar
+resizeInspector: Resize inspector
+resizeLayers: Resize layers
