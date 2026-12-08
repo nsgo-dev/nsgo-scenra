@@ -60,9 +60,6 @@ type assistant struct {
 	// clock ticks each second while the conversation shown runs, for
 	// its timer.
 	clock *core.Signal[time.Time]
-	// rest is the height of the docked composer, which the workspace's
-	// canvases center clear of.
-	rest *core.Signal[core.Points]
 }
 
 // choice is a conversation's model, as its agent.Key naming its agent,
@@ -88,7 +85,7 @@ type savedChat struct {
 func newAssistant(cx *core.Scope, e *Editor) *assistant {
 	a := &assistant{cx: cx, e: e, m: e.opts.Agents, agent: core.NewSignal(cx, ""),
 		saved: map[string][]savedChat{}, resumed: map[string]string{}, gone: map[string]bool{},
-		composer: &core.Ref{}, focused: core.NewSignal(cx, false), clock: core.NewSignal(cx, time.Now()), rest: core.NewSignal(cx, core.Points(0))}
+		composer: &core.Ref{}, focused: core.NewSignal(cx, false), clock: core.NewSignal(cx, time.Now())}
 	if a.m == nil {
 		return a
 	}
@@ -629,11 +626,7 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar, docked bool) core.Nod
 		OnMouseDown: func(core.MouseButtonEvent) { a.setFocused(true) },
 		Children: []core.Node{core.View{Style: core.Style{FlexGrow: 1, MinHeight: core.Pt(0), CornerRadius: 24, Overflow: core.Hidden}, Children: []core.Node{
 			conversation,
-			core.View{OnLayout: func(b core.Bounds) {
-				if !core.Untracked(cx, a.expanded) {
-					a.rest.Set(b.Size.Height)
-				}
-			}, Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Edges{Top: 12, Right: 12, Bottom: 12, Left: 16}}, Children: []core.Node{editor}},
+			core.View{Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Edges{Top: 12, Right: 12, Bottom: 12, Left: 16}}, Children: []core.Node{editor}},
 		}}},
 	}
 }

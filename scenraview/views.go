@@ -76,8 +76,37 @@ type Window struct {
 }
 
 // floatGap is how far a floating panel keeps from the window's edges and
-// the workspace.
-const floatGap core.Points = 8
+// the workspace; composerBottom keeps the floating composer clear of the
+// bottom edge.
+const (
+	floatGap       core.Points = 8
+	composerBottom core.Points = 24
+)
+
+// canvasToolbar centers a floating strip of tools at the top of a canvas
+// without taking pointer events beside it.
+func canvasToolbar(cx *core.Scope, tools ...core.Node) core.Node {
+	colors := ui.ColorsOf(cx)
+	fin := ui.FinOf(cx)
+	return core.View{
+		Style: core.Style{
+			Position: core.Absolute, Top: core.Pt(floatGap), Left: core.Pt(0), Right: core.Pt(0),
+			AlignItems: core.AlignCenter, PointerEvents: core.PointerEventsBoxNone,
+		},
+		Children: []core.Node{
+			core.View{
+				Style: core.Style{
+					Direction: core.Row, Gap: 2, Padding: core.All(4),
+					CornerRadius: ui.RadiusControl + 4, BorderWidth: 1,
+				},
+				StyleFunc: func() core.Style {
+					return fin.Raised().Over(core.Style{Background: colors.Surface(), BorderColor: colors.Border()})
+				},
+				Children: tools,
+			},
+		},
+	}
+}
 
 // Render implements core.Node.
 func (w Window) Render(cx *core.Scope) core.Node {
@@ -93,9 +122,6 @@ func (w Window) Render(cx *core.Scope) core.Node {
 		if shown() {
 			in.Left = floatGap + sidebarWidth
 			in.Right = floatGap + inspectorWidth
-		}
-		if docked() {
-			in.Bottom = e.a.rest.Get() + 2*floatGap
 		}
 		core.Untracked(cx, func() bool { e.insets.Set(in); return true })
 	})
@@ -137,7 +163,7 @@ func (w Window) Render(cx *core.Scope) core.Node {
 				return core.Style{Display: core.DisplayNone}
 			}
 			return core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(header.Get()), Right: core.Pt(0), Bottom: core.Pt(0),
-				AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd, Padding: core.Edges{Top: floatGap, Right: 2*floatGap + inspectorWidth, Bottom: floatGap, Left: 2*floatGap + sidebarWidth}}
+				AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd, Padding: core.Edges{Top: floatGap, Right: 2*floatGap + inspectorWidth, Bottom: composerBottom, Left: 2*floatGap + sidebarWidth}}
 		}, Children: []core.Node{assistantPane(cx, e.a, false, true)}},
 	}}
 }

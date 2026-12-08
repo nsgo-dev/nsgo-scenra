@@ -244,7 +244,6 @@ func flowBoard(cx *core.Scope, doc func() flowfile.File, pics func() assets, cha
 func flowPane(cx *core.Scope, e *Editor) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
-	fin := ui.FinOf(cx)
 	full := func() bool {
 		return slices.ContainsFunc(e.cur().doc.Get().Flows, func(d flowfile.Flow) bool { return len(d.Nodes) > 0 })
 	}
@@ -255,17 +254,12 @@ func flowPane(cx *core.Scope, e *Editor) core.Node {
 		}
 		return b
 	}
-	toolbar := core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(8), Right: core.Pt(8), Direction: core.Row, Gap: 2,
-		Padding: core.All(4), CornerRadius: ui.RadiusControl + 4, BorderWidth: 1},
-		StyleFunc: func() core.Style {
-			return fin.Raised().Over(core.Style{Background: colors.Surface(), BorderColor: colors.Border()})
-		},
-		Children: []core.Node{
-			tool(lucide.ArrowRightLeft, tr.LeftToRight(), full, e.ToggleDirection, "direction"),
-			tool(lucide.ZoomOut, tr.ZoomOut(), full, e.camera.ZoomOut, "zoom-out"),
-			tool(lucide.ZoomIn, tr.ZoomIn(), full, e.camera.ZoomIn, "zoom-in"),
-			tool(lucide.Scan, tr.Fit(), full, e.camera.Fit, "fit"),
-		}}
+	toolbar := canvasToolbar(cx,
+		tool(lucide.ArrowRightLeft, tr.LeftToRight(), full, e.ToggleDirection, "direction"),
+		tool(lucide.ZoomOut, tr.ZoomOut(), full, e.camera.ZoomOut, "zoom-out"),
+		tool(lucide.ZoomIn, tr.ZoomIn(), full, e.camera.ZoomIn, "zoom-in"),
+		tool(lucide.Scan, tr.Fit(), full, e.camera.Fit, "fit"),
+	)
 	pane := core.NewSignal(cx, core.Size{})
 	(&paneCamera{state: e.camera, size: pane.GetUntracked}).mount(cx, &e.flowCanvas)
 	doc := func() flowfile.File { return e.cur().doc.Get() }

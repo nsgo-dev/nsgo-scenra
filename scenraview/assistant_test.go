@@ -208,11 +208,12 @@ func TestAssistantDrawsInTheFolder(t *testing.T) {
 	if w := app.Find("id:assistant").Bounds().Size.Width; w != chatWidth || !chatOpen(app) {
 		t.Fatalf("the open assistant is %v wide", w)
 	}
-	// It centers between the side panels.
+	// It centers between the side panels with extra room above the bottom.
 	left, right := 2*floatGap+sidebarWidth, 2*floatGap+inspectorWidth
-	if b := app.Find("id:assistant").Bounds(); b.Origin.X+b.Size.Width/2 != left+(1280-left-right)/2 {
+	if b := app.Find("id:assistant").Bounds(); b.Origin.X+b.Size.Width/2 != left+(1280-left-right)/2 || 800-(b.Origin.Y+b.Size.Height) != composerBottom {
 		t.Fatalf("the assistant is at %v", b)
 	}
+	app.Find("id:composer >> text:Send")
 	asked := askedSettings
 	app.Press("id:open-settings")
 	if askedSettings != asked+1 {
@@ -241,8 +242,10 @@ func TestAssistantDrawsInTheFolder(t *testing.T) {
 		t.Fatalf("views %q", views)
 	}
 	app.Find("id:files >> label:orders")
-	// The user cannot change the files while the agent works.
+	// The user cannot change the files while the agent works, and the
+	// composer offers Stop.
 	app.WaitUntil(5*time.Second, func() bool { return core.Untracked(e.cx, e.Working) })
+	app.WaitFor("id:composer >> text:Stop", time.Second)
 	app.Post(e.Undo)
 	app.Settle()
 	app.Find("flow >> label:Ship order")

@@ -186,20 +186,31 @@ func TestTheCanvasRunsUnderTheFloatingPanels(t *testing.T) {
 	app.WaitFor("id:files >> label:home", 5*time.Second)
 	app.Press("id:files >> label:home")
 	app.WaitFor("design >> text:Welcome to alpha", time.Second)
-	// The workspace fills the window under the panels, while the camera,
-	// which fits and centers, keeps clear of the sidebar and the
-	// assistant's composer.
+	// The workspace fills the window under the panels; the camera keeps
+	// clear of the side panels while the assistant's composer floats over
+	// its bottom without taking room from it.
 	app.WaitFor("id:composer", 5*time.Second)
 	files, insp, composer := app.Find("id:files").Bounds(), app.Find("id:inspector").Bounds(), app.Find("id:composer").Bounds()
 	camera := app.Find("id:design-camera-pointer").Bounds()
-	if camera.Origin.X < files.Origin.X+files.Size.Width || camera.Origin.X+camera.Size.Width > insp.Origin.X || camera.Origin.Y+camera.Size.Height > composer.Origin.Y {
-		t.Fatalf("camera %v is under the panels %v, %v and %v", camera, files, insp, composer)
+	workspace := app.Find("id:workspace").Bounds()
+	if camera.Origin.X < files.Origin.X+files.Size.Width || camera.Origin.X+camera.Size.Width > insp.Origin.X {
+		t.Fatalf("camera %v overlaps side panels %v and %v", camera, files, insp)
+	}
+	if camera.Origin.Y+camera.Size.Height != workspace.Origin.Y+workspace.Size.Height || camera.Origin.Y+camera.Size.Height <= composer.Origin.Y+composer.Size.Height {
+		t.Fatalf("camera %v does not run under the floating composer %v to the bottom of workspace %v", camera, composer, workspace)
+	}
+	// The canvas toolbar centers horizontally across the camera.
+	firstTool, lastTool := app.Find("id:design-zoom-out").Bounds(), app.Find("id:design-fit").Bounds()
+	toolbarCenter := (firstTool.Origin.X + lastTool.Origin.X + lastTool.Size.Width) / 2
+	cameraCenter := camera.Origin.X + camera.Size.Width/2
+	if d := toolbarCenter - cameraCenter; d < -1 || d > 1 {
+		t.Fatalf("canvas toolbar center %v is not centered in camera %v (center %v)", toolbarCenter, camera, cameraCenter)
 	}
 	// Only the composer shows until the assistant has the focus.
 	if app.Exists("id:conversation") {
 		t.Fatal("the conversation shows before the composer has the focus")
 	}
-	if home := app.Find("id:tabs").Bounds(); app.Find("id:workspace").Bounds().Size.Width != home.Size.Width {
+	if home := app.Find("id:tabs").Bounds(); workspace.Size.Width != home.Size.Width {
 		t.Fatal("the workspace does not run under the panels")
 	}
 }

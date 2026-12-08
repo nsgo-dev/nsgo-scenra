@@ -62,25 +62,14 @@ func (p Preview) Render(cx *core.Scope) core.Node {
 	}
 
 	c := &camera.State{}
-	fin := ui.FinOf(cx)
 	tool := func(icon func() *core.SVG, label string, press func(), testID string) core.Node {
 		return ui.IconButton{Icon: icon, Label: label, OnPress: press, TestID: testID}
 	}
-	toolbar := core.View{
-		Style: core.Style{
-			Position: core.Absolute, Top: core.Pt(12), Right: core.Pt(12),
-			Direction: core.Row, Gap: 2, Padding: core.All(4),
-			CornerRadius: ui.RadiusControl + 4, BorderWidth: 1,
-		},
-		StyleFunc: func() core.Style {
-			return fin.Raised().Over(core.Style{Background: colors.Surface(), BorderColor: colors.Border()})
-		},
-		Children: []core.Node{
-			tool(lucide.ZoomOut, tr.ZoomOut(), c.ZoomOut, "preview-zoom-out"),
-			tool(lucide.ZoomIn, tr.ZoomIn(), c.ZoomIn, "preview-zoom-in"),
-			tool(lucide.Scan, tr.Fit(), c.Fit, "preview-fit"),
-		},
-	}
+	toolbar := canvasToolbar(cx,
+		tool(lucide.ZoomOut, tr.ZoomOut(), c.ZoomOut, "preview-zoom-out"),
+		tool(lucide.ZoomIn, tr.ZoomIn(), c.ZoomIn, "preview-zoom-in"),
+		tool(lucide.Scan, tr.Fit(), c.Fit, "preview-fit"),
+	)
 
 	canvas := camera.View{
 		TestID:    "preview-camera",

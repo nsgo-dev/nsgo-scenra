@@ -136,7 +136,6 @@ const peekDelay = 600 * time.Millisecond
 func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
-	fin := ui.FinOf(cx)
 	c := &camera.State{}
 	// measured are the sizes the designs laid out at, by index, and pane
 	// the pane's.
@@ -481,22 +480,17 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 	tool := func(icon func() *core.SVG, label string, press func(), testID string) core.Node {
 		return ui.IconButton{Icon: icon, Label: label, OnPress: press, TestID: testID}
 	}
-	toolbar := core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(12), Right: core.Pt(12), Direction: core.Row, Gap: 2,
-		Padding: core.All(4), CornerRadius: ui.RadiusControl + 4, BorderWidth: 1},
-		StyleFunc: func() core.Style {
-			return fin.Raised().Over(core.Style{Background: colors.Surface(), BorderColor: colors.Border()})
-		},
-		Children: []core.Node{
-			tool(lucide.ZoomOut, tr.ZoomOut(), c.ZoomOut, "design-zoom-out"),
-			tool(lucide.ZoomIn, tr.ZoomIn(), c.ZoomIn, "design-zoom-in"),
-			tool(lucide.Scan, tr.Fit(), c.Fit, "design-fit"),
-			core.Show{When: func() bool { return hasTaps() || len(e.cur().doc.Get().Notes()) > 0 }, Then: func(*core.Scope) core.Node {
-				return tool(lucide.MousePointerClick, tr.ShowTaps(), flash, "design-show-taps")
-			}},
-			core.Show{When: func() bool { return ask != nil && comments() > 0 && !e.Working() }, Then: func(*core.Scope) core.Node {
-				return tool(lucide.MessagesSquare, tr.ResolveComments(), func() { ask(tr.ResolveCommentsPrompt(core.Untracked(cx, comments))) }, "resolve-comments")
-			}},
-		}}
+	toolbar := canvasToolbar(cx,
+		tool(lucide.ZoomOut, tr.ZoomOut(), c.ZoomOut, "design-zoom-out"),
+		tool(lucide.ZoomIn, tr.ZoomIn(), c.ZoomIn, "design-zoom-in"),
+		tool(lucide.Scan, tr.Fit(), c.Fit, "design-fit"),
+		core.Show{When: func() bool { return hasTaps() || len(e.cur().doc.Get().Notes()) > 0 }, Then: func(*core.Scope) core.Node {
+			return tool(lucide.MousePointerClick, tr.ShowTaps(), flash, "design-show-taps")
+		}},
+		core.Show{When: func() bool { return ask != nil && comments() > 0 && !e.Working() }, Then: func(*core.Scope) core.Node {
+			return tool(lucide.MessagesSquare, tr.ResolveComments(), func() { ask(tr.ResolveCommentsPrompt(core.Untracked(cx, comments))) }, "resolve-comments")
+		}},
+	)
 	// The camera hands the pointer on at points of the designs: a press
 	// plays a tap, unless Alt is held, or selects, a double press on a use
 	// opens its component's file, and empty space leaves a double press

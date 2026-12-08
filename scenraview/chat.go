@@ -231,9 +231,11 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 	}}
 	action := core.Dynamic(func(cx *core.Scope) core.Node {
 		if running() && empty() {
-			return roundButton(cx, lucide.Square, tr.Stop(), stop, func() bool { return true }, colors.Danger)
+			return ui.Button{Text: tr.Stop(), Variant: ui.ButtonDanger, OnPress: stop,
+				Style: core.Style{CornerRadius: 14, FlexShrink: core.NoShrink}}
 		}
-		return roundButton(cx, lucide.ArrowUp, tr.Send(), send, canSend, colors.AccentFill)
+		return ui.Button{Text: tr.Send(), Variant: ui.ButtonPrimary, Disabled: func() bool { return !canSend() }, OnPress: send,
+			Style: core.Style{CornerRadius: 14, FlexShrink: core.NoShrink}}
 	})
 	// Closed, the editor's line centers beside Send; open, Send ends the
 	// choices' row under the editor.
@@ -246,33 +248,6 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 			return core.Style{AlignItems: core.AlignCenter}
 		}}
 	return column(8, core.Show{When: open, Then: func(cx *core.Scope) core.Node { return banner(cx, a) }}, row)
-}
-
-// roundButton is Send or Stop: an icon in a circle, tinted while it can
-// be pressed.
-func roundButton(cx *core.Scope, icon func() *core.SVG, label string, press func(), enabled func() bool, tint func() core.Color) core.Node {
-	colors := ui.ColorsOf(cx)
-	return core.View{Role: core.RoleButton, Label: label, Disabled: func() bool { return !enabled() },
-		OnPress: func(core.PressEvent) {
-			if core.Untracked(cx, enabled) {
-				press()
-			}
-		},
-		Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), CornerRadius: 14, FlexShrink: core.NoShrink, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
-		StyleFunc: func() core.Style {
-			bg := ui.Alpha(colors.Text(), 0.09)
-			if enabled() {
-				bg = tint()
-			}
-			return core.Style{Background: bg, Hover: &core.Style{Opacity: core.Alpha(0.9)}, Active: &core.Style{Opacity: core.Alpha(0.8)}, FocusVisible: ui.FocusRing(cx, 2)}
-		},
-		Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
-			fg := colors.Muted
-			if enabled() {
-				fg = colors.OnAccent
-			}
-			return ui.Icon(icon, 16, fg)
-		})}}
 }
 
 // banner shows what keeps the assistant from working: no agents, a lost
