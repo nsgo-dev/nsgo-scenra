@@ -36,7 +36,9 @@ func TestBackReturnsToTheDesignWhoseTapOpenedTheOneShown(t *testing.T) {
 }
 
 func TestTheCanvasToolsShowTheZoomAndStopAtItsBounds(t *testing.T) {
-	app, e := startEditor(t)
+	// The desktop's idiom shows tooltips as the pointer rests.
+	app, e := startEditor(t, nsgotest.Idiom(core.IdiomDesktop))
+	app.Post(func() { e.opts.Keys = Keys{ZoomOut: "mod+-"} })
 	openPath(t, app, e, writeFlow(t, "home.scenra", "design width=2000 height=2000\ntext \"Big\"\n"))
 	app.WaitFor("design >> text:Big", time.Second)
 	zoom := func() float64 { return e.designCanvas.state.Zoom() }
@@ -61,11 +63,14 @@ func TestTheCanvasToolsShowTheZoomAndStopAtItsBounds(t *testing.T) {
 	app.Find("id:design-zoom-level >> text:400%")
 	// The tools name the keys the host binds to them.
 	tip := ""
-	app.Post(func() { tip = keyed(e.cx, "Zoom In", "mod+=")() })
+	app.Post(func() { tip = keyed(e.cx, "Zoom Out", "mod+-")() })
 	app.Settle()
-	if !strings.HasPrefix(tip, "Zoom In  ") || len(tip) <= len("Zoom In  ") {
+	if !strings.HasPrefix(tip, "Zoom Out  ") || len(tip) <= len("Zoom Out  ") {
 		t.Fatalf("the tooltip is %q", tip)
 	}
+	app.Hover("id:design-zoom-out")
+	app.Advance(600 * time.Millisecond)
+	app.Find("text:" + tip)
 }
 
 func TestFittingKeepsTheDesignClearOfTheToolsAndTheComposer(t *testing.T) {
@@ -235,5 +240,23 @@ func TestTheFitFollowsTheWindowsSize(t *testing.T) {
 	_, _, after := e.designCanvas.state.Camera()
 	if after <= before {
 		t.Fatalf("the design keeps the zoom %v as the window grows, fitted at %v", after, before)
+	}
+}
+
+
+func TestAPageStaysAsTheFileBeneathItGoes(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{"home.scenra": "design\ntext \"Home\"\n"})
+	app, e := startEditor(t)
+	home := filepath.Join(dir, "home.scenra")
+	openPath(t, app, e, home)
+	app.WaitFor("design >> text:Home", 5*time.Second)
+	app.Post(e.ShowComponents)
+	app.Settle()
+	if err := os.Remove(home); err != nil {
+		t.Fatal(err)
+	}
+	app.WaitFor("text:home was moved or deleted", 2*time.Second)
+	if !core.Untracked(e.cx, e.Empty) || !core.Untracked(e.cx, e.Showcase) {
+		t.Fatal("the components page gave way as the file beneath it went")
 	}
 }

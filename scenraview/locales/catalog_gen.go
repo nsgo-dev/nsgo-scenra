@@ -2581,7 +2581,7 @@ func (msgs Messages) FileGoneEdited(name string) string {
 		case "", "en":
 			return msgs.arg(name) + " was moved or deleted. Restore it to keep your changes."
 		case "zh-Hans":
-			return name + " 已被移动或删除。恢复它可以保留你的更改。"
+			return name + " 已被移动或删除。恢复文件即可保留你的更改。"
 		}
 	}
 }

@@ -179,7 +179,7 @@ resizeLayers: 调整图层区域高度
 back: 返回
 zoomPercent: "{zoom}%"
 fileGone: "{name} 已被移动或删除"
-fileGoneEdited: "{name} 已被移动或删除。恢复它可以保留你的更改。"
+fileGoneEdited: "{name} 已被移动或删除。恢复文件即可保留你的更改。"
 restore: 恢复
 askAssistant: 询问助手
 revealInFinder: 在访达中显示

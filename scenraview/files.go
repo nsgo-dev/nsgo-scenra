@@ -162,7 +162,7 @@ func (e *Editor) reload(d *document) {
 	})
 }
 
-// lost tells that the file of the document shown was moved or deleted, as an agent moving a file does, once. A document without changes closes, as there is nothing left to show; one with changes stays, which leaving drops and saving writes back where it was.
+// lost tells that the file of the document shown was moved or deleted, as an agent moving a file does, once. A document without changes closes, as there is nothing left to show, leaving a page over it showing; one with changes stays, which leaving drops and saving writes back where it was.
 func (e *Editor) lost(d *document) {
 	if d.gone || d != e.shown() {
 		return
@@ -171,10 +171,9 @@ func (e *Editor) lost(d *document) {
 	tr := locales.For(e.cx)
 	name := keyName(d.name())
 	if !d.dirty.GetUntracked() {
-		e.setTrail(nil)
 		e.cx.Batch(func() {
+			e.setTrail(nil)
 			e.active.Set(nil)
-			e.page.Set("")
 		})
 		e.toasts.Show(ui.ToastContent{Type: ui.ToastWarning, Title: tr.FileGone(name)})
 		return
