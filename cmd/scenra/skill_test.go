@@ -68,7 +68,7 @@ func TestTheAppSkillTeachesTheServer(t *testing.T) {
 		t.Fatal("the skill does not name itself scenra-app")
 	}
 	for _, w := range []string{"`" + scenraview.ServerName + "`", "`" + scenraview.ToolView + "`", "`" + scenraview.ToolLayout + "`", "`" + scenraview.ToolImage + "`", "`tab`",
-		`notes="` + scenraview.NotesOpen + `"`, `notes="` + scenraview.NotesNone + `"`, "`element=`", "`depth=`"} {
+		`notes="` + scenraview.NotesOpen + `"`, `notes="` + scenraview.NotesNone + `"`, "`element=`", "`depth=`", "`" + kilnServer + "`", "`kiln://spec/<format>`"} {
 		if !strings.Contains(skill, w) {
 			t.Errorf("the skill does not mention %s", w)
 		}

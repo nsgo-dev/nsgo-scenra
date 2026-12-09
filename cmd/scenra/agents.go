@@ -22,19 +22,24 @@ const (
 	keyDisabledModels = "agents.disabledModels"
 )
 
-// skillDirs are the skills among the app's resources, scenra teaching
-// the files and scenra-app working in the app, which NSGo puts in the
-// bundle's Contents/Resources on macOS and beside the executable
-// elsewhere, as NSGo names that directory to no app; none when they are
-// not there, as in tests.
-func skillDirs() []string {
+// resourcesDir is where the app's resources are, which NSGo puts in the bundle's Contents/Resources on macOS and beside the executable elsewhere, as NSGo names that directory to no app; "" when the executable is unknown.
+func resourcesDir() string {
 	exe, err := os.Executable()
 	if err != nil {
-		return nil
+		return ""
 	}
 	root := filepath.Dir(exe)
 	if runtime.GOOS == "darwin" {
 		root = filepath.Join(root, "..", "Resources")
+	}
+	return root
+}
+
+// skillDirs are the skills among the app's resources, scenra teaching the files and scenra-app working in the app; none when they are not there, as in tests.
+func skillDirs() []string {
+	root := resourcesDir()
+	if root == "" {
+		return nil
 	}
 	var dirs []string
 	for _, name := range []string{"scenra", "scenra-app"} {
@@ -51,11 +56,8 @@ func lines(s string) []string {
 	return slices.DeleteFunc(strings.Split(s, "\n"), func(s string) bool { return s == "" })
 }
 
-// startAgents runs the coding agents for the window's scope, offering
-// each the scenra skill and the server telling what the user sees, and
-// keeps the agents and models turned off in the storage. opts.Drivers,
-// when set, stands for the agent CLIs, as in tests.
-func startAgents(cx *core.Scope, opts host.Options) (*chatview.Model, *scenraview.Server) {
+// startAgents runs the coding agents for the window's scope, offering each the scenra skill, the server telling what the user sees and kiln once found, and keeps the agents and models turned off in the storage. opts.Drivers, when set, stands for the agent CLIs, as in tests.
+func startAgents(cx *core.Scope, opts host.Options) (*chatview.Model, *scenraview.Server, *kiln) {
 	st := cx.Storage()
 	disabled, _ := st.GetItem(keyDisabled)
 	models, _ := st.GetItem(keyDisabledModels)
@@ -75,7 +77,8 @@ func startAgents(cx *core.Scope, opts host.Options) (*chatview.Model, *scenravie
 			srv.Close()
 		}
 	})
-	m := chatview.Bind(cx, h)
+	k := newKiln(cx, opts)
+	m := chatview.Bind(cx, kilnBackend{Host: h, k: k})
 	cx.Effect(func() {
 		var tools, keys []string
 		for _, t := range m.State().Tools {
@@ -92,5 +95,5 @@ func startAgents(cx *core.Scope, opts host.Options) (*chatview.Model, *scenravie
 			return true
 		})
 	})
-	return m, srv
+	return m, srv, k
 }

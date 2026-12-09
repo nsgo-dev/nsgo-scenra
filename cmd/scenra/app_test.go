@@ -276,7 +276,7 @@ func TestSettingsSearchInChinese(t *testing.T) {
 	app := startApp(t, nsgotest.Storage(map[string]string{keyLanguage: "zh-Hans"}))
 	app.Press("id:open-settings")
 	app.WaitFor("id:settings", time.Second)
-	for word, row := range map[string]string{"外观": "settings-general-theme", "隐私": "settings-stats-send", "密钥": "settings-naming-apiKey", "升级": "settings-about-version"} {
+	for word, row := range map[string]string{"外观": "settings-general-theme", "隐私": "settings-stats-send", "密钥": "settings-naming-apiKey", "升级": "settings-about-version", "建模": "settings-models-kiln"} {
 		app.Clear("id:settings-search")
 		app.Type("id:settings-search", word)
 		app.WaitFor("id:"+row, time.Second)
