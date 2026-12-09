@@ -10,6 +10,7 @@ An editor is one folder's tab: the document shown, its history, its conversation
 - An editor has one document open, so leaving it, for another file, by closing the tab or the window, saves it instead of asking. Undo history goes with it.
 - A file an agent leaves unparsable keeps the last version that parsed, and the server tells the agent why.
 - A file that never parsed shows its error with an offer to ask the agent to fix it, and is never saved over.
+- A file moved or deleted while it shows closes, or, with unsaved changes, stays until the user saves it back or leaves it, as writing it back unasked would undo an agent's move.
 - A recent folder's cover is a design drawn small by `Cover`, so the Home tab tells projects apart without images of its own.
 - Recent folders not there stay, faded, until the user removes them, as a drive unmounted holds them; restoring tabs at start leaves their order alone.
 
@@ -18,6 +19,7 @@ An editor is one folder's tab: the document shown, its history, its conversation
 - A design lays out at its device's size or the size its line sets, so agents can change it; a flow lays out at the size its diagram takes.
 - The panes compose NSGo's `camera.View` with their content, since NSGo's zooming scroll views exist only on Apple platforms and its flow diagram has no camera.
 - A file's designs or flows pack in rows, in order and the file's gap apart, where the whole fits a landscape pane at the largest scale.
+- The camera runs under the floating toolbar and composer, so panning works there, but fits clear of them by hand, as NSGo's camera fits within one margin on every edge.
 - Platforms hit-test views without the camera's transform, so the camera hands the pointer on in content points and the panes find the element from the elements' frames.
 - Elements are named by their paths, which the selection and the server use. A use's elements are hit-tested by keys joining the use's path and theirs, so their taps play while they select the use.
 - The flow pane keeps a diagram per flow index, following the document instead of remounting per file, and the design covers it while a design shows.
