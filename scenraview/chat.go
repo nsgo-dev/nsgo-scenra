@@ -150,10 +150,14 @@ func turnActions(cx *core.Scope, a *assistant, id string, state *chat.Conversati
 			}
 		}
 		if t.Status == transcript.Failed || t.Status == transcript.Cancelled {
+			// sending holds the retry from the press until the request
+			// fails, as the model learns of the new turn only after the
+			// backend has it, so a second press would send the message twice.
+			sending := core.NewSignal(cx, false)
 			actions.CanRetry = func() bool {
 				c := m.Conversation(id)
 				n := len(c.Turns)
-				return n > 0 && c.Turns[n-1].ID == tid && !c.Running && !c.Starting
+				return !sending.Get() && n > 0 && c.Turns[n-1].ID == tid && !c.Running && !c.Starting
 			}
 			canRetry := actions.CanRetry
 			actions.OnRetry = func() {
@@ -161,9 +165,14 @@ func turnActions(cx *core.Scope, a *assistant, id string, state *chat.Conversati
 					return
 				}
 				msg := agio.Message{Text: t.Prompt, Files: t.Files}
+				sending.Set(true)
 				state.JumpToLatest()
 				a.sent()
-				m.Do(func(b agio.Backend) error { return b.Send(id, msg) }, nil)
+				m.Do(func(b agio.Backend) error { return b.Send(id, msg) }, func(err error) {
+					if err != nil {
+						sending.Set(false)
+					}
+				})
 			}
 		}
 		if actions.Text == nil && actions.OnRetry == nil {

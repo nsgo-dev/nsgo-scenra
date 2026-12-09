@@ -1463,7 +1463,7 @@ func (msgs Messages) SignInExpired(account string) string {
 		case "", "en":
 			return "The " + msgs.arg(account) + " sign-in expired. Sign in again with its command-line tool."
 		case "zh-Hans":
-			return account + " 的登录已过期，请在它的命令行工具中重新登录。"
+			return account + " 的登录已过期，请用对应的命令行工具重新登录。"
 		}
 	}
 }

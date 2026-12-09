@@ -85,7 +85,7 @@ lookAgain: 重新查找
 agentsOff: 编程智能体都已关闭。请在智能体设置中至少开启一个。
 agentFailed: "{agent}：{error}"
 agentSettings: 智能体设置
-signInExpired: "{account} 的登录已过期，请在它的命令行工具中重新登录。"
+signInExpired: "{account} 的登录已过期，请用对应的命令行工具重新登录。"
 runDone: 助手已回复。
 runFailed: 助手遇到了问题。
 showReply: 查看对话
