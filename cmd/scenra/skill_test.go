@@ -35,6 +35,7 @@ func TestTheSkillTeachesTheWholeFormat(t *testing.T) {
 	words = append(words, flowfile.States...)
 	words = append(words, flowfile.GlassStyles...)
 	words = append(words, flowfile.GlassInteractive)
+	words = append(words, flowfile.MaskKinds...)
 	words = append(words, flowfile.ImageRenderings...)
 	words = append(words, flowfile.ReservedNames()...)
 	for _, a := range flowfile.OverrideAttrs {

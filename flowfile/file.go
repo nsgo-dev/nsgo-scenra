@@ -225,10 +225,10 @@ type ElementSpec struct {
 // primitives that classes shape into anything, rather than ready-made
 // controls whose look cannot change.
 var Elements = []ElementSpec{
-	{Kind: "box", Holds: true, Attrs: []string{"glass", "outlet"}, Doc: "a rectangle laying out what it holds, a column unless its class has flex-row: with classes, any bar, panel, card, button, field, pill, circle or line; glass= draws Liquid Glass (regular, clear or none, with optional interactive); outlet= names it a place designs of other files fill, what it holds showing until one does"},
+	{Kind: "box", Holds: true, Attrs: []string{"glass", "mask", "outlet"}, Doc: "a rectangle laying out what it holds, a column unless its class has flex-row: with classes, any bar, panel, card, button, field, pill, circle or line; glass= draws Liquid Glass (regular, clear or none, with optional interactive); mask= clips it by linear progress (bottom/top/left/right <0-100>%) or radial clock sweep (sweep-cw/sweep-ccw <0-100>%|<0-360>deg [from <0-360>deg], or none); outlet= names it a place designs of other files fill, what it holds showing until one does"},
 	{Kind: "text", Attrs: []string{"key"}, Doc: "its text, which wraps; size, weight and color it with classes; key= names its message in the catalogs of the locales folder, which shows in the editor's language in place of the text"},
 	{Kind: "icon", Doc: "the Lucide icon its text names, as high as its font size: size it with size-* and color it with text-*"},
-	{Kind: "image", Attrs: []string{"src", "rendering"}, Doc: "a picture its text describes: the one src names, a file of the assets folder such as assets/latte.jpg or a URL, or a placeholder; rendering=pixelated scales it with nearest-neighbor sampling for pixel art; size it with classes"},
+	{Kind: "image", Attrs: []string{"src", "rendering", "mask"}, Doc: "a picture its text describes: the one src names, a file of the assets folder such as assets/latte.jpg or a URL, or a placeholder; rendering=pixelated scales it with nearest-neighbor sampling for pixel art; mask= clips it by linear progress (bottom/top/left/right <0-100>%) or radial clock sweep (sweep-cw/sweep-ccw <0-100>%|<0-360>deg [from <0-360>deg], or none); size it with classes"},
 	{Kind: "svg", Doc: "any drawing, such as a chart, a logo or an illustration: its text is an SVG document, quoted with single quotes inside, sized by its class or else its viewBox"},
 	{Kind: "use", Doc: "the component its text names, a file of the components folder, or else the design, at the top or in the views folder, its classes added to the component's element when it has one at its top, which win over its own, or else drawn as a box with its classes holding them; fill lines right after it, up to its end, fill the component's slots"},
 	{Kind: "slot", Holds: true, Attrs: []string{"glass"}, Doc: "in a component, a box holding what a use's fill of the name its text gives holds, the default slot without one, or else what the slot holds"},
@@ -248,7 +248,7 @@ var commonAttrs = []string{"name", "class", "mode", "tap", "panel", "note"}
 
 // attrOrder is the order Format writes attributes in.
 // What a use changes in its component goes before the note.
-var attrOrder = []string{"name", "key", "variant", "state", "src", "rendering", "class", "glass", "mode", "tap", "panel", "outlet", "note"}
+var attrOrder = []string{"name", "key", "variant", "state", "src", "rendering", "class", "glass", "mask", "mode", "tap", "panel", "outlet", "note"}
 
 // Spec returns the spec of the element kind.
 func Spec(kind string) (ElementSpec, bool) {
@@ -340,10 +340,11 @@ func (r *uiReader) line(toks []token) string {
 			}
 			el.setAttr(key, "", value)
 		case spec.Kind == "use" && !slices.Contains(commonAttrs, key):
-			if _, msg := parseOverride(key, value); msg != "" {
+			o, msg := parseOverride(key, value)
+			if msg != "" {
 				return msg
 			}
-			el.setAttr(key, "", value)
+			el.setAttr(key, "", o.Value)
 		case !slices.Contains(commonAttrs, key) && !slices.Contains(spec.Attrs, key):
 			return fmt.Sprintf("%s takes no attribute %q; use %s", spec.Kind, key, strings.Join(slices.Concat(spec.Attrs, commonAttrs), ", "))
 		default:
@@ -358,6 +359,11 @@ func (r *uiReader) line(toks []token) string {
 	}
 	if el.Kind == "icon" {
 		el.Text, _ = IconName(el.Text)
+	}
+	if mask, ok := el.Attrs["mask"]; ok {
+		if m, err := ParseMask(mask); err == nil {
+			el.Attrs["mask"] = m.String()
+		}
 	}
 	if el.Kind == "fill" && slices.ContainsFunc(r.open[len(r.open)-1].Children, func(f Element) bool { return f.Text == el.Text }) {
 		return fmt.Sprintf("the use fills %s twice; put what it holds in one fill", slotName(el.Text))
@@ -381,6 +387,11 @@ func checkElement(el Element) string {
 	}
 	if glass, ok := el.Attrs["glass"]; ok {
 		if _, err := ParseGlass(glass); err != nil {
+			return err.Error()
+		}
+	}
+	if mask, ok := el.Attrs["mask"]; ok {
+		if _, err := ParseMask(mask); err != nil {
 			return err.Error()
 		}
 	}
@@ -585,9 +596,11 @@ func (s *Screen) variant(toks []token) string {
 		case slices.Contains(commonAttrs, key):
 			return fmt.Sprintf("a variant takes no %s; give it class, mode=, variant=, state= and what a use changes by names", key)
 		default:
-			if _, msg := parseOverride(key, value); msg != "" {
+			o, msg := parseOverride(key, value)
+			if msg != "" {
 				return msg
 			}
+			value = o.Value
 		}
 		v.Attrs[key] = value
 	}

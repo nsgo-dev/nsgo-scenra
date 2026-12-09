@@ -18,6 +18,8 @@
 //	  box class="rounded-full bg-white/60 backdrop-blur-lg px-4 py-2" glass=regular
 //	    text "Floating"
 //	  end
+//	  box class="size-16 rounded-full overflow-hidden bg-red-600" mask="bottom 65%"   # or top/left/right, sweep-cw/sweep-ccw
+//	  end
 //	  box class="flex-row gap-2"
 //	    box class="group selected:bg-blue-50" tap="tab mail"   # selected while mail shows
 //	      text "Mail" class="group-selected:text-blue-600"
@@ -123,7 +125,10 @@
 // An image shows a picture of the assets folder at the top of the
 // project, named by its path there, or one at a URL, and else a
 // placeholder its text describes; rendering=pixelated scales it with
-// nearest-neighbor sampling for pixel art.
+// nearest-neighbor sampling for pixel art. Both box and image take
+// mask= for linear progress clipping (bottom, top, left or right by
+// percentage) and radial clock-sweep overlays (sweep-cw or sweep-ccw by
+// percentage or degrees, with optional from <angle>deg, or none).
 // A text's key names its message in the catalogs of the locales folder
 // at the top of the project, a file per language named as NSGo's are;
 // see LocalesDir. The colors, lengths and words designs share are

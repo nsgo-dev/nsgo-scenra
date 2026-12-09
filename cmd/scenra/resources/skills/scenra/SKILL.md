@@ -89,10 +89,10 @@ Use `kind=start` and `kind=end` for entry and exit points and `kind=decision` fo
 
 A design is drawn with a few primitives, an element a line, each styled with Tailwind CSS 4 classes in `class="…"`:
 
-- `box`: a rectangle laying out what it holds, a column unless its class has flex-row: with classes, any bar, panel, card, button, field, pill, circle or line; `glass="…"` draws Liquid Glass (`regular`, `clear` or `none`, with optional `interactive`, such as `glass=regular` or `glass="clear interactive"`) over what sits behind it, paired with `backdrop-blur-*` and a translucent `bg-*` tint as a fallback where Liquid Glass is unavailable
+- `box`: a rectangle laying out what it holds, a column unless its class has flex-row: with classes, any bar, panel, card, button, field, pill, circle or line; `glass="…"` draws Liquid Glass (`regular`, `clear` or `none`, with optional `interactive`, such as `glass=regular` or `glass="clear interactive"`) over what sits behind it, paired with `backdrop-blur-*` and a translucent `bg-*` tint as a fallback where Liquid Glass is unavailable; `mask="…"` clips it by linear progress (`bottom`, `top`, `left` or `right` `<0-100>%`, such as `mask="bottom 65%"`) or radial clock sweep (`sweep-cw` or `sweep-ccw` `<0-100>%` or `<0-360>deg` with optional `from <0-360>deg`, such as `mask="sweep-cw 35%"`, or `none`)
 - `text`: its text, which wraps; size, weight and color it with classes; `key="…"` shows a message of `locales/` instead, as Languages says
 - `icon`: the Lucide icon its text names, as high as its font size: size it with size-* and color it with text-*
-- `image`: a picture its text describes: the one `src="…"` names, a file of `assets/` such as `src="assets/latte.jpg"` or a URL, or else a placeholder; `rendering="…"` sets scaling (`smooth` by default, or `pixelated` for crisp nearest-neighbor pixel art); size it with classes; see Pictures
+- `image`: a picture its text describes: the one `src="…"` names, a file of `assets/` such as `src="assets/latte.jpg"` or a URL, or else a placeholder; `rendering="…"` sets scaling (`smooth` by default, or `pixelated` for crisp nearest-neighbor pixel art); `mask="…"` clips it by linear progress or radial clock sweep as on `box`; size it with classes; see Pictures
 - `svg`: any drawing, such as a chart, a logo or an illustration: its text is an SVG document, quoted with single quotes inside, sized by its class or else its viewBox
 - `use`: the component its text names, a file of `components/`, or else the design or view of that name, drawn as the component's element, its classes added; see Components
 - `box` with `outlet="…"`: a place designs of other files fill; see Windows and outlets
@@ -240,12 +240,12 @@ use menu-item title="Mocha" tag.class="hidden"
 ```
 
 - `<name>="…"` replaces the text of the elements of that name: a text's words, an icon's name, an image's description, an SVG document, or the component a `use` draws, swapping it for another. A box has no text.
-- `<name>.class="…"` adds classes to theirs, which win over the ones they conflict with, so it recolors, resizes or, with `hidden`, hides them; `<name>.glass="…"` replaces a box's or slot's Liquid Glass effect (`regular`, `clear`, `none`, with optional `interactive`), `<name>.src="…"` replaces an image's picture, `<name>.rendering="…"` replaces an image's scaling (`smooth` or `pixelated`), `<name>.key="…"` a text's message, and `<name>.tap="…"` an element's tap. A text set by `<name>="…"` shows in place of its message.
+- `<name>.class="…"` adds classes to theirs, which win over the ones they conflict with, so it recolors, resizes or, with `hidden`, hides them; `<name>.glass="…"` replaces a box's or slot's Liquid Glass effect (`regular`, `clear`, `none`, with optional `interactive`), `<name>.mask="…"` replaces a box's or image's progress or radial sweep mask (`none`, `bottom`/`top`/`left`/`right`, `sweep-cw`/`sweep-ccw`), `<name>.src="…"` replaces an image's picture, `<name>.rendering="…"` replaces an image's scaling (`smooth` or `pixelated`), `<name>.key="…"` a text's message, and `<name>.tap="…"` an element's tap. A text set by `<name>="…"` shows in place of its message.
 - `<name>.panel="…"` makes them a panel a tab shows, as `panel=` does, and `<name>.note="…"` notes them where the use is: the note is the using file's, as a note on the use itself is.
 - `<name>.variant="…"` picks the variants of the component a `use` of that name draws, and `<name>.state="…"` puts the elements in states, as Variants says.
 - `<a>/<b>="…"` changes the elements named b of the component the use named a draws, and so on down.
 - Every element of a name changes, so give one name to several elements that show one value. Name the elements that vary between uses, and keep the component's own values realistic: they show where a use changes nothing.
-- A name is letters, digits, `_` and `-`, and never a word elements take: name, class, glass, tap, panel, note, variant, state, outlet, key, src or rendering.
+- A name is letters, digits, `_` and `-`, and never a word elements take: name, class, glass, mask, tap, panel, note, variant, state, outlet, key, src or rendering.
 
 ### Variants
 

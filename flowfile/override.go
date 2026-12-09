@@ -37,7 +37,7 @@ import (
 // besides its text: classes, which add to its own, glass, those replacing its
 // own, the modes it shows, a text's message key, the note the using file keeps on it, and the variants and states
 // of what it draws.
-var OverrideAttrs = []string{"class", "glass", "mode", "key", "src", "rendering", "tap", "panel", "note", "variant", "state"}
+var OverrideAttrs = []string{"class", "glass", "mask", "mode", "key", "src", "rendering", "tap", "panel", "note", "variant", "state"}
 
 // useAttrs are the attributes a use takes besides the common ones and
 // what it changes by names: the variants of its component it draws,
@@ -112,6 +112,11 @@ func parseOverride(key, value string) (Override, string) {
 	if msg := checkUseAttr(attr, value); msg != "" {
 		return Override{}, msg
 	}
+	if attr == "mask" {
+		if m, err := ParseMask(value); err == nil {
+			o.Value = m.String()
+		}
+	}
 	return o, ""
 }
 
@@ -121,6 +126,10 @@ func checkUseAttr(attr, value string) string {
 	switch attr {
 	case "glass":
 		if _, err := ParseGlass(value); err != nil {
+			return err.Error()
+		}
+	case "mask":
+		if _, err := ParseMask(value); err != nil {
 			return err.Error()
 		}
 	case "rendering":
@@ -704,6 +713,8 @@ func overrideProblem(o Override, path []string, name string, els []Element, part
 		switch {
 		case o.Attr == "glass" && el.Kind != "box" && el.Kind != "slot" && el.Kind != "use":
 			return fmt.Sprintf("sets the glass of %s, a %s, which only boxes take", path[0], el.Kind)
+		case o.Attr == "mask" && el.Kind != "box" && el.Kind != "image":
+			return fmt.Sprintf("sets the mask of %s, a %s, which only boxes and images take", path[0], el.Kind)
 		case o.Attr == "key" && el.Kind != "text":
 			return fmt.Sprintf("sets the key of %s, a %s, which only texts take", path[0], el.Kind)
 		case o.Attr == "src" && el.Kind != "image":

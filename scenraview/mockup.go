@@ -713,8 +713,15 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			return core.Style{}
 		}
 	}
+	glass := glassStyle(el.Attr("glass"))
+	var mask core.Style
+	if sel.wireframe {
+		glass = core.Style{}
+	} else if el.Kind == "box" || el.Kind == "image" {
+		mask.Mask = maskGradient(el)
+	}
 	placeholder := func(icon func() *core.SVG) core.Node {
-		return core.View{Class: "h-40 items-center justify-center overflow-hidden bg-muted " + class, Label: el.Text,
+		return core.View{Class: "h-40 items-center justify-center overflow-hidden bg-muted " + class, Style: mask, Label: el.Text,
 			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireBoxStyle(cx)),
 			Children: []core.Node{core.Icon{SVG: icon(), Class: "size-8 text-muted-foreground"}}}
 	}
@@ -725,10 +732,6 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 		inner.scope, inner.holder = in, key
 		return elements(cx, els, under, inner), ok
 	}
-	glass := glassStyle(el.Attr("glass"))
-	if sel.wireframe {
-		glass = core.Style{}
-	}
 	switch el.Kind {
 	case "box":
 		kids, _ := children()
@@ -736,7 +739,9 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 		if el.Attr("outlet") != "" {
 			boxSel.tone = wireView
 		}
-		return core.View{Class: class, Style: glass, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, boxSel.wireBoxStyle(cx)), Selected: selected,
+		boxStyle := glass
+		boxStyle.Mask = mask.Mask
+		return core.View{Class: class, Style: boxStyle, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, boxSel.wireBoxStyle(cx)), Selected: selected,
 			Children: kids}
 	case "slot":
 		kids, _ := children()
@@ -771,7 +776,7 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			}
 			source = core.ImageSource{Data: pic.data}
 		}
-		return core.Image{Source: source, ResizeMode: core.Cover, Sampling: imageSampling(el), Class: "h-40 overflow-hidden " + class, Label: el.Text,
+		return core.Image{Source: source, ResizeMode: core.Cover, Sampling: imageSampling(el), Style: mask, Class: "h-40 overflow-hidden " + class, Label: el.Text,
 			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide}
 	case "svg":
 		doc, err := core.ParseSVG([]byte(el.Text))
@@ -826,6 +831,80 @@ func glassStyle(v string) core.Style {
 	}
 	s.GlassInteractive = g.Interactive
 	return s
+}
+
+// maskGradient turns a box or image element's mask= attribute into a
+// hard-stop NSGo Gradient for Style.Mask, or nil when unset or none.
+func maskGradient(el flowfile.Element) *core.Gradient {
+	m, ok := el.Mask()
+	if !ok {
+		return nil
+	}
+	opaque := core.RGB(0xffffff)
+	transparent := core.Transparent
+	p := float32(m.Percent)
+
+	switch m.Kind {
+	case flowfile.MaskBottom, flowfile.MaskTop, flowfile.MaskLeft, flowfile.MaskRight:
+		var angle float32
+		switch m.Kind {
+		case flowfile.MaskBottom:
+			angle = 0
+		case flowfile.MaskTop:
+			angle = 180
+		case flowfile.MaskLeft:
+			angle = 90
+		case flowfile.MaskRight:
+			angle = 270
+		}
+		return &core.Gradient{
+			Kind:  core.GradientLinear,
+			Angle: angle,
+			Stops: hardMaskStops(p, false, opaque, transparent),
+			Space: core.ColorSpaceSRGB,
+		}
+	case flowfile.MaskSweepCW, flowfile.MaskSweepCCW:
+		return &core.Gradient{
+			Kind:  core.GradientConic,
+			Angle: float32(m.From),
+			Stops: hardMaskStops(p, m.Kind == flowfile.MaskSweepCCW, opaque, transparent),
+			Space: core.ColorSpaceSRGB,
+		}
+	}
+	return nil
+}
+
+// hardMaskStops returns hard-edge gradient stops that reveal p% of the
+// gradient line or turn, starting from 0% when reverse is false and
+// ending at 100% when reverse is true.
+func hardMaskStops(p float32, reverse bool, opaque, transparent core.Color) []core.ColorStop {
+	switch {
+	case p <= 0:
+		return []core.ColorStop{
+			{Color: transparent, At: core.Pct(0)},
+			{Color: transparent, At: core.Pct(100)},
+		}
+	case p >= 100:
+		return []core.ColorStop{
+			{Color: opaque, At: core.Pct(0)},
+			{Color: opaque, At: core.Pct(100)},
+		}
+	case reverse:
+		cut := 100 - p
+		return []core.ColorStop{
+			{Color: transparent, At: core.Pct(0)},
+			{Color: transparent, At: core.Pct(cut)},
+			{Color: opaque, At: core.Pct(cut)},
+			{Color: opaque, At: core.Pct(100)},
+		}
+	default:
+		return []core.ColorStop{
+			{Color: opaque, At: core.Pct(0)},
+			{Color: opaque, At: core.Pct(p)},
+			{Color: transparent, At: core.Pct(p)},
+			{Color: transparent, At: core.Pct(100)},
+		}
+	}
 }
 
 // imageSampling turns an image element's rendering= attribute into NSGo's
