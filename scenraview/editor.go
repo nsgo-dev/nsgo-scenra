@@ -36,6 +36,11 @@ type Options struct {
 	// OpenSettings, when set, shows where the app sets up the agents,
 	// which the assistant's header offers.
 	OpenSettings func()
+	// OpenAgents, when set, shows the app's settings of the agents and
+	// their models, which the assistant offers where none can run, apart
+	// from OpenSettings so a host can leave the header without a settings
+	// button; OpenSettings stands in for it when nil.
+	OpenAgents func()
 	// Toaster shows what failed to open or save, and what was saved; one
 	// of the editor's own when nil, which Toaster returns for the app to
 	// show.

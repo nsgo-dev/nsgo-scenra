@@ -80,3 +80,6 @@ versionValue:
 tagline: Design apps by talking.
 releaseNotes: Release notes
 freeAndOpenSource: Free and open source
+accountsSection: Accounts
+usageLimits: Usage limits
+accountsEmpty: The usage limits of the agents' accounts you are signed in to show here, once read.

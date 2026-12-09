@@ -17,18 +17,19 @@ func statsSwitch(cx *core.Scope) core.Node {
 }
 
 // settingsDialog is the settings over the window, whichever tab shows:
-// the language and theme, the agents and their models, the model titling
-// conversations, the usage statistics and the app's version and links. open and category live outside
-// the views a new language builds again, so the dialog stays on its page.
+// the language and theme, the agents and their models, the limits of their
+// accounts, the model titling conversations, the usage statistics and the
+// app's version and links. open and category live outside the views a new
+// language builds again, so the dialog stays on its page.
 func settingsDialog(cx *core.Scope, m *chatview.Model, n *namer, open *core.Signal[bool], category *core.Signal[string]) core.Node {
 	return chatview.SettingsDialog{Model: m, Open: open, Category: category,
-		Settings: func(agents []ui.SettingsCategory) []ui.SettingsCategory { return settingsCategories(cx, n, agents) }}
+		Settings: func(agents []ui.SettingsCategory) []ui.SettingsCategory { return settingsCategories(cx, m, n, agents) }}
 }
 
 // settingsCategories are Scenra's own categories around the agents'. The
 // controls hold their state in scopes of their own, as the page is built
 // again when the agents change.
-func settingsCategories(cx *core.Scope, n *namer, agents []ui.SettingsCategory) []ui.SettingsCategory {
+func settingsCategories(cx *core.Scope, m *chatview.Model, n *namer, agents []ui.SettingsCategory) []ui.SettingsCategory {
 	tr := locales.For(cx)
 	general := ui.SettingsCategory{ID: "general", Title: tr.SettingsGeneral(), Icon: lucide.Settings, Groups: []ui.SettingsGroup{{
 		ID: "general", Items: []ui.SettingsItem{{
@@ -42,5 +43,31 @@ func settingsCategories(cx *core.Scope, n *namer, agents []ui.SettingsCategory) 
 			ID: "send", Title: tr.StatsSend(), Description: tr.StatsDetail(), Keywords: []string{"statistics", "privacy"}, Control: core.Func(statsSwitch),
 		}}}}}
 	out := append([]ui.SettingsCategory{general}, agents...)
-	return append(out, namingSettings(cx, n), stats, aboutSettings(cx))
+	return append(out, accountsSettings(cx, m), namingSettings(cx, n), stats, aboutSettings(cx))
+}
+
+// accountsSettings are the limits of the agents' accounts signed in, which
+// tell when one runs out or its sign-in expired, as Agio's own app shows in
+// its sidebar.
+func accountsSettings(cx *core.Scope, m *chatview.Model) ui.SettingsCategory {
+	tr := locales.For(cx)
+	return ui.SettingsCategory{ID: "accounts", Title: tr.AccountsSection(), Icon: lucide.CircleUser, Groups: []ui.SettingsGroup{{
+		ID: "accounts", Title: tr.UsageLimits(), Items: []ui.SettingsItem{{
+			ID: "limits", Title: tr.UsageLimits(), Keywords: []string{"accounts", "quota", "limits", "usage", "sign in"},
+			Content: core.Func(func(cx *core.Scope) core.Node { return accountLimits(cx, m) }),
+		}}}}}
+}
+
+// accountLimits are the accounts' limits, or a note that none are read.
+// Only whether there are any builds it again; Quotas follows the rest.
+func accountLimits(cx *core.Scope, m *chatview.Model) core.Node {
+	some := core.NewMemo(cx, func() bool { return len(m.State().Quotas) > 0 })
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		if !some.Get() {
+			empty := ui.Text(locales.For(cx).AccountsEmpty(), 13, ui.Regular, ui.ColorsOf(cx).Muted)
+			empty.Style.Padding = core.All(12)
+			return empty
+		}
+		return chatview.Quotas{Model: m}
+	})
 }

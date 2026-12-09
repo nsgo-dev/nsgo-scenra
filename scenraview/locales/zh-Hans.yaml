@@ -80,8 +80,26 @@ replyPlaceholder: 回复…
 newPlaceholder: 描述要设计的应用或流程…
 interruptPlaceholder: 中断并重新引导…
 lookingForAgents: 正在查找编程智能体…
-noAgents: 没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Cursor，然后重新查找。
+noAgents: 没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Grok Build，然后重新查找。
 lookAgain: 重新查找
+agentsOff: 所有编程智能体都已关闭。请在智能体设置中开启一个。
+agentFailed: "{agent}：{error}"
+agentSettings: 智能体设置
+signInExpired: "{account} 的登录已过期。请用它的命令行工具重新登录。"
+runDone: 助手已回复。
+runFailed: 助手遇到了问题。
+showReply: 查看对话
+suggestSignIn: 为移动应用设计一个登录界面
+suggestOnboarding: 画出新用户的引导流程
+suggestCheckout: 设计一个结账页面及其支付步骤
+removeChatTitle: 删除这个对话？
+removeChatDetail: "Scenra 将忘记“{title}”，之后无法再继续这个对话。"
+cancel: 取消
+delete: 删除
+agoNow: 刚刚
+agoMinutes: "{count} 分钟"
+agoHours: "{count} 小时"
+agoDays: "{count} 天"
 startingStatus: 正在启动智能体…
 loadingHistory: 正在加载对话…
 thinking: 思考

@@ -82,8 +82,45 @@ replyPlaceholder: Reply…
 newPlaceholder: Describe an app or a process to design…
 interruptPlaceholder: Interrupt and redirect…
 lookingForAgents: Looking for coding agents…
-noAgents: No coding agent found. Install a supported one, such as Claude Code, Codex or Cursor, then look again.
+noAgents: No coding agent found. Install a supported one, such as Claude Code, Codex or Grok Build, then look again.
 lookAgain: Look again
+agentsOff: Every coding agent is turned off. Turn one on in the agents' settings.
+agentFailed:
+  message: "{agent}: {error}"
+  description: Why a coding agent that was found cannot run; agent is its name and error its own message.
+agentSettings: Agent Settings
+signInExpired:
+  message: "The {account} sign-in expired. Sign in again with its command-line tool."
+  description: Said of the account the conversation's model uses; account names its provider, such as Claude.
+runDone: The assistant replied.
+runFailed: The assistant ran into a problem.
+showReply:
+  message: Show the Conversation
+  description: What screen readers say of the line telling how a run that ended unseen went.
+suggestSignIn: Design a sign-in screen for a mobile app
+suggestOnboarding: Draw the onboarding flow for new users
+suggestCheckout: Design a checkout with its payment steps
+removeChatTitle: Delete this conversation?
+removeChatDetail:
+  message: "Scenra forgets “{title}”, which can then no longer be resumed."
+  description: The confirmation of deleting a conversation; title is its title.
+cancel: Cancel
+delete: Delete
+agoNow:
+  message: now
+  description: A conversation's last change in the conversations' menu, under a minute ago.
+agoMinutes:
+  message: "{count}m"
+  placeholders:
+    count: {type: int}
+agoHours:
+  message: "{count}h"
+  placeholders:
+    count: {type: int}
+agoDays:
+  message: "{count}d"
+  placeholders:
+    count: {type: int}
 startingStatus: Starting the agent…
 loadingHistory: Loading the conversation…
 thinking:

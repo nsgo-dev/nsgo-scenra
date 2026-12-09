@@ -124,7 +124,53 @@ func chatTurn(cx *core.Scope, a *assistant, id string, state *chat.ConversationS
 				}
 				return core.Group(nil)
 			})
-		}}
+		},
+		Actions:     func(cx *core.Scope) core.Node { return turnActions(cx, a, id, state, current) },
+		ShowActions: func() bool { return current().Status != transcript.Running }}
+}
+
+// turnActions copy a turn's reply and, for the latest turn when it failed
+// or was stopped, send its message again.
+func turnActions(cx *core.Scope, a *assistant, id string, state *chat.ConversationState, current func() *transcript.Turn) core.Node {
+	m := a.m
+	key := func() string {
+		t := current()
+		return fmt.Sprint(t.Final() != nil, t.Status)
+	}
+	return region(cx, key, func(cx *core.Scope) core.Node {
+		t := current()
+		tid := t.ID
+		actions := chat.Actions{TestID: "turn-actions-" + tid}
+		if t.Final() != nil {
+			actions.Text = func() string {
+				if f := current().Final(); f != nil {
+					return f.Text
+				}
+				return ""
+			}
+		}
+		if t.Status == transcript.Failed || t.Status == transcript.Cancelled {
+			actions.CanRetry = func() bool {
+				c := m.Conversation(id)
+				n := len(c.Turns)
+				return n > 0 && c.Turns[n-1].ID == tid && !c.Running && !c.Starting
+			}
+			canRetry := actions.CanRetry
+			actions.OnRetry = func() {
+				if !core.Untracked(cx, canRetry) || a.agent.GetUntracked() != id {
+					return
+				}
+				msg := agio.Message{Text: t.Prompt, Files: t.Files}
+				state.JumpToLatest()
+				a.sent()
+				m.Do(func(b agio.Backend) error { return b.Send(id, msg) }, nil)
+			}
+		}
+		if actions.Text == nil && actions.OnRetry == nil {
+			return core.Group(nil)
+		}
+		return actions
+	})
 }
 
 // composerLine is a line of the composer's editor.
@@ -149,6 +195,8 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 			draft.Set(drafts[id])
 		})
 	})
+	a.fill = draft.Set
+	cx.Cleanup(func() { a.fill = nil })
 	conv := func() *agio.Conversation { return m.Conversation(a.agent.Get()) }
 	empty := func() bool { return strings.TrimSpace(draft.Get()) == "" }
 	running := func() bool { c := conv(); return c.Running || c.Starting }
@@ -247,46 +295,144 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 			}
 			return core.Style{AlignItems: core.AlignCenter}
 		}}
-	return column(8, core.Show{When: open, Then: func(cx *core.Scope) core.Node { return banner(cx, a) }}, row)
+	return column(8, core.Show{When: open, Then: func(cx *core.Scope) core.Node { return banner(cx, a) }},
+		core.Show{When: func() bool { return !open() && a.unseen.Get() != "" }, Then: func(cx *core.Scope) core.Node { return ended(cx, a) }},
+		row)
 }
 
-// banner shows what keeps the assistant from working: no agents, a lost
-// connection or a failed request.
+// ended says, while the conversation hides, how the run that ended unseen
+// went: the reply's first line, or its error, opening the conversation
+// when pressed.
+func ended(cx *core.Scope, a *assistant) core.Node {
+	tr := locales.For(cx)
+	colors := ui.ColorsOf(cx)
+	last := func() *transcript.Turn {
+		c := a.m.Conversation(a.unseen.Get())
+		if n := len(c.Turns); n > 0 {
+			return c.Turns[n-1]
+		}
+		return &transcript.Turn{}
+	}
+	failed := func() bool { return last().Status == transcript.Failed }
+	return region(cx, func() string { return fmt.Sprint(failed()) }, func(cx *core.Scope) core.Node {
+		icon, tint := lucide.CircleCheck, colors.Accent
+		if failed() {
+			icon, tint = lucide.CircleAlert, colors.Danger
+		}
+		text := ui.Textf(func() string {
+			t := last()
+			switch {
+			case t.Status == transcript.Failed && t.Err != "":
+				return t.Err
+			case t.Status == transcript.Failed:
+				return tr.RunFailed()
+			case t.Final() != nil:
+				return agent.FirstLine(t.Final().Text)
+			}
+			return tr.RunDone()
+		}, 13, ui.Regular, colors.Muted)
+		text.MaxLines = 1
+		text.Style = text.Style.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})
+		return core.View{Role: core.RoleButton, Label: tr.ShowReply(), TestID: "assistant-unseen", OnPress: func(core.PressEvent) { a.focus() },
+			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, MinWidth: core.Pt(0), Padding: core.Symmetric(4, 6), Margin: core.Edges{Left: -6, Right: -6}, CornerRadius: 8},
+			StyleFunc: func() core.Style {
+				return core.Style{Hover: &core.Style{Background: ui.Alpha(colors.Text(), .05)}, Focus: ui.FocusRing(cx, -2)}
+			},
+			Children: []core.Node{ui.Icon(icon, 14, tint), text}}
+	})
+}
+
+// banner shows what keeps the assistant from working: a lost connection,
+// a failed request, agents failing, turned off, offering no models or not
+// found, or an account's expired sign-in.
 func banner(cx *core.Scope, a *assistant) core.Node {
 	m := a.m
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
-	problems := func() []string {
-		s := m.State()
-		var out []string
-		if s.Err != "" {
-			out = append(out, s.Err)
-		}
-		if c := s.Conversation(a.agent.Get()); c != nil && c.Err != "" {
-			out = append(out, c.Err)
-		}
-		if n := m.Notice(); n != "" {
-			out = append(out, n)
-		}
-		return out
-	}
-	missing := func() bool { s := m.State(); return !s.Discovering && !s.Ready() && s.Err == "" }
-	key := func() string { return strings.Join(problems(), "\x00") + fmt.Sprint(missing()) }
+	settings := a.openAgents()
+	rows := func() []notice { return notices(tr, m.State(), a.agent.Get(), m.Notice()) }
+	key := func() string { return fmt.Sprint(rows()) }
 	return region(cx, key, func(cx *core.Scope) core.Node {
-		var rows []core.Node
-		for _, p := range problems() {
-			rows = append(rows, row(8, ui.Icon(lucide.CircleAlert, 14, colors.Danger), wrapped(p, 13, colors.Danger)))
+		var nodes []core.Node
+		for _, n := range rows() {
+			tint := colors.Danger
+			if n.muted {
+				tint = colors.Muted
+			}
+			children := []core.Node{ui.Icon(lucide.CircleAlert, 14, tint), wrapped(n.text, 13, tint)}
+			if n.look {
+				children = append(children, ui.Button{Text: tr.LookAgain(), Size: ui.SizeSmall, Icon: lucide.RefreshCw, TestID: "look-again",
+					OnPress: func() { m.Do(func(b agio.Backend) error { b.Discover(); return nil }, nil) }})
+			}
+			if n.settings && settings != nil {
+				children = append(children, ui.Button{Text: tr.AgentSettings(), Size: ui.SizeSmall, Variant: ui.ButtonSecondary, Icon: lucide.Settings, TestID: "agent-settings",
+					OnPress: settings})
+			}
+			nodes = append(nodes, row(8, children...))
 		}
-		if missing() {
-			rows = append(rows, row(8, ui.Icon(lucide.CircleAlert, 14, colors.Muted), wrapped(tr.NoAgents(), 13, colors.Muted),
-				ui.Button{Text: tr.LookAgain(), Size: ui.SizeSmall, Icon: lucide.RefreshCw, TestID: "look-again",
-					OnPress: func() { m.Do(func(b agio.Backend) error { b.Discover(); return nil }, nil) }}))
-		}
-		if len(rows) == 0 {
+		if len(nodes) == 0 {
 			return core.Group(nil)
 		}
-		return chat.GlassPanel{Children: []core.Node{column(8, rows...)}}
+		return chat.GlassPanel{Children: []core.Node{column(8, nodes...)}}
 	})
+}
+
+// notice is a row of the banner: its text, muted when it is no failure,
+// and whether it offers to look for the agents again or their settings.
+type notice struct {
+	text                  string
+	muted, look, settings bool
+}
+
+// notices are the banner's rows for the state s, the conversation id shown
+// and the last request's failure.
+func notices(tr locales.Messages, s agio.State, id, failure string) []notice {
+	var out []notice
+	if s.Err != "" {
+		out = append(out, notice{text: s.Err})
+	}
+	c := s.Conversation(id)
+	if c != nil && c.Err != "" {
+		out = append(out, notice{text: c.Err})
+	}
+	if failure != "" {
+		out = append(out, notice{text: failure})
+	}
+	if !s.Discovering && !s.Ready() && s.Err == "" {
+		// A tool counts as found as the agents' settings count it.
+		found, on := false, false
+		var failing []notice
+		for _, t := range s.Tools {
+			if t.Path == "" && len(t.Catalog.Models) == 0 {
+				continue
+			}
+			found = true
+			if t.Disabled {
+				continue
+			}
+			on = true
+			if t.Err != "" {
+				failing = append(failing, notice{text: tr.AgentFailed(t.Tool.Name(), t.Err)})
+			}
+		}
+		switch {
+		case len(failing) > 0:
+			failing[len(failing)-1].look, failing[len(failing)-1].settings = true, true
+			out = append(out, failing...)
+		case !found:
+			out = append(out, notice{text: tr.NoAgents(), muted: true, look: true})
+		case !on:
+			out = append(out, notice{text: tr.AgentsOff(), muted: true, settings: true})
+		default:
+			out = append(out, notice{text: tr.NoEnabledModels(), muted: true, settings: true})
+		}
+	}
+	if c != nil {
+		if q := s.Quota(c.Model); q != nil && q.Expired {
+			out = append(out, notice{text: tr.SignInExpired(q.Provider.Name())})
+		}
+	}
+	return out
 }
 
 // choices are the model, reasoning level and service tier pickers of the
@@ -407,7 +553,7 @@ func modelPopover(cx *core.Scope, a *assistant, id string, choose func(key strin
 					core.Dynamic(func(cx *core.Scope) core.Node {
 						q := strings.ToLower(strings.TrimSpace(query.Get()))
 						return region(cx, func() string { return q + "\x00" + selected() + "\x00" + models() }, func(cx *core.Scope) core.Node {
-							return modelRows(cx, a, id, q, core.Untracked(cx, selected), func(key string) { open.Set(false); choose(key) })
+							return modelRows(cx, a, id, q, core.Untracked(cx, selected), func(key string) { open.Set(false); choose(key) }, func() { open.Set(false) })
 						})
 					})}}}},
 		}}
@@ -419,8 +565,9 @@ func locked(c *agio.Conversation) bool {
 }
 
 // modelRows lists the offered models matching the search under their
-// headings.
-func modelRows(cx *core.Scope, a *assistant, id, query, selected string, choose func(key string)) core.Node {
+// headings, or, with none turned on, a way to the agents' settings, after
+// which close closes the list.
+func modelRows(cx *core.Scope, a *assistant, id, query, selected string, choose func(key string), close func()) core.Node {
 	m := a.m
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
@@ -451,16 +598,23 @@ func modelRows(cx *core.Scope, a *assistant, id, query, selected string, choose 
 	}
 	if count == 0 {
 		empty := tr.NoResults()
+		settings := a.openAgents()
 		switch {
 		case query != "":
+			settings = nil
 		case s.Discovering:
-			empty = tr.LoadingModels()
+			empty, settings = tr.LoadingModels(), nil
 		default:
 			empty = tr.NoEnabledModels()
 		}
 		t := ui.Text(empty, 13, ui.Regular, colors.Muted)
-		t.Style.Padding = core.All(8)
-		return t
+		if settings == nil {
+			t.Style.Padding = core.All(8)
+			return t
+		}
+		return core.View{Style: core.Style{Padding: core.All(8), Gap: 8, AlignItems: core.AlignStart}, Children: []core.Node{t,
+			ui.Button{Text: tr.AgentSettings(), Size: ui.SizeSmall, Variant: ui.ButtonSecondary, Icon: lucide.Settings, TestID: "models-settings",
+				OnPress: func() { close(); settings() }}}}
 	}
 	return core.View{Style: core.Style{Gap: 1}, Children: rows}
 }

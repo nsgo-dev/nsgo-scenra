@@ -38,7 +38,7 @@ type assistant struct {
 	restoring int
 	// saved are the conversations kept by folder, newest first, which key,
 	// when set, keeps in the storage; resumed are the cursors the
-	// conversations resumed this run were saved with, by ID.
+	// conversations resumed this run were saved with first, by ID.
 	saved   map[string][]savedChat
 	key     string
 	resumed map[string]string
@@ -60,6 +60,12 @@ type assistant struct {
 	// clock ticks each second while the conversation shown runs, for
 	// its timer.
 	clock *core.Signal[time.Time]
+	// unseen is the conversation whose run ended while the conversation
+	// hid, "" once the assistant has the focus again, so the composer at
+	// rest says how it ended.
+	unseen *core.Signal[string]
+	// fill puts text in the composer's draft, once the composer shows.
+	fill func(text string)
 }
 
 // choice is a conversation's model, as its agent.Key naming its agent,
@@ -70,22 +76,46 @@ type choice struct {
 	Tier   string `json:"tier,omitempty"`
 }
 
-// savedChat is what resumes a conversation: its agent's session and
-// choices.
+// savedChat is what resumes a conversation: its agent's session, those of
+// the agents it switched from, and its choices.
 type savedChat struct {
-	Title   string    `json:"title,omitempty"`
-	Model   string    `json:"model"`
-	Effort  string    `json:"effort,omitempty"`
-	Tier    string    `json:"tier,omitempty"`
-	Cursor  string    `json:"cursor"`
-	Created time.Time `json:"created,omitzero"`
-	Updated time.Time `json:"updated,omitzero"`
+	Title   string         `json:"title,omitempty"`
+	Model   string         `json:"model"`
+	Effort  string         `json:"effort,omitempty"`
+	Tier    string         `json:"tier,omitempty"`
+	Cursor  string         `json:"cursor"`
+	Earlier []agio.Session `json:"earlier,omitempty"`
+	Created time.Time      `json:"created,omitzero"`
+	Updated time.Time      `json:"updated,omitzero"`
+}
+
+// first names a saved conversation by its first session, which stays as
+// its agent switches, while Cursor names the latest.
+func (s savedChat) first() string {
+	if len(s.Earlier) > 0 {
+		return s.Earlier[0].Cursor
+	}
+	return s.Cursor
+}
+
+// same reports whether s and o resume the same way.
+func (s savedChat) same(o savedChat) bool {
+	return s.Title == o.Title && s.Model == o.Model && s.Effort == o.Effort && s.Tier == o.Tier && s.Cursor == o.Cursor &&
+		slices.Equal(s.Earlier, o.Earlier) && s.Created.Equal(o.Created) && s.Updated.Equal(o.Updated)
+}
+
+// firstSession is c's first session, as savedChat.first names it.
+func firstSession(c *agio.Conversation) string {
+	if len(c.Earlier) > 0 {
+		return c.Earlier[0].Cursor
+	}
+	return c.Cursor
 }
 
 func newAssistant(cx *core.Scope, e *Editor) *assistant {
 	a := &assistant{cx: cx, e: e, m: e.opts.Agents, agent: core.NewSignal(cx, ""),
 		saved: map[string][]savedChat{}, resumed: map[string]string{}, gone: map[string]bool{},
-		composer: &core.Ref{}, focused: core.NewSignal(cx, false), clock: core.NewSignal(cx, time.Now())}
+		composer: &core.Ref{}, focused: core.NewSignal(cx, false), clock: core.NewSignal(cx, time.Now()), unseen: core.NewSignal(cx, "")}
 	if a.m == nil {
 		return a
 	}
@@ -143,6 +173,22 @@ func newAssistant(cx *core.Scope, e *Editor) *assistant {
 				a.choose(now)
 			}
 			seen, was = id, now
+		})
+	})
+	// A run of the conversation shown that ends while the conversation
+	// hides leaves word of it, unless the user stopped it.
+	var ran string
+	cx.Effect(func() {
+		id := a.agent.Get()
+		c := a.m.Conversation(id)
+		cx.Untrack(func() {
+			if !c.Running && ran == id && id != "" && !a.expanded() && len(c.Turns) > 0 && c.Turns[len(c.Turns)-1].Status != transcript.Cancelled {
+				a.unseen.Set(id)
+			}
+			ran = ""
+			if c.Running {
+				ran = id
+			}
 		})
 	})
 	return a
@@ -212,7 +258,7 @@ func (a *assistant) open(dir string) {
 	a.restoring = len(saved)
 	for _, s := range slices.Backward(saved) {
 		c := agio.Create{Dir: dir, Title: s.Title, SystemPrompt: prompt(dir), Model: s.Model, Effort: s.Effort, Tier: s.Tier,
-			Cursor: s.Cursor, Created: s.Created, Updated: s.Updated}
+			Cursor: s.Cursor, Earlier: s.Earlier, Created: s.Created, Updated: s.Updated}
 		var id string
 		a.m.Do(func(b agio.Backend) (err error) {
 			id, err = b.Create(c)
@@ -225,7 +271,7 @@ func (a *assistant) open(dir string) {
 				return
 			}
 			if err == nil {
-				a.resumed[id] = s.Cursor
+				a.resumed[id] = s.first()
 			}
 			if a.restoring--; a.restoring == 0 {
 				a.showLatest()
@@ -302,14 +348,14 @@ func (a *assistant) note(s agio.State) {
 		if a.gone[c.ID] {
 			continue
 		}
-		live[c.Cursor], live[a.resumed[c.ID]] = true, true
-		if c.Cursor != "" && c.Model != "" {
+		live[firstSession(c)], live[a.resumed[c.ID]] = true, true
+		if (c.Cursor != "" || len(c.Earlier) > 0) && c.Model != "" {
 			kept = append(kept, savedChat{Title: chatTitle(c), Model: c.Model, Effort: c.Effort, Tier: c.Tier,
-				Cursor: c.Cursor, Created: c.Created, Updated: c.Updated})
+				Cursor: c.Cursor, Earlier: c.Earlier, Created: c.Created, Updated: c.Updated})
 		}
 	}
 	for _, c := range a.saved[a.dir] {
-		if !live[c.Cursor] {
+		if !live[c.first()] {
 			kept = append(kept, c)
 		}
 	}
@@ -320,7 +366,7 @@ func (a *assistant) note(s agio.State) {
 // keep saves chats as the open folder's, among the other folders' kept
 // since.
 func (a *assistant) keep(chats []savedChat) {
-	if slices.Equal(chats, a.saved[a.dir]) {
+	if slices.EqualFunc(chats, a.saved[a.dir], savedChat.same) {
 		return
 	}
 	a.reload()
@@ -384,6 +430,9 @@ var openLayout = core.LayoutAnimation{Update: &core.LayoutTransition{Curve: core
 // setFocused says whether the assistant has the focus, opening or
 // closing the conversation smoothly as that changes.
 func (a *assistant) setFocused(on bool) {
+	if on {
+		a.unseen.Set("")
+	}
 	if on == a.focused.GetUntracked() {
 		return
 	}
@@ -448,7 +497,8 @@ func (a *assistant) remove(id string) {
 		return
 	}
 	a.keep(slices.DeleteFunc(slices.Clone(a.saved[a.dir]), func(s savedChat) bool {
-		return s.Cursor != "" && (s.Cursor == c.Cursor || s.Cursor == a.resumed[id])
+		first := s.first()
+		return first != "" && (first == firstSession(c) || first == a.resumed[id])
 	}))
 	delete(a.resumed, id)
 	a.gone[id] = true
@@ -467,14 +517,36 @@ func (a *assistant) ask() func(prompt string) {
 		return nil
 	}
 	return func(prompt string) {
+		// The conversation shows either way, so what keeps the agent from
+		// working shows with it.
+		a.focus()
 		id := a.agent.GetUntracked()
-		if id == "" || a.busy() {
+		s := a.m.Backend().State()
+		c := s.Conversation(id)
+		if c == nil || c.Running || !(s.Ready() || c.Bound) {
 			return
 		}
 		a.sent()
-		a.focus()
 		a.m.Do(func(b agio.Backend) error { return b.Send(id, agio.Message{Text: prompt}) }, nil)
 	}
+}
+
+// openAgents shows the app's settings of the agents, nil when the app
+// gives none.
+func (a *assistant) openAgents() func() {
+	if open := a.e.opts.OpenAgents; open != nil {
+		return open
+	}
+	return a.e.opts.OpenSettings
+}
+
+// suggest puts prompt in the composer, with the focus, for the user to
+// send or change.
+func (a *assistant) suggest(prompt string) {
+	if a.fill != nil {
+		a.fill(prompt)
+	}
+	a.focus()
 }
 
 // sent saves the documents, so what the agent reads is what the user
@@ -564,7 +636,7 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar, docked bool) core.Nod
 				ui.Text(tr.EmptyTitle(), 16, ui.Semibold, colors.Text),
 				core.Text{Content: detail, Style: core.Style{FontSize: 13, LineHeight: 20, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(320)},
 					StyleFunc: ui.Colored(colors.Muted)},
-				core.View{Style: core.Style{Direction: core.Row, Gap: 8, Margin: core.Edges{Top: 4}}, Children: actions},
+				core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, JustifyContent: core.JustifyCenter, Gap: 8, Margin: core.Edges{Top: 4}}, Children: actions},
 			}}
 	}
 	// The transcript is built again for another conversation, as its
@@ -585,7 +657,11 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar, docked bool) core.Nod
 				a.state = nil
 			}
 		})
-		return transcriptView(cx, a, id, state, placeholder(tr.EmptyDetail()))
+		suggestion := func(text string) core.Node {
+			return ui.Button{Text: text, Variant: ui.ButtonSecondary, Size: ui.SizeSmall, OnPress: func() { a.suggest(text) }}
+		}
+		return transcriptView(cx, a, id, state, placeholder(tr.EmptyDetail(),
+			suggestion(tr.SuggestSignIn()), suggestion(tr.SuggestOnboarding()), suggestion(tr.SuggestCheckout())))
 	})
 	if a.m == nil {
 		return core.View{Style: ui.FillRest, StyleFunc: ui.Filled(colors.Background), Children: []core.Node{header, body}}
@@ -632,11 +708,15 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar, docked bool) core.Nod
 }
 
 // chatPicker names the conversation shown and, from a menu, shows or
-// deletes another about the folder; the assistant's name while there are
-// none.
+// deletes another about the folder, once the user confirms; the
+// assistant's name while there are none.
 func chatPicker(cx *core.Scope, a *assistant) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
+	// doomed is the conversation the user asked to delete, which the
+	// alert names while it is open.
+	confirming := a.popup(cx)
+	var doomed, doomedTitle string
 	label := func(c *agio.Conversation) string {
 		if t := chatTitle(c); t != "" {
 			return t
@@ -650,21 +730,35 @@ func chatPicker(cx *core.Scope, a *assistant) core.Node {
 		}
 		var b strings.Builder
 		for _, c := range folderChats(a.m.State(), a.e.folder.Get()) {
-			b.WriteString(c.ID + "\x00" + label(c) + "\x00")
+			b.WriteString(c.ID + "\x00" + label(c) + "\x00" + ago(tr, lastActive(c)) + "\x00")
 		}
 		return b.String()
 	})
-	return core.Dynamic(func(cx *core.Scope) core.Node {
+	alert := ui.AlertDialog{Open: confirming.Get, OnOpenChange: func(o bool, _ base.Reason) { confirming.Set(o) },
+		Title: tr.RemoveChatTitle(), DescriptionFunc: func() string { confirming.Get(); return tr.RemoveChatDetail(doomedTitle) }, TestID: "remove-chat-alert",
+		Actions: []ui.AlertAction{
+			{Text: tr.Cancel(), Variant: ui.ButtonSecondary, Role: core.AlertCancel, Default: true, TestID: "remove-chat-cancel"},
+			{Text: tr.Delete(), Variant: ui.ButtonDanger, Role: core.AlertDestructive, TestID: "remove-chat-confirm",
+				OnPress: func() { a.remove(doomed) }},
+		}}
+	picker := core.Dynamic(func(cx *core.Scope) core.Node {
 		if key.Get() == "" || a.agent.Get() == "" {
 			return ui.Text(tr.Assistant(), 13, ui.Semibold, colors.Text)
 		}
+		open := a.popup(cx)
 		var items []core.Node
 		for _, c := range core.Untracked(cx, func() []*agio.Conversation { return folderChats(a.m.State(), a.e.folder.GetUntracked()) }) {
-			id := c.ID
-			items = append(items, ui.MenuItem{Text: label(c), TestID: "chat-" + id,
+			id, title := c.ID, label(c)
+			when := ui.Text(ago(tr, lastActive(c)), 12, ui.Regular, colors.Faint)
+			when.Style.FlexShrink = core.NoShrink
+			items = append(items, ui.MenuItem{Text: title, TestID: "chat-" + id,
 				Checked: func() bool { return a.agent.Get() == id }, OnSelect: func() { a.show(id) },
-				Trailing: ui.IconButton{Icon: lucide.Trash, Label: tr.RemoveChat(), Size: 22, Tint: colors.Muted,
-					OnPress: func() { a.remove(id) }, TestID: "remove-chat-" + id}})
+				Trailing: row(4, when, ui.IconButton{Icon: lucide.Trash, Label: tr.RemoveChat(), Size: 22, Tint: colors.Muted,
+					OnPress: func() {
+						open.Set(false)
+						doomed, doomedTitle = id, title
+						confirming.Set(true)
+					}, TestID: "remove-chat-" + id})})
 		}
 		items = append(items, ui.MenuSeparator{},
 			ui.MenuItem{Text: tr.NewChat(), Icon: lucide.MessageSquarePlus, OnSelect: a.newChat, TestID: "chats-new"})
@@ -676,8 +770,23 @@ func chatPicker(cx *core.Scope, a *assistant) core.Node {
 			Padding: core.Symmetric(3, 6), CornerRadius: ui.RadiusControl},
 			StyleFunc: func() core.Style { return core.Style{Hover: &core.Style{Background: ui.Alpha(colors.Text(), .08)}} },
 			Children:  []core.Node{name, ui.Icon(lucide.ChevronDown, 14, colors.Muted)}}
-		open := a.popup(cx)
 		return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Face: face, Label: tr.Chats(), Placement: core.PlaceBottom, Align: core.AlignStart, MaxHeight: 360,
 			Children: items, TestID: "chats"}
 	})
+	return core.Group{picker, alert}
+}
+
+// ago says briefly how long ago t was, as a list of conversations dates
+// them.
+func ago(tr locales.Messages, t time.Time) string {
+	d := time.Since(t)
+	switch {
+	case d < time.Minute:
+		return tr.AgoNow()
+	case d < time.Hour:
+		return tr.AgoMinutes(int(d / time.Minute))
+	case d < 24*time.Hour:
+		return tr.AgoHours(int(d / time.Hour))
+	}
+	return tr.AgoDays(int(d / (24 * time.Hour)))
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/oneo-me/nsgo-agio/agent"
 	"github.com/oneo-me/nsgo-agio/chatview"
 	"github.com/oneo-me/nsgo-agio/host"
+	"github.com/oneo-me/nsgo-agio/quota"
 
 	"github.com/oneo-me/nsgo-scenra/cmd/scenra/locales"
 	"github.com/oneo-me/nsgo-scenra/scenraview"
@@ -38,10 +39,11 @@ func main() {
 var shown *tabs
 
 // Root is the app's window: its tabs in its title bar, the home page
-// first, over the one shown, and the name of its file in the title.
+// first, over the one shown, and the name of its file in the title. The
+// agents' accounts' limits are read with their own credentials.
 func Root(cx *core.Scope) core.Node {
 	home, _ := os.UserHomeDir()
-	return root(cx, host.Options{Dir: home})
+	return root(cx, host.Options{Dir: home, ReadQuota: quota.Reader(home)})
 }
 
 // root is Root with the agents agents runs.
@@ -61,15 +63,17 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 	namer := newNamer(cx, m)
 	var t *tabs
 	settings := func() { settingsOpen.Set(true) }
+	agentSettings := func() { settingsPage.Set("agents"); settingsOpen.Set(true) }
 	// Each tab's editor works in its own folder, which its conversations
 	// name to the server.
 	t = newTabs(cx, toasts, newRecents(cx), func(cx *core.Scope, dir string) *scenraview.Editor {
 		e := scenraview.New(cx, scenraview.Options{
-			Agents:   m,
-			Toaster:  toasts,
-			Remember: "editor",
-			OnSend:   stats.sent,
-			Folder:   dir,
+			Agents:     m,
+			OpenAgents: agentSettings,
+			Toaster:    toasts,
+			Remember:   "editor",
+			OnSend:     stats.sent,
+			Folder:     dir,
 		})
 		if srv != nil {
 			srv.Attach(e)

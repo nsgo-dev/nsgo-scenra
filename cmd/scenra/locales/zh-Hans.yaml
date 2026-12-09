@@ -60,3 +60,6 @@ versionValue: "版本 {version}"
 tagline: 把应用设计，说出来。
 releaseNotes: 更新日志
 freeAndOpenSource: 免费开源
+accountsSection: 账户
+usageLimits: 用量限制
+accountsEmpty: 读取到已登录的智能体账户后，它们的用量限制会显示在这里。
