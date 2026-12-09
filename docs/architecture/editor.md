@@ -45,6 +45,7 @@ An editor is one folder's tab: the document shown, its history, its conversation
 - Agents cannot see the canvas, and NSGo neither lays out nor captures views outside a window. The workspace keeps an unseen layer laying out the folder as the canvas would, and the server reports from those frames.
 - `Check` tells hosts without an editor the server's problems of a folder or file, and so never how designs lay out.
 - Classes NSGo does not know reach the agent through the server, since a design is a draft of a few primitives shaped by Tailwind CSS classes rather than ready-made controls.
+- Releases bundle Kiln in the resources' `bin/`, so it is looked for there first, then where users install it. The release workflow builds each target alone, since every package takes all of `resources/`.
 - The app offers a Kiln that serves `kiln mcp` to each conversation as it is created, since Agio fixes a conversation's servers then; the kiln found last is offered at start while it is looked for again in the background, so restored conversations have it without delaying the window, and a change applies to conversations created after it.
 
 ## Git and icons
