@@ -195,6 +195,11 @@ type Editor struct {
 	probe   *core.Signal[*probe]
 	probes  []*probe
 	probing int
+	// capturing serializes offscreen PNG captures so temporary windows
+	// never overlap. captureFn overrides wcx.Capture in headless tests.
+	capturing bool
+	captures  []func(release func())
+	captureFn func(wcx *core.Scope, ref *core.Ref, size core.Size, done func([]byte, error))
 	// scanning is the folder the scan reads and sub the project in it
 	// shown, shared with its goroutine, and rescan asks it to read the
 	// folder now.

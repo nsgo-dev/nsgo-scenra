@@ -424,6 +424,7 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 		ui.IconButton{Icon: lucide.Frame, Label: tr.Wireframe(), Selected: e.Wireframe, OnPress: e.ToggleWireframe, TestID: "design-wireframe"},
 		designLocaleTool(cx, e, "design"),
 		designThemeTool(cx, e, "design"),
+		designExportTool(cx, e),
 		core.Show{When: func() bool { return hasTaps() || len(e.cur().doc.Get().Notes()) > 0 }, Then: func(*core.Scope) core.Node {
 			return tool(lucide.MousePointerClick, tr.ShowTaps(), flash, "design-show-taps")
 		}},

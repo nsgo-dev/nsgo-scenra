@@ -14,11 +14,13 @@ import (
 // ServerName names the editor's MCP server to agents.
 const ServerName = "scenra"
 
-// ToolView is what the user sees of the open folder, and ToolLayout
-// where the elements of a file's designs or component lay out.
+// ToolView is what the user sees of the open folder, ToolLayout where
+// the elements of a file's designs or component lay out, and ToolImage a
+// rendered PNG of a design, component, variant, or specific element layer.
 const (
 	ToolView   = "get_view"
 	ToolLayout = "get_layout"
+	ToolImage  = "get_image"
 )
 
 // callLimit is how long a call waits for the editor to lay designs out
@@ -60,6 +62,14 @@ func Listen() (*Server, error) {
 			"variant": map[string]any{"type": "string", "description": "The ID of the component's variant to draw it as; the component itself when left out"},
 			"element": map[string]any{"type": "string", "description": "The path of one element, as get_layout and get_view write it, such as 0.2.1 or 0.1.0:0.1, to tell only it and what it holds; every element when left out"},
 			"depth":   map[string]any{"type": "integer", "minimum": 0, "description": "How many levels under the element, or the top, to list; deeper elements are counted, not listed. All of them when left out"},
+		}}}, {Name: ToolImage,
+		Description: "Render a Scenra design, component, variant, or specific element layer to a PNG image file and return its path and dimensions so you can read the PNG to inspect it visually.",
+		InputSchema: map[string]any{"type": "object", "required": []string{"tab", "path"}, "properties": map[string]any{
+			"tab":     tabProperty,
+			"path":    map[string]any{"type": "string", "description": "The file's path in the open folder, such as main.scenra or components/tab.scenra"},
+			"design":  map[string]any{"type": "string", "description": "The ID of one design of a file of several; required when the file has several designs"},
+			"variant": map[string]any{"type": "string", "description": "The ID of the component's variant to draw it as; the component itself when left out"},
+			"element": map[string]any{"type": "string", "description": "The path of one element (layer), as get_layout and get_view write it, such as 0.2.1 or 0.1.0:0.1, to render only that layer; the whole design or component when left out"},
 		}}}},
 		Call: s.call})
 	if err != nil {
@@ -142,6 +152,16 @@ func (s *Server) call(ctx context.Context, name string, arguments json.RawMessag
 		}
 		e.cx.Post(func() {
 			e.layoutOf(args.Path, args.Design, args.Variant, args.Element, depth, func(text string, failed bool) { done <- answer{text, failed} })
+		})
+	case ToolImage:
+		var args struct {
+			Path, Design, Variant, Element string
+		}
+		if err := json.Unmarshal(arguments, &args); err != nil || args.Path == "" {
+			return "error: " + ToolImage + " takes the path of a file", true
+		}
+		e.cx.Post(func() {
+			e.imageOf(args.Path, args.Design, args.Variant, args.Element, func(text string, failed bool) { done <- answer{text, failed} })
 		})
 	default:
 		var args struct{ Notes string }

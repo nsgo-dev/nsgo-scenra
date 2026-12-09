@@ -241,6 +241,56 @@ func designThemeTool(cx *core.Scope, e *Editor, prefix string) core.Node {
 	}
 }
 
+// designExportTool is a toolbar button for exporting the open design or its
+// selected layer as a PNG image.
+func designExportTool(cx *core.Scope, e *Editor) core.Node {
+	tr := locales.For(cx)
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		canExport := e.CanExportPNG()
+		if !canExport {
+			return ui.IconButton{
+				Icon:     lucide.ImageDown,
+				Label:    tr.ExportPNG(),
+				Disabled: func() bool { return true },
+				TestID:   "design-export-png",
+			}
+		}
+		hasSel := !e.empty() && e.cur().element.Get() != ""
+		if !hasSel {
+			return ui.IconButton{
+				Icon:    lucide.ImageDown,
+				Label:   tr.ExportPNG(),
+				OnPress: e.ExportPNG,
+				TestID:  "design-export-png",
+			}
+		}
+		open := core.NewSignal(cx, false)
+		return ui.Menu{
+			Open:         open.Get,
+			OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) },
+			Face:         toolbarMenuFace(cx, lucide.ImageDown, tr.ExportPNG(), nil),
+			Label:        tr.ExportPNG(),
+			Placement:    core.PlaceBottom,
+			Align:        core.AlignCenter,
+			Children: []core.Node{
+				ui.MenuItem{
+					Text:     tr.ExportSelectionPNG(),
+					Icon:     lucide.ImageDown,
+					OnSelect: e.ExportSelectedPNG,
+					TestID:   "design-export-selection",
+				},
+				ui.MenuItem{
+					Text:     tr.ExportDesignPNG(),
+					Icon:     lucide.ImageDown,
+					OnSelect: e.ExportPNG,
+					TestID:   "design-export-design",
+				},
+			},
+			TestID: "design-export-png",
+		}
+	})
+}
+
 // Render implements core.Node.
 func (w Window) Render(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)

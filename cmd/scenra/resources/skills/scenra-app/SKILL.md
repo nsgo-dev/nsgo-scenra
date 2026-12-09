@@ -17,8 +17,9 @@ Give every tool of the `scenra` MCP server `tab`, the ID your instructions give,
 2. Edit the files as the scenra skill says. The editor reloads the file shown as you write it and shows the files you make; the user cannot edit them while you work, and what you write in one turn undoes as one step.
 3. After you write them, call `get_view` again: it reports the files that do not parse, the classes that draw nothing, the taps that lead nowhere and what lays out wrong, such as text cut off, elements outside their design or of no size, and `w-full` filling nothing, besides the problems the scenra skill names. Fix what it reports.
 4. Treat the laid-out frames, not the classes you wrote, as the standard: after drawing a new screen, component or dense layout—or whenever spacing or alignment may be off—call `get_layout` with a file's path, and a design's ID or a component's variant, to inspect each element's real x, y, width and height from the design's top left corner, checking alignment, unexpected line wrapping, overlap and whitespace. Give it `element=` a path, such as `0.2.1`, for only that element and what it holds, and `depth=` to list only that many levels under it, counting the rest. Paths inside a component follow a colon, and those of a design an outlet shows a bar.
+5. When you need to inspect how a design, component, variant or specific layer actually looks visually, call `get_image` with `path` (and optionally `design`, `variant` or `element=`): it renders that layer to a PNG file and returns its path and dimensions so you can read the PNG.
 
-`get_view` and `get_layout` name elements by their paths, as the scenra skill says, and a design of a file of several by its ID.
+`get_view`, `get_layout` and `get_image` name elements by their paths, as the scenra skill says, and a design of a file of several by its ID.
 
 ## What the user does
 

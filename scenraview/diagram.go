@@ -259,6 +259,7 @@ func flowPane(cx *core.Scope, e *Editor) core.Node {
 		tool(lucide.ZoomOut, tr.ZoomOut(), full, e.camera.ZoomOut, "zoom-out"),
 		tool(lucide.ZoomIn, tr.ZoomIn(), full, e.camera.ZoomIn, "zoom-in"),
 		tool(lucide.Scan, tr.Fit(), full, e.camera.Fit, "fit"),
+		tool(lucide.ImageDown, tr.ExportPNG(), full, e.ExportPNG, "flow-export-png"),
 	)
 	pane := core.NewSignal(cx, core.Size{})
 	(&paneCamera{state: e.camera, size: pane.GetUntracked}).mount(cx, &e.flowCanvas)

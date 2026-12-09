@@ -402,7 +402,7 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 			if !ui.ReduceMotion(cx) {
 				chevron.Style.Transition = core.Transition{Duration: 120 * time.Millisecond, Easing: core.EaseOut, Properties: core.TransitionTransform}
 			}
-			return core.View{
+			row := core.View{
 				Style: rowSurface,
 				StyleFunc: func() core.Style {
 					c := colors.Now()
@@ -445,6 +445,17 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 								return marksOf(e.cur().doc.Get(), key())
 							}),
 						},
+					},
+				},
+			}
+			return ui.ContextMenu{
+				Trigger: row,
+				Children: []core.Node{
+					ui.MenuItem{
+						Text:     tr.ExportPNG(),
+						Icon:     lucide.ImageDown,
+						OnSelect: func() { e.ExportLayerPNG(key()) },
+						TestID:   "layer-export-png",
 					},
 				},
 			}

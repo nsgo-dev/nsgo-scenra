@@ -1,12 +1,15 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"image/png"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"testing"
 	"time"
@@ -15,6 +18,9 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 	"github.com/oneo-me/nsgo-agio/agent"
 	"github.com/oneo-me/nsgo-agio/host"
+	"github.com/oneo-me/nsgo-agio/mcp"
+
+	"github.com/oneo-me/nsgo-scenra/scenraview"
 )
 
 // TestMain gives the platform the main thread under nsgo test -target.
@@ -200,7 +206,7 @@ func TestTheCanvasRunsUnderTheFloatingPanels(t *testing.T) {
 		t.Fatalf("camera %v does not run under the floating composer %v to the bottom of workspace %v", camera, composer, workspace)
 	}
 	// The canvas toolbar centers horizontally across the camera.
-	firstTool, lastTool := app.Find("id:design-zoom-out").Bounds(), app.Find("id:design-theme").Bounds()
+	firstTool, lastTool := app.Find("id:design-zoom-out").Bounds(), app.Find("id:design-export-png").Bounds()
 	toolbarCenter := (firstTool.Origin.X + lastTool.Origin.X + lastTool.Size.Width) / 2
 	cameraCenter := camera.Origin.X + camera.Size.Width/2
 	if d := toolbarCenter - cameraCenter; d < -1 || d > 1 {
@@ -270,5 +276,77 @@ func TestFoldersOpenInTabsFromTheHomePage(t *testing.T) {
 	again.WaitFor("id:home", time.Second)
 	if names := tabNames(again); len(names) != 0 {
 		t.Fatalf("tabs left = %v", names)
+	}
+}
+
+func TestNativeGetImage(t *testing.T) {
+	if nsgotest.Target() == "" {
+		t.Skip("native capture test")
+	}
+	srv, err := scenraview.Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { srv.Close() })
+	dir := filepath.Join(t.TempDir(), "native-png")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content := "design device=desktop\n" +
+		"box class=\"p-4 gap-3 bg-white\"\n" +
+		"  text \"Hello\" class=\"text-lg font-bold\"\n" +
+		"  box class=\"w-[120px] h-[40px] bg-blue-500 rounded\"\n" +
+		"    text \"Action\" class=\"text-white\"\n" +
+		"  end\n" +
+		"end\n"
+	if err := os.WriteFile(filepath.Join(dir, "main.scenra"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var e *scenraview.Editor
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		e = scenraview.New(cx, scenraview.Options{Folder: dir})
+		srv.Attach(e)
+		return scenraview.Window{Editor: e}
+	}, nsgotest.Size(1280, 800))
+	app.WaitFor("id:files >> label:main", 5*time.Second)
+
+	var out string
+	var failed bool
+	var callErr error
+	done := make(chan struct{})
+	go func() {
+		out, failed, callErr = mcp.CallTool(context.Background(), srv.Agent(), scenraview.ToolImage, map[string]any{
+			"tab":     e.ID(),
+			"path":    "main.scenra",
+			"element": "0.1",
+		})
+		close(done)
+	}()
+	app.WaitUntil(10*time.Second, func() bool {
+		select {
+		case <-done:
+			return true
+		default:
+			return false
+		}
+	})
+	if callErr != nil {
+		t.Fatal(callErr)
+	}
+	if failed {
+		t.Fatalf("native get_image failed: %s", out)
+	}
+	m := regexp.MustCompile(`to ([^\s]+\.png)\.`).FindStringSubmatch(out)
+	if len(m) < 2 {
+		t.Fatalf("no png path in %q", out)
+	}
+	t.Cleanup(func() { os.Remove(m[1]) })
+	data, err := os.ReadFile(m[1])
+	if err != nil {
+		t.Fatalf("read png %s: %v", m[1], err)
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(data))
+	if err != nil || cfg.Width < 120 || cfg.Height < 40 {
+		t.Fatalf("native captured png = %+v (err=%v), want at least 120x40", cfg, err)
 	}
 }

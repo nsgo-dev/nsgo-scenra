@@ -129,6 +129,7 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 		cx.OnKey("mod+n", do((*scenraview.Editor).NewChat))
 		cx.OnKey("mod+o", t.pick)
 		cx.OnKey("mod+s", do((*scenraview.Editor).Save))
+		cx.OnKey("mod+shift+e", do((*scenraview.Editor).ExportSelectedPNG))
 		cx.OnKey("mod+b", do((*scenraview.Editor).TogglePanels))
 		cx.OnKey("mod+1", do((*scenraview.Editor).ActualSize))
 		cx.OnKey("mod+2", do((*scenraview.Editor).Fit))
@@ -286,6 +287,7 @@ func menu(cx *core.Scope, t *tabs, settings func()) []desktop.MenuItem {
 			{Label: w.OpenFolder(), Shortcut: "mod+o", OnSelect: t.pick},
 			{Separator: true},
 			{Label: w.Save(), Shortcut: "mod+s", Disabled: home, OnSelect: do((*scenraview.Editor).Save)},
+			{Label: w.ExportPNG(), Shortcut: "mod+shift+e", Disabled: !is((*scenraview.Editor).CanExportPNG), OnSelect: do((*scenraview.Editor).ExportSelectedPNG)},
 			{Separator: true},
 			{Label: tr.CloseTab(), Shortcut: "mod+w", OnSelect: t.closeShown},
 		}},
