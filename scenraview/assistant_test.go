@@ -833,3 +833,21 @@ func TestAgoDatesBriefly(t *testing.T) {
 		}
 	}
 }
+
+// TestHostsFocusStopAndSearchTheAssistant opens the conversation, finds in it and stops its agent from the host's actions, as a menu does.
+func TestHostsFocusStopAndSearchTheAssistant(t *testing.T) {
+	app, e, d := startAssistant(t)
+	openPath(t, app, e, t.TempDir())
+	waitComposer(app)
+	app.Post(e.FocusAssistant)
+	app.WaitUntil(time.Second, func() bool { return chatOpen(app) })
+	hold := make(chan struct{})
+	t.Cleanup(func() { close(hold) })
+	d.script(reply{hold: hold, text: "Done."})
+	send(app, "Draw a sign-in screen")
+	app.WaitUntil(5*time.Second, func() bool { return core.Untracked(e.cx, e.Working) })
+	app.Post(e.FindInConversation)
+	app.WaitUntil(time.Second, func() bool { return e.a.state != nil && e.a.state.SearchOpen() })
+	app.Post(e.StopAssistant)
+	app.WaitUntil(5*time.Second, func() bool { return !core.Untracked(e.cx, e.Working) })
+}

@@ -4,8 +4,6 @@ appName:
 fileMenu: File
 editMenu: Edit
 viewMenu: View
-undoChange: Undo Change
-redoChange: Redo Change
 home: Home
 recent: Recent
 recentEmpty: Open a folder to start designing, or drop a folder or Scenra file here.
@@ -131,3 +129,30 @@ issueKeywords:
 licenseKeywords:
   message: open source legal
   description: Words, separated by spaces, that also find the license when searching the settings.
+windowMenu: Window
+helpMenu: Help
+openRecent: Open Recent
+clearRecentMenu: Clear Menu
+reopenClosedTab: Reopen Closed Tab
+closeWindow: Close Window
+showNextTab: Show Next Tab
+showPreviousTab: Show Previous Tab
+closeOtherTabs: Close Other Tabs
+revealInFinder: Reveal in Finder
+showInExplorer: Show in Explorer
+showInFileManager: Show in File Manager
+revealFailed:
+  message: "Could not show the folder: {error}"
+  description: Why the file manager did not open; error is the system's message.
+askAssistant: Ask Assistant
+findInConversation: Find in Conversation
+stopAgent: Stop Agent
+agentWorking: Agent working
+cancel: Cancel
+stopAndClose: Stop and Close
+stopAndQuit: Stop and Quit
+stopTabTitle:
+  message: "Stop the agent working in {folder}?"
+  description: Asked before closing a tab whose agent is still working; folder is the tab's folder name.
+stopWindowTitle: Stop the agents still working?
+stopDetail: Closing stops what they are doing, and their unfinished changes can no longer be undone.

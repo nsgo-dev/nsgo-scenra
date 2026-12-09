@@ -55,6 +55,8 @@ var Parameters = map[string][]string{
 	"NamingKeyUnreachable": {"error_"},
 	"NamingTested":         {"title"},
 	"LastChecked":          {"time_"},
+	"RevealFailed":         {"error_"},
+	"StopTabTitle":         {"folder"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -73,6 +75,8 @@ type Translation struct {
 	NamingKeyUnreachable func(error_ string) string
 	NamingTested         func(title string) string
 	LastChecked          func(time_ string) string
+	RevealFailed         func(error_ string) string
+	StopTabTitle         func(folder string) string
 }
 
 var supplied = map[string]Translation{}
@@ -83,8 +87,6 @@ const (
 	textFileMenu
 	textEditMenu
 	textViewMenu
-	textUndoChange
-	textRedoChange
 	textHome
 	textRecent
 	textRecentEmpty
@@ -154,6 +156,27 @@ const (
 	textSourceKeywords
 	textIssueKeywords
 	textLicenseKeywords
+	textWindowMenu
+	textHelpMenu
+	textOpenRecent
+	textClearRecentMenu
+	textReopenClosedTab
+	textCloseWindow
+	textShowNextTab
+	textShowPreviousTab
+	textCloseOtherTabs
+	textRevealInFinder
+	textShowInExplorer
+	textShowInFileManager
+	textAskAssistant
+	textFindInConversation
+	textStopAgent
+	textAgentWorking
+	textCancel
+	textStopAndClose
+	textStopAndQuit
+	textStopWindowTitle
+	textStopDetail
 	numTexts
 )
 
@@ -164,8 +187,6 @@ var keyOfText = [numTexts]string{
 	"fileMenu",
 	"editMenu",
 	"viewMenu",
-	"undoChange",
-	"redoChange",
 	"home",
 	"recent",
 	"recentEmpty",
@@ -235,26 +256,49 @@ var keyOfText = [numTexts]string{
 	"sourceKeywords",
 	"issueKeywords",
 	"licenseKeywords",
+	"windowMenu",
+	"helpMenu",
+	"openRecent",
+	"clearRecentMenu",
+	"reopenClosedTab",
+	"closeWindow",
+	"showNextTab",
+	"showPreviousTab",
+	"closeOtherTabs",
+	"revealInFinder",
+	"showInExplorer",
+	"showInFileManager",
+	"askAssistant",
+	"findInConversation",
+	"stopAgent",
+	"agentWorking",
+	"cancel",
+	"stopAndClose",
+	"stopAndQuit",
+	"stopWindowTitle",
+	"stopDetail",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("ScenraFileEditViewUndo ChangeRedo ChangeHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsNo usage limits have been read yet. They show here once an agent you are signed in to reports them.Test the modelTestTesting…Check for updates automaticallyDownload updates automaticallyNot checked yetlocalecolor modeusage analytics telemetry datarename key endpointupgrade automatic downloadhomepage sitewhat's new historycode repositoryreport problem supportopen source legal",
+var textsEn = i18n.NewTexts("ScenraFileEditViewHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsNo usage limits have been read yet. They show here once an agent you are signed in to reports them.Test the modelTestTesting…Check for updates automaticallyDownload updates automaticallyNot checked yetlocalecolor modeusage analytics telemetry datarename key endpointupgrade automatic downloadhomepage sitewhat's new historycode repositoryreport problem supportopen source legalWindowHelpOpen RecentClear MenuReopen Closed TabClose WindowShow Next TabShow Previous TabClose Other TabsReveal in FinderShow in ExplorerShow in File ManagerAsk AssistantFind in ConversationStop AgentAgent workingCancelStop and CloseStop and QuitStop the agents still working?Closing stops what they are doing, and their unfinished changes can no longer be undone.",
 	[]uint16{
-		6, 4, 4, 4, 11, 11, 4, 6, 71, 18, 12, 14, 14, 9, 12, 25,
-		41, 20, 9, 4, 8, 7, 8, 13, 5, 13, 5, 4, 7, 19, 131, 8,
-		7, 26, 5, 14, 16, 13, 3, 3, 6, 4, 3, 10, 21, 112, 5, 7,
-		7, 11, 15, 11, 15, 23, 13, 20, 8, 12, 99, 14, 4, 10, 31, 30,
-		15, 6, 10, 30, 19, 26, 13, 18, 15, 22, 17,
+		6, 4, 4, 4, 4, 6, 71, 18, 12, 14, 14, 9, 12, 25, 41, 20,
+		9, 4, 8, 7, 8, 13, 5, 13, 5, 4, 7, 19, 131, 8, 7, 26,
+		5, 14, 16, 13, 3, 3, 6, 4, 3, 10, 21, 112, 5, 7, 7, 11,
+		15, 11, 15, 23, 13, 20, 8, 12, 99, 14, 4, 10, 31, 30, 15, 6,
+		10, 30, 19, 26, 13, 18, 15, 22, 17, 6, 4, 11, 10, 17, 12, 13,
+		17, 16, 16, 16, 20, 13, 20, 10, 13, 6, 14, 13, 30, 88,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Scenra文件编辑显示撤销更改重做更改首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制尚未读取到用量限制。登录智能体的账户后，会显示在这里。测试模型测试正在测试…自动检查更新自动下载更新尚未检查语言 界面语言 中文 英文 区域主题 外观 深色 浅色 暗色 亮色 夜间 模式 颜色统计 隐私 数据 使用情况 遥测 分析对话 标题 命名 重命名 模型 密钥 接口版本 更新 升级 自动 下载 检查更新官网 网站 主页更新日志 发布 版本说明 新功能源代码 源码 代码 仓库 开源反馈 问题 错误 报告 建议 支持许可证 许可 协议 开源 版权",
+var textsZhHans = i18n.NewTexts("Scenra文件编辑显示首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制尚未读取到用量限制。登录智能体的账户后，会显示在这里。测试模型测试正在测试…自动检查更新自动下载更新尚未检查语言 界面语言 中文 英文 区域主题 外观 深色 浅色 暗色 亮色 夜间 模式 颜色统计 隐私 数据 使用情况 遥测 分析对话 标题 命名 重命名 模型 密钥 接口版本 更新 升级 自动 下载 检查更新官网 网站 主页更新日志 发布 版本说明 新功能源代码 源码 代码 仓库 开源反馈 问题 错误 报告 建议 支持许可证 许可 协议 开源 版权窗口帮助最近打开清除菜单重新打开关闭的标签页关闭窗口显示下一个标签页显示上一个标签页关闭其他标签页在访达中显示在资源管理器中显示在文件管理器中显示询问助手在对话中查找停止智能体智能体工作中取消停止并关闭停止并退出要停止仍在工作的智能体吗？关闭会中止它们正在做的事，未完成的更改也将无法撤销。",
 	[]uint16{
-		6, 6, 6, 6, 12, 12, 6, 6, 82, 18, 18, 18, 21, 12, 15, 21,
-		36, 15, 15, 9, 6, 6, 6, 12, 6, 12, 6, 6, 12, 12, 113, 8,
-		7, 21, 6, 18, 12, 12, 6, 3, 3, 3, 6, 6, 18, 103, 6, 6,
-		6, 9, 12, 13, 18, 30, 12, 12, 6, 12, 81, 12, 6, 15, 18, 18,
-		12, 40, 62, 47, 51, 47, 20, 42, 37, 41, 37,
+		6, 6, 6, 6, 6, 6, 82, 18, 18, 18, 21, 12, 15, 21, 36, 15,
+		15, 9, 6, 6, 6, 12, 6, 12, 6, 6, 12, 12, 113, 8, 7, 21,
+		6, 18, 12, 12, 6, 3, 3, 3, 6, 6, 18, 103, 6, 6, 6, 9,
+		12, 13, 18, 30, 12, 12, 6, 12, 81, 12, 6, 15, 18, 18, 12, 40,
+		62, 47, 51, 47, 20, 42, 37, 41, 37, 6, 6, 12, 12, 30, 12, 24,
+		24, 21, 18, 27, 27, 12, 18, 15, 18, 6, 15, 15, 39, 78,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -351,6 +395,12 @@ func Supply(lang string, t Translation) {
 	if t.LastChecked != nil {
 		s.LastChecked = t.LastChecked
 	}
+	if t.RevealFailed != nil {
+		s.RevealFailed = t.RevealFailed
+	}
+	if t.StopTabTitle != nil {
+		s.StopTabTitle = t.StopTabTitle
+	}
 	supplied[lang] = s
 	Catalog.Add(lang)
 }
@@ -393,20 +443,6 @@ func ViewMenu(cx *core.Scope) string { return textFor(cx, textViewMenu) }
 
 // ViewMenu is the package's ViewMenu in the language of msgs.
 func (msgs Messages) ViewMenu() string { return msgs.text(textViewMenu) }
-
-// UndoChange says "Undo Change"
-// in the language the app shows under cx.
-func UndoChange(cx *core.Scope) string { return textFor(cx, textUndoChange) }
-
-// UndoChange is the package's UndoChange in the language of msgs.
-func (msgs Messages) UndoChange() string { return msgs.text(textUndoChange) }
-
-// RedoChange says "Redo Change"
-// in the language the app shows under cx.
-func RedoChange(cx *core.Scope) string { return textFor(cx, textRedoChange) }
-
-// RedoChange is the package's RedoChange in the language of msgs.
-func (msgs Messages) RedoChange() string { return msgs.text(textRedoChange) }
 
 // Home says "Home"
 // in the language the app shows under cx.
@@ -1160,3 +1196,198 @@ func LicenseKeywords(cx *core.Scope) string { return textFor(cx, textLicenseKeyw
 
 // LicenseKeywords is the package's LicenseKeywords in the language of msgs.
 func (msgs Messages) LicenseKeywords() string { return msgs.text(textLicenseKeywords) }
+
+// WindowMenu says "Window"
+// in the language the app shows under cx.
+func WindowMenu(cx *core.Scope) string { return textFor(cx, textWindowMenu) }
+
+// WindowMenu is the package's WindowMenu in the language of msgs.
+func (msgs Messages) WindowMenu() string { return msgs.text(textWindowMenu) }
+
+// HelpMenu says "Help"
+// in the language the app shows under cx.
+func HelpMenu(cx *core.Scope) string { return textFor(cx, textHelpMenu) }
+
+// HelpMenu is the package's HelpMenu in the language of msgs.
+func (msgs Messages) HelpMenu() string { return msgs.text(textHelpMenu) }
+
+// OpenRecent says "Open Recent"
+// in the language the app shows under cx.
+func OpenRecent(cx *core.Scope) string { return textFor(cx, textOpenRecent) }
+
+// OpenRecent is the package's OpenRecent in the language of msgs.
+func (msgs Messages) OpenRecent() string { return msgs.text(textOpenRecent) }
+
+// ClearRecentMenu says "Clear Menu"
+// in the language the app shows under cx.
+func ClearRecentMenu(cx *core.Scope) string { return textFor(cx, textClearRecentMenu) }
+
+// ClearRecentMenu is the package's ClearRecentMenu in the language of msgs.
+func (msgs Messages) ClearRecentMenu() string { return msgs.text(textClearRecentMenu) }
+
+// ReopenClosedTab says "Reopen Closed Tab"
+// in the language the app shows under cx.
+func ReopenClosedTab(cx *core.Scope) string { return textFor(cx, textReopenClosedTab) }
+
+// ReopenClosedTab is the package's ReopenClosedTab in the language of msgs.
+func (msgs Messages) ReopenClosedTab() string { return msgs.text(textReopenClosedTab) }
+
+// CloseWindow says "Close Window"
+// in the language the app shows under cx.
+func CloseWindow(cx *core.Scope) string { return textFor(cx, textCloseWindow) }
+
+// CloseWindow is the package's CloseWindow in the language of msgs.
+func (msgs Messages) CloseWindow() string { return msgs.text(textCloseWindow) }
+
+// ShowNextTab says "Show Next Tab"
+// in the language the app shows under cx.
+func ShowNextTab(cx *core.Scope) string { return textFor(cx, textShowNextTab) }
+
+// ShowNextTab is the package's ShowNextTab in the language of msgs.
+func (msgs Messages) ShowNextTab() string { return msgs.text(textShowNextTab) }
+
+// ShowPreviousTab says "Show Previous Tab"
+// in the language the app shows under cx.
+func ShowPreviousTab(cx *core.Scope) string { return textFor(cx, textShowPreviousTab) }
+
+// ShowPreviousTab is the package's ShowPreviousTab in the language of msgs.
+func (msgs Messages) ShowPreviousTab() string { return msgs.text(textShowPreviousTab) }
+
+// CloseOtherTabs says "Close Other Tabs"
+// in the language the app shows under cx.
+func CloseOtherTabs(cx *core.Scope) string { return textFor(cx, textCloseOtherTabs) }
+
+// CloseOtherTabs is the package's CloseOtherTabs in the language of msgs.
+func (msgs Messages) CloseOtherTabs() string { return msgs.text(textCloseOtherTabs) }
+
+// RevealInFinder says "Reveal in Finder"
+// in the language the app shows under cx.
+func RevealInFinder(cx *core.Scope) string { return textFor(cx, textRevealInFinder) }
+
+// RevealInFinder is the package's RevealInFinder in the language of msgs.
+func (msgs Messages) RevealInFinder() string { return msgs.text(textRevealInFinder) }
+
+// ShowInExplorer says "Show in Explorer"
+// in the language the app shows under cx.
+func ShowInExplorer(cx *core.Scope) string { return textFor(cx, textShowInExplorer) }
+
+// ShowInExplorer is the package's ShowInExplorer in the language of msgs.
+func (msgs Messages) ShowInExplorer() string { return msgs.text(textShowInExplorer) }
+
+// ShowInFileManager says "Show in File Manager"
+// in the language the app shows under cx.
+func ShowInFileManager(cx *core.Scope) string { return textFor(cx, textShowInFileManager) }
+
+// ShowInFileManager is the package's ShowInFileManager in the language of msgs.
+func (msgs Messages) ShowInFileManager() string { return msgs.text(textShowInFileManager) }
+
+// RevealFailed says "Could not show the folder: {error}"
+// in the language the app shows under cx.
+//
+// Why the file manager did not open; error is the system's message.
+func RevealFailed(cx *core.Scope, error_ string) string { return For(cx).RevealFailed(error_) }
+
+// RevealFailed is the package's RevealFailed in the language of msgs.
+func (msgs Messages) RevealFailed(error_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RevealFailed(error_))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].RevealFailed; f != nil {
+			return f(error_)
+		}
+		switch lang {
+		case "", "en":
+			return "Could not show the folder: " + msgs.arg(error_)
+		case "zh-Hans":
+			return "无法显示文件夹：" + error_
+		}
+	}
+}
+
+// AskAssistant says "Ask Assistant"
+// in the language the app shows under cx.
+func AskAssistant(cx *core.Scope) string { return textFor(cx, textAskAssistant) }
+
+// AskAssistant is the package's AskAssistant in the language of msgs.
+func (msgs Messages) AskAssistant() string { return msgs.text(textAskAssistant) }
+
+// FindInConversation says "Find in Conversation"
+// in the language the app shows under cx.
+func FindInConversation(cx *core.Scope) string { return textFor(cx, textFindInConversation) }
+
+// FindInConversation is the package's FindInConversation in the language of msgs.
+func (msgs Messages) FindInConversation() string { return msgs.text(textFindInConversation) }
+
+// StopAgent says "Stop Agent"
+// in the language the app shows under cx.
+func StopAgent(cx *core.Scope) string { return textFor(cx, textStopAgent) }
+
+// StopAgent is the package's StopAgent in the language of msgs.
+func (msgs Messages) StopAgent() string { return msgs.text(textStopAgent) }
+
+// AgentWorking says "Agent working"
+// in the language the app shows under cx.
+func AgentWorking(cx *core.Scope) string { return textFor(cx, textAgentWorking) }
+
+// AgentWorking is the package's AgentWorking in the language of msgs.
+func (msgs Messages) AgentWorking() string { return msgs.text(textAgentWorking) }
+
+// Cancel says "Cancel"
+// in the language the app shows under cx.
+func Cancel(cx *core.Scope) string { return textFor(cx, textCancel) }
+
+// Cancel is the package's Cancel in the language of msgs.
+func (msgs Messages) Cancel() string { return msgs.text(textCancel) }
+
+// StopAndClose says "Stop and Close"
+// in the language the app shows under cx.
+func StopAndClose(cx *core.Scope) string { return textFor(cx, textStopAndClose) }
+
+// StopAndClose is the package's StopAndClose in the language of msgs.
+func (msgs Messages) StopAndClose() string { return msgs.text(textStopAndClose) }
+
+// StopAndQuit says "Stop and Quit"
+// in the language the app shows under cx.
+func StopAndQuit(cx *core.Scope) string { return textFor(cx, textStopAndQuit) }
+
+// StopAndQuit is the package's StopAndQuit in the language of msgs.
+func (msgs Messages) StopAndQuit() string { return msgs.text(textStopAndQuit) }
+
+// StopTabTitle says "Stop the agent working in {folder}?"
+// in the language the app shows under cx.
+//
+// Asked before closing a tab whose agent is still working; folder is the tab's folder name.
+func StopTabTitle(cx *core.Scope, folder string) string { return For(cx).StopTabTitle(folder) }
+
+// StopTabTitle is the package's StopTabTitle in the language of msgs.
+func (msgs Messages) StopTabTitle(folder string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.StopTabTitle(folder))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].StopTabTitle; f != nil {
+			return f(folder)
+		}
+		switch lang {
+		case "", "en":
+			return "Stop the agent working in " + msgs.arg(folder) + "?"
+		case "zh-Hans":
+			return "要停止在“" + folder + "”中工作的智能体吗？"
+		}
+	}
+}
+
+// StopWindowTitle says "Stop the agents still working?"
+// in the language the app shows under cx.
+func StopWindowTitle(cx *core.Scope) string { return textFor(cx, textStopWindowTitle) }
+
+// StopWindowTitle is the package's StopWindowTitle in the language of msgs.
+func (msgs Messages) StopWindowTitle() string { return msgs.text(textStopWindowTitle) }
+
+// StopDetail says "Closing stops what they are doing, and their unfinished changes can no longer be undone."
+// in the language the app shows under cx.
+func StopDetail(cx *core.Scope) string { return textFor(cx, textStopDetail) }
+
+// StopDetail is the package's StopDetail in the language of msgs.
+func (msgs Messages) StopDetail() string { return msgs.text(textStopDetail) }

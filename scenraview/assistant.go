@@ -585,6 +585,15 @@ func (a *assistant) busy() bool {
 	return c != nil && c.Running
 }
 
+// stop stops the agent of the conversation shown while it works.
+func (a *assistant) stop() {
+	if !a.busy() {
+		return
+	}
+	id := a.agent.GetUntracked()
+	a.m.Do(func(b agio.Backend) error { return b.Stop(id) }, nil)
+}
+
 // group is the undo group of a change the agent made now: its running
 // turn, whose changes undo together, else none.
 func (a *assistant) group() string {

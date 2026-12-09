@@ -1174,3 +1174,17 @@ func (e *Editor) HasComponents() bool { return len(componentEntries(e.files.Get(
 // NewChat shows a new conversation about the folder, keeping the others
 // in the assistant's list.
 func (e *Editor) NewChat() { e.a.newChat() }
+
+// FocusAssistant puts the focus in the assistant's composer, which shows the conversation.
+func (e *Editor) FocusAssistant() { e.a.focus() }
+
+// StopAssistant stops the agent of the conversation shown while it works.
+func (e *Editor) StopAssistant() { e.a.stop() }
+
+// FindInConversation shows the conversation and opens its find bar.
+func (e *Editor) FindInConversation() {
+	e.a.focus()
+	if s := e.a.state; s != nil {
+		s.OpenSearch()
+	}
+}

@@ -9,7 +9,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/oneo-me/nsgo-scenra/cmd/scenra/locales"
@@ -31,6 +33,9 @@ const (
 	keyTabs  = "tabs"
 	keyShown = "tabs.shown"
 )
+
+// closedLimit is how many closed tabs Reopen Closed Tab remembers.
+const closedLimit = 20
 
 // tab is a folder open beside the home page, in an editor of its own
 // whose scope lasts until the tab closes, so each folder keeps its
@@ -57,11 +62,16 @@ type tabs struct {
 	// editor is an editor of the folder, made in the tab's scope.
 	editor func(cx *core.Scope, folder string) *scenraview.Editor
 	recent *recents
+	// closed are the tabs closed in this run, the latest last, which Reopen Closed Tab opens again.
+	closed *core.Signal[[]savedTab]
+	// stopping is set once the user agreed to stop the agents at work as the window closes or the app quits, so the close or quit that follows asks no more.
+	stopping bool
 }
 
 func newTabs(cx *core.Scope, toasts *ui.Toaster, recent *recents, editor func(cx *core.Scope, folder string) *scenraview.Editor) *tabs {
 	t := &tabs{cx: cx, toasts: toasts, recent: recent, editor: editor,
-		open: core.NewSignalFunc(cx, []*tab(nil), slices.Equal[[]*tab]), shown: core.NewSignal[*tab](cx, nil)}
+		open: core.NewSignalFunc(cx, []*tab(nil), slices.Equal[[]*tab]), shown: core.NewSignal[*tab](cx, nil),
+		closed: core.NewSignalFunc(cx, []savedTab(nil), slices.Equal[[]savedTab])}
 	t.restore()
 	// The tabs and their files open again at the next start.
 	cx.Effect(func() {
@@ -134,10 +144,15 @@ func (t *tabs) add(dir string) *tab {
 	tb := &tab{folder: dir, cx: cx}
 	cx.Run(func() {
 		tb.e = t.editor(cx, dir)
-		// The file shown is the folder's cover among the recent ones.
+		// The file shown is the folder's cover among the recent ones, and a document the system offers again.
 		cx.Effect(func() {
 			path := tb.e.Path()
-			cx.Untrack(func() { t.recent.cover(dir, path) })
+			cx.Untrack(func() {
+				t.recent.cover(dir, path)
+				if path != "" {
+					desktop.AddRecentFile(cx, path)
+				}
+			})
 		})
 	})
 	t.open.Set(append(slices.Clone(t.open.GetUntracked()), tb))
@@ -244,9 +259,23 @@ func (t *tabs) pick() {
 }
 
 // close closes tb once its changes are saved, showing the tab after it,
-// else the one before or the home page, and stops its folder's agents;
-// it stays open when saving fails.
+// else the one before or the home page, and stops its folder's agents,
+// asking first while its agent works; it stays open when saving fails.
 func (t *tabs) close(tb *tab) {
+	if !core.Untracked(t.cx, tb.e.Working) {
+		t.closeNow(tb)
+		return
+	}
+	tr := locales.For(t.cx)
+	t.confirmStop(tr.StopTabTitle(filepath.Base(tb.folder)), tr.StopAndClose(), func(stop bool) {
+		if stop {
+			t.closeNow(tb)
+		}
+	})
+}
+
+// closeNow closes tb as close does, without asking.
+func (t *tabs) closeNow(tb *tab) {
 	if !tb.e.SaveChanges() {
 		return
 	}
@@ -256,8 +285,13 @@ func (t *tabs) close(tb *tab) {
 		return
 	}
 	rest := slices.Delete(slices.Clone(open), i, i+1)
+	closed := append(slices.Clone(t.closed.GetUntracked()), savedTab{Folder: tb.folder, File: core.Untracked(t.cx, tb.e.Path)})
+	if len(closed) > closedLimit {
+		closed = closed[len(closed)-closedLimit:]
+	}
 	t.cx.Batch(func() {
 		t.open.Set(rest)
+		t.closed.Set(closed)
 		if t.shown.GetUntracked() == tb {
 			switch {
 			case i < len(rest):
@@ -271,6 +305,57 @@ func (t *tabs) close(tb *tab) {
 	})
 	// Its views go first, so none reads the editor once it is gone.
 	t.cx.Post(tb.cx.Dispose)
+}
+
+// closeOthers closes every tab but tb.
+func (t *tabs) closeOthers(tb *tab) {
+	for _, o := range t.open.GetUntracked() {
+		if o != tb {
+			t.close(o)
+		}
+	}
+}
+
+// canReopen says a tab closed in this run can open again; a caller reading it follows.
+func (t *tabs) canReopen() bool { return len(t.closed.Get()) > 0 }
+
+// reopen opens the tab closed last again, with the file it showed.
+func (t *tabs) reopen() {
+	closed := t.closed.GetUntracked()
+	if len(closed) == 0 {
+		return
+	}
+	s := closed[len(closed)-1]
+	t.closed.Set(slices.Clone(closed[:len(closed)-1]))
+	if tb := t.openFolder(s.Folder); tb != nil && s.File != "" && core.Untracked(t.cx, func() bool { return tb.e.Contains(s.File) }) {
+		tb.e.OpenPath(s.File)
+	}
+}
+
+// step shows the tab delta places after the one shown, the home page counting as the first, wrapping around at the ends.
+func (t *tabs) step(delta int) {
+	pages := append([]*tab{nil}, t.open.GetUntracked()...)
+	i := slices.Index(pages, t.shown.GetUntracked())
+	t.shown.Set(pages[((i+delta)%len(pages)+len(pages))%len(pages)])
+}
+
+// working says an open tab's agent is at work; a caller reading it follows.
+func (t *tabs) working() bool {
+	for _, tb := range t.open.Get() {
+		if tb.e.Working() {
+			return true
+		}
+	}
+	return false
+}
+
+// confirmStop asks the user whether to stop agents at work, titled title, with the action stopping them named action, and tells done the answer.
+func (t *tabs) confirmStop(title, action string, done func(stop bool)) {
+	tr := locales.For(t.cx)
+	base.ShowAlertDialog(t.cx, base.AlertDialog{Title: title, Description: tr.StopDetail(), Actions: []core.AlertAction{
+		{Label: tr.Cancel(), Role: core.AlertCancel},
+		{Label: action, Role: core.AlertDestructive},
+	}}, func(label string) { done(label == action) })
 }
 
 // closeShown closes the tab shown, and the window on the home page.

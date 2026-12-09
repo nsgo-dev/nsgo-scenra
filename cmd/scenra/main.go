@@ -11,6 +11,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
@@ -31,8 +32,26 @@ import (
 
 func main() {
 	agent.Client = agent.ClientInfo{Name: "scenra", Title: "Scenra", Version: "1"}
-	nsgo.Run(Root, append([]nsgo.Option{nsgo.WindowSize(1440, 900), nsgo.WindowConstraints(core.WindowConstraints{MinWidth: 1000, MinHeight: 480})},
+	nsgo.Run(App, append([]nsgo.Option{nsgo.WindowSize(1440, 900), nsgo.WindowConstraints(core.WindowConstraints{MinWidth: 1000, MinHeight: 480}),
+		nsgo.WindowTitleBar(core.TitleBarHidden, scenraview.HeaderHeight)},
 		demoOptions()...)...)
+}
+
+// keyFrame is the storage key of the window's frame, where it opens again.
+const keyFrame = "window.frame"
+
+// App opens the window showing Root where it was last, as only the app's function can before the window shows.
+func App(app *core.Scope) {
+	frame := core.NewPersisted(app, keyFrame, core.WindowFrame{}, core.PersistOptions{})
+	desktop.SetMainWindowFrame(app, core.Untracked(app, frame.Get))
+	nsgo.SetMainView(app, func(cx *core.Scope) core.Node {
+		cx.Effect(func() {
+			if f := desktop.Frame(cx); f.Width > 0 {
+				_ = frame.Set(f)
+			}
+		})
+		return Root(cx)
+	})
 }
 
 // shown are the tabs of the window shown last, which tests reach.
@@ -95,15 +114,38 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 			}
 		}
 	})
-	// Closing the window saves every tab's changes, and stays open when
-	// saving fails.
+	// Closing the window asks before stopping agents at work, saves every tab's changes, and stays open when saving fails.
 	if w := desktop.CurrentWindow(cx); w != nil {
 		w.OnClosing(cx, func(c *desktop.WindowClosing) {
+			if !t.stopping && core.Untracked(cx, t.working) {
+				c.Cancel()
+				tr := locales.For(cx)
+				t.confirmStop(tr.StopWindowTitle(), tr.StopAndClose(), func(stop bool) {
+					if stop {
+						t.stopping = true
+						cx.CloseWindow()
+					}
+				})
+				return
+			}
 			if !t.saveAll() {
+				t.stopping = false
 				c.Cancel()
 			}
 		})
 	}
+	// Quitting asks the same, unless the system ends the session.
+	desktop.OnQuitRequest(cx, func(q *desktop.QuitRequest) {
+		if q.Forced() || t.stopping || !core.Untracked(cx, t.working) {
+			return
+		}
+		done := q.Defer()
+		tr := locales.For(cx)
+		t.confirmStop(tr.StopWindowTitle(), tr.StopAndQuit(), func(stop bool) {
+			t.stopping = stop
+			done(stop)
+		})
+	})
 
 	titleBar := desktop.IsAvailable(cx)
 	if titleBar {
@@ -124,25 +166,9 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 			desktop.SetTitle(cx, title)
 		})
 		cx.Effect(func() { desktop.SetApplicationMenu(cx, menu(cx, t, settings)) })
+		cx.Effect(func() { desktop.SetDockMenu(cx, dockMenu(cx, t)) })
 	} else {
-		do := func(f func(*scenraview.Editor)) func() {
-			return func() {
-				if e := core.Untracked(cx, t.editorShown); e != nil {
-					f(e)
-				}
-			}
-		}
-		cx.OnKey("mod+n", do((*scenraview.Editor).NewChat))
-		cx.OnKey("mod+o", t.pick)
-		cx.OnKey("mod+s", do((*scenraview.Editor).Save))
-		cx.OnKey("mod+shift+e", do((*scenraview.Editor).ExportSelectedPNG))
-		cx.OnKey("mod+b", do((*scenraview.Editor).TogglePanels))
-		cx.OnKey("mod+1", do((*scenraview.Editor).ActualSize))
-		cx.OnKey("mod+2", do((*scenraview.Editor).Fit))
-		cx.OnKey("mod+=", do((*scenraview.Editor).ZoomIn))
-		cx.OnKey("mod+-", do((*scenraview.Editor).ZoomOut))
-		cx.OnKey("mod+w", t.closeShown)
-		cx.OnKey("mod+,", settings)
+		bindMenuKeys(cx, func() []desktop.MenuItem { return menu(cx, t, settings) })
 	}
 
 	// A new language builds the window's views again in it; the tabs'
@@ -237,19 +263,22 @@ func tabBar(cx *core.Scope, t *tabs, titleBar bool, settings func()) core.Node {
 		tb := item()
 		shown := func() bool { return t.shown.Get() == tb }
 		name := label(func() string { return filepath.Base(tb.e.Folder()) }, shown)
-		return own(ui.Press{OnPress: func() { t.shown.Set(tb) }, LabelFunc: func() string { return filepath.Base(tb.e.Folder()) },
+		return own(tabMenu(cx, t, tb, ui.Press{OnPress: func() { t.shown.Set(tb) }, LabelFunc: func() string { return filepath.Base(tb.e.Folder()) },
 			TestID: "tab", Selected: shown, Scale: 1,
 			Style: face.Merge(core.Style{MaxWidth: core.Pt(220), MinWidth: core.Pt(0), Padding: core.Edges{Left: 14, Right: 8}}), StyleFunc: look(shown),
 			Children: []core.Node{
 				ui.Icon(lucide.Folder, 14, colors.Muted),
 				name,
+				core.Show{When: tb.e.Working, Then: func(*core.Scope) core.Node {
+					return ui.Spinner{Size: 12, LineWidth: 1.5, Tint: colors.Muted, Label: tr.AgentWorking(), TestID: "tab-working", Style: core.Style{FlexShrink: core.Shrink(0)}}
+				}},
 				core.Show{When: tb.e.Edited, Then: func(*core.Scope) core.Node {
 					return core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 3.5, FlexShrink: core.Shrink(0)},
 						StyleFunc: ui.Filled(colors.Muted), Label: words.For(cx).Edited(), TestID: "tab-edited"}
 				}},
 				ui.Spacer{},
 				ui.IconButton{Icon: lucide.X, Label: tr.CloseTab(), Size: 20, Tint: colors.Muted, OnPress: func() { t.close(tb) }, TestID: "close-tab"},
-			}})
+			}}))
 	})
 	return core.View{TestID: "tabs", Label: tr.Tabs(), Desktop: core.DesktopViewProps{WindowDrag: drag},
 		StyleFunc: func() core.Style {
@@ -279,7 +308,21 @@ func menu(cx *core.Scope, t *tabs, settings func()) []desktop.MenuItem {
 			}
 		}
 	}
+	// when does f there while ok says it may, as an editing role's OnSelect runs whatever the item shows.
+	when := func(ok func(*scenraview.Editor) bool, f func(*scenraview.Editor)) func() {
+		return func() {
+			if e != nil && core.Untracked(cx, func() bool { return ok(e) }) {
+				f(e)
+			}
+		}
+	}
+	open := func(url string) func() { return func() { cx.OpenURL(url, nil) } }
 	home := e == nil
+	closeLabel := tr.CloseTab()
+	if home {
+		closeLabel = tr.CloseWindow()
+	}
+	tabbed := len(t.open.Get()) > 0
 	return []desktop.MenuItem{
 		{Label: tr.AppName(), Items: []desktop.MenuItem{
 			{Role: desktop.MenuAbout},
@@ -291,18 +334,22 @@ func menu(cx *core.Scope, t *tabs, settings func()) []desktop.MenuItem {
 		{Label: tr.FileMenu(), Items: []desktop.MenuItem{
 			{Label: w.NewChat(), Shortcut: "mod+n", Disabled: !is(func(e *scenraview.Editor) bool { return e.Folder() != "" }), OnSelect: do((*scenraview.Editor).NewChat)},
 			{Label: w.OpenFolder(), Shortcut: "mod+o", OnSelect: t.pick},
+			{Label: tr.OpenRecent(), Items: recentMenu(cx, t)},
+			{Label: tr.ReopenClosedTab(), Shortcut: "mod+shift+t", Disabled: !t.canReopen(), OnSelect: t.reopen},
 			{Separator: true},
 			{Label: w.Save(), Shortcut: "mod+s", Disabled: home, OnSelect: do((*scenraview.Editor).Save)},
 			{Label: w.ExportPNG(), Shortcut: "mod+shift+e", Disabled: !is((*scenraview.Editor).CanExportPNG), OnSelect: do((*scenraview.Editor).ExportSelectedPNG)},
 			{Separator: true},
-			{Label: tr.CloseTab(), Shortcut: "mod+w", OnSelect: t.closeShown},
+			{Label: closeLabel, Shortcut: "mod+w", OnSelect: t.closeShown},
 		}},
+		// Undo and Redo go to the focused field first, else to the document shown.
 		{Label: tr.EditMenu(), Items: []desktop.MenuItem{
-			{Role: desktop.MenuUndo}, {Role: desktop.MenuRedo}, {Separator: true},
+			{Role: desktop.MenuUndo, OnSelect: when((*scenraview.Editor).CanUndo, (*scenraview.Editor).Undo)},
+			{Role: desktop.MenuRedo, OnSelect: when((*scenraview.Editor).CanRedo, (*scenraview.Editor).Redo)},
+			{Separator: true},
 			{Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll},
 			{Separator: true},
-			{Label: tr.UndoChange(), Shortcut: "mod+alt+z", Disabled: !is((*scenraview.Editor).CanUndo), OnSelect: do((*scenraview.Editor).Undo)},
-			{Label: tr.RedoChange(), Shortcut: "mod+alt+shift+z", Disabled: !is((*scenraview.Editor).CanRedo), OnSelect: do((*scenraview.Editor).Redo)},
+			{Label: tr.FindInConversation(), Shortcut: "mod+f", Disabled: !is(func(e *scenraview.Editor) bool { return e.Folder() != "" }), OnSelect: do((*scenraview.Editor).FindInConversation)},
 		}},
 		{Label: tr.ViewMenu(), Items: []desktop.MenuItem{
 			{Label: w.ActualSize(), Shortcut: "mod+1", Disabled: home, OnSelect: do((*scenraview.Editor).ActualSize)},
@@ -311,11 +358,139 @@ func menu(cx *core.Scope, t *tabs, settings func()) []desktop.MenuItem {
 			{Label: w.ZoomOut(), Shortcut: "mod+-", Disabled: home, OnSelect: do((*scenraview.Editor).ZoomOut)},
 			{Separator: true},
 			{Label: w.HidePanels(), Shortcut: "mod+b", Checkable: true, Checked: is((*scenraview.Editor).PanelsHidden), Disabled: home, OnSelect: do((*scenraview.Editor).TogglePanels)},
+			{Label: w.Components(), Shortcut: "mod+shift+k", Disabled: !is((*scenraview.Editor).HasComponents), OnSelect: do((*scenraview.Editor).ShowComponents)},
 			{Label: w.Variables(), Disabled: !is((*scenraview.Editor).HasVariables), OnSelect: do((*scenraview.Editor).ShowVariables)},
 			{Label: w.HideOutlines(), Checkable: true, Checked: is((*scenraview.Editor).OutlinesHidden), Disabled: home, OnSelect: do((*scenraview.Editor).ToggleOutlines)},
 			{Label: w.Wireframe(), Shortcut: "mod+y", Checkable: true, Checked: is((*scenraview.Editor).Wireframe), Disabled: home, OnSelect: do((*scenraview.Editor).ToggleWireframe)},
 			{Separator: true},
 			{Label: w.LeftToRight(), Checkable: true, Checked: is((*scenraview.Editor).LeftToRight), Disabled: !is((*scenraview.Editor).FlowOpen), OnSelect: do((*scenraview.Editor).ToggleDirection)},
 		}},
+		{Label: w.Assistant(), Items: []desktop.MenuItem{
+			{Label: tr.AskAssistant(), Shortcut: "mod+l", Disabled: !is(func(e *scenraview.Editor) bool { return e.Folder() != "" }), OnSelect: do((*scenraview.Editor).FocusAssistant)},
+			{Label: tr.StopAgent(), Shortcut: "mod+.", Disabled: !is((*scenraview.Editor).Working), OnSelect: do((*scenraview.Editor).StopAssistant)},
+		}},
+		{Label: tr.WindowMenu(), Role: desktop.MenuWindowMenu, Items: []desktop.MenuItem{
+			{Role: desktop.MenuMinimize}, {Role: desktop.MenuZoom}, {Role: desktop.MenuToggleFullScreen},
+			{Separator: true},
+			{Label: tr.ShowNextTab(), Shortcut: "ctrl+tab", Disabled: !tabbed, OnSelect: func() { t.step(1) }},
+			{Label: tr.ShowPreviousTab(), Shortcut: "ctrl+shift+tab", Disabled: !tabbed, OnSelect: func() { t.step(-1) }},
+			{Separator: true},
+			{Role: desktop.MenuBringAllToFront},
+		}},
+		{Label: tr.HelpMenu(), Role: desktop.MenuHelpMenu, Items: []desktop.MenuItem{
+			{Label: tr.Website(), OnSelect: open(websiteURL)},
+			{Label: tr.ReleaseNotes(), OnSelect: open(releasesURL)},
+			{Label: tr.ReportIssue(), OnSelect: open(issuesURL)},
+		}},
 	}
+}
+
+// recentLimitMenu is how many recent folders Open Recent and the Dock menu offer.
+const recentLimitMenu = 10
+
+// recentMenu is Open Recent's items: the folders opened lately, named as the home page names them unless two share a name, then Clear Menu.
+func recentMenu(cx *core.Scope, t *tabs) []desktop.MenuItem {
+	tr := locales.For(cx)
+	list := t.recent.list.Get()
+	items := recentItems(t, list, recentLimitMenu)
+	if len(items) > 0 {
+		items = append(items, desktop.MenuItem{Separator: true})
+	}
+	return append(items, desktop.MenuItem{Label: tr.ClearRecentMenu(), Disabled: len(list) == 0, OnSelect: func() {
+		t.recent.set(nil)
+		desktop.ClearRecentFiles(cx)
+	}})
+}
+
+// recentItems are items opening the first n of list's folders, each named by its folder's name, or its path where names repeat.
+func recentItems(t *tabs, list []recentFolder, n int) []desktop.MenuItem {
+	list = list[:min(n, len(list))]
+	names := map[string]int{}
+	for _, f := range list {
+		names[filepath.Base(f.Folder)]++
+	}
+	var items []desktop.MenuItem
+	for _, f := range list {
+		dir, label := f.Folder, filepath.Base(f.Folder)
+		if names[label] > 1 {
+			label = homeRelative(dir)
+		}
+		items = append(items, desktop.MenuItem{Label: label, OnSelect: func() { t.openFolder(dir) }})
+	}
+	return items
+}
+
+// dockMenu is the app icon's menu: Open Folder… over the folders opened lately.
+func dockMenu(cx *core.Scope, t *tabs) []desktop.MenuItem {
+	items := []desktop.MenuItem{{Label: words.For(cx).OpenFolder(), OnSelect: t.pick}}
+	if recent := recentItems(t, t.recent.list.Get(), 5); len(recent) > 0 {
+		items = append(append(items, desktop.MenuItem{Separator: true}), recent...)
+	}
+	return items
+}
+
+// bindMenuKeys binds the shortcuts of items where no menu shows them, as in the web demo: each chooses the item items holds as the key is pressed, so what it does and whether it is disabled follow the tab shown.
+func bindMenuKeys(cx *core.Scope, items func() []desktop.MenuItem) {
+	mac := cx.Env().OS() == core.OSMacOS
+	shortcut := func(it desktop.MenuItem) string {
+		if it.Shortcut == "" && it.Role != desktop.MenuRoleNone {
+			return it.Role.Shortcut(mac)
+		}
+		return it.Shortcut
+	}
+	var find func([]desktop.MenuItem, string) (desktop.MenuItem, bool)
+	find = func(list []desktop.MenuItem, key string) (desktop.MenuItem, bool) {
+		for _, it := range list {
+			if it.OnSelect != nil && shortcut(it) == key {
+				return it, true
+			}
+			if found, ok := find(it.Items, key); ok {
+				return found, true
+			}
+		}
+		return desktop.MenuItem{}, false
+	}
+	var keys []string
+	var walk func([]desktop.MenuItem)
+	walk = func(list []desktop.MenuItem) {
+		for _, it := range list {
+			if key := shortcut(it); key != "" && it.OnSelect != nil && !slices.Contains(keys, key) {
+				keys = append(keys, key)
+			}
+			walk(it.Items)
+		}
+	}
+	walk(core.Untracked(cx, items))
+	for _, key := range keys {
+		cx.OnKey(key, func() {
+			if it, ok := find(core.Untracked(cx, items), key); ok && !it.Disabled {
+				it.OnSelect()
+			}
+		})
+	}
+}
+
+// tabMenu is a folder tab's face with its context menu: where the folder is, its path, and closing it or the others.
+func tabMenu(cx *core.Scope, t *tabs, tb *tab, face core.Node) core.Node {
+	tr := locales.For(cx)
+	reveal := tr.ShowInFileManager()
+	switch cx.Env().OS() {
+	case core.OSMacOS:
+		reveal = tr.RevealInFinder()
+	case core.OSWindows:
+		reveal = tr.ShowInExplorer()
+	}
+	return ui.ContextMenu{Trigger: face, TestID: "tab-menu", Children: []core.Node{
+		ui.MenuItem{Text: reveal, Icon: lucide.FolderOpen, TestID: "tab-reveal", OnSelect: func() {
+			desktop.RevealFile(cx, tb.folder, func(err error) {
+				if err != nil {
+					t.toasts.Show(ui.ToastContent{Type: ui.ToastError, Title: tr.RevealFailed(err.Error())})
+				}
+			})
+		}},
+		ui.MenuItem{Text: tr.CopyPath(), Icon: lucide.Copy, TestID: "tab-copy-path", OnSelect: func() { cx.SetClipboard(tb.folder) }},
+		ui.MenuSeparator{},
+		ui.MenuItem{Text: tr.CloseTab(), TestID: "tab-close", OnSelect: func() { t.close(tb) }},
+		ui.MenuItem{Text: tr.CloseOtherTabs(), TestID: "tab-close-others", Disabled: func() bool { return len(t.open.Get()) < 2 }, OnSelect: func() { t.closeOthers(tb) }},
+	}}
 }

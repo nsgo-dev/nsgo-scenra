@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -40,11 +42,99 @@ func (fake) Start(agent.StartOptions, func(agent.Event), func(error)) (agent.Ses
 func (fake) History(string, string) ([]agent.Event, error) { return nil, nil }
 
 // testRoot is the app with the fake agent.
-func testRoot(t *testing.T) func(cx *core.Scope) core.Node {
+func testRoot(t *testing.T) func(cx *core.Scope) core.Node { return testRootWith(t, fake{}) }
+
+// testRootWith is the app with the agent d.
+func testRootWith(t *testing.T, d agent.Driver) func(cx *core.Scope) core.Node {
 	home := t.TempDir()
 	return func(cx *core.Scope) core.Node {
-		return root(cx, host.Options{Env: []string{}, Home: home, Tools: []agent.Tool{agent.Claude}, Drivers: map[agent.Tool]agent.Driver{agent.Claude: fake{}}})
+		return root(cx, host.Options{Env: []string{}, Home: home, Tools: []agent.Tool{agent.Claude}, Drivers: map[agent.Tool]agent.Driver{agent.Claude: d}})
 	}
+}
+
+// turn is what a scripted agent does for a prompt: write text to file, unless "", then end its turn, unless hold keeps it working until it stops.
+type turn struct {
+	file, text string
+	hold       bool
+}
+
+// scripted is an agent CLI answering each prompt with the next of its turns.
+type scripted struct {
+	mu      sync.Mutex
+	turns   []turn
+	started int
+}
+
+func (d *scripted) Tool() agent.Tool { return agent.Claude }
+func (d *scripted) Catalog(context.Context, string) (agent.Catalog, error) {
+	return fake{}.Catalog(context.Background(), "")
+}
+func (d *scripted) Start(o agent.StartOptions, onEvent func(agent.Event), _ func(error)) (agent.Session, agent.Info, error) {
+	d.mu.Lock()
+	d.started++
+	cursor := "session-" + strconv.Itoa(d.started)
+	d.mu.Unlock()
+	return &scriptedSession{d: d, emit: onEvent}, agent.Info{Cursor: cursor, Settings: o.Settings}, nil
+}
+func (d *scripted) History(string, string) ([]agent.Event, error) { return nil, nil }
+
+type scriptedSession struct {
+	d    *scripted
+	emit func(agent.Event)
+}
+
+func (s *scriptedSession) Prompt(context.Context, agent.Prompt) error {
+	s.d.mu.Lock()
+	var r turn
+	if len(s.d.turns) > 0 {
+		r, s.d.turns = s.d.turns[0], s.d.turns[1:]
+	}
+	s.d.mu.Unlock()
+	s.emit(agent.Event{Type: agent.Started})
+	go func() {
+		if r.file != "" {
+			os.WriteFile(r.file, []byte(r.text), 0o644)
+		}
+		if !r.hold {
+			// The editor reads what the agent wrote as part of its turn before the turn ends.
+			time.Sleep(500 * time.Millisecond)
+			s.emit(agent.Event{Type: agent.TextDone, Segment: "text", Text: "Done."})
+			s.emit(agent.Event{Type: agent.Settled})
+		}
+	}()
+	return nil
+}
+func (s *scriptedSession) Abort(context.Context) error                     { return nil }
+func (s *scriptedSession) Configure(context.Context, agent.Settings) error { return nil }
+func (s *scriptedSession) Close(time.Duration)                             {}
+
+// macOS starts the app as on a Mac, with its menu bar and main window.
+var macOS = nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop})
+
+// send types text in the composer of the tab shown and sends it once the agents are found.
+func send(app *nsgotest.App, text string) {
+	app.WaitFor("id:composer", 5*time.Second)
+	app.Type("id:composer", text)
+	app.WaitUntil(5*time.Second, func() bool {
+		b := app.Query("id:composer >> role:button Send")
+		return len(b) == 1 && !b[0].Props.Disabled
+	})
+	app.Press("id:composer >> role:button Send")
+}
+
+// menuItem is the application menu's item at path.
+func menuItem(t *testing.T, app *nsgotest.App, path ...string) nsgotest.MenuItem {
+	t.Helper()
+	items := app.Menu
+	var found nsgotest.MenuItem
+	for _, label := range path {
+		i := slices.IndexFunc(items, func(it nsgotest.MenuItem) bool { return it.Label == label })
+		if i < 0 {
+			t.Fatalf("no menu item %q", path)
+		}
+		found, items = items[i], items[i].Items
+	}
+	return found
 }
 
 // testRootWith is the app with the fake agent and storage, where pick
@@ -556,4 +646,171 @@ func TestNativeGetImage(t *testing.T) {
 	if err != nil || cfg.Width < 120 || cfg.Height < 40 {
 		t.Fatalf("native captured png = %+v (err=%v), want at least 120x40", cfg, err)
 	}
+}
+
+// TestTheMenuMovesBetweenTabsAndOpensThemAgain switches tabs from the Window menu and its keys, reopens closed tabs and recent folders from the File menu, and links to help.
+func TestTheMenuMovesBetweenTabsAndOpensThemAgain(t *testing.T) {
+	app := startApp(t, macOS)
+	a, b := folder(t, "alpha"), folder(t, "beta")
+	os.Mkdir(filepath.Join(a, "components"), 0o755)
+	os.WriteFile(filepath.Join(a, "components", "card.scenra"), []byte("component\nbox\n  text \"Card\"\nend\n"), 0o644)
+	if menuItem(t, app, "File", "Close Window").Shortcut != "mod+w" || !menuItem(t, app, "Window", "Show Next Tab").Disabled {
+		t.Fatal("the home page alone offers to close a tab or switch tabs")
+	}
+	shown.openFolder(a)
+	shown.openFolder(b)
+	app.WaitFor("id:files >> label:home", 5*time.Second)
+	menuItem(t, app, "File", "Close Tab")
+	if !menuItem(t, app, "View", "Components").Disabled {
+		t.Fatal("Components is offered for a folder without components")
+	}
+	// Tabs wrap around past the home page.
+	app.ChooseMenu("Window", "Show Next Tab")
+	app.WaitFor("id:home", time.Second)
+	app.Key("ctrl+tab")
+	app.WaitUntil(time.Second, func() bool { return shown.shown.GetUntracked() == shown.open.GetUntracked()[0] })
+	app.ChooseMenu("Window", "Show Previous Tab")
+	app.WaitFor("id:home", time.Second)
+	app.ChooseMenu("Window", "Show Next Tab")
+	// The components page opens from the View menu.
+	app.WaitUntil(5*time.Second, func() bool { return !menuItem(t, app, "View", "Components").Disabled })
+	app.ChooseMenu("View", "Components")
+	app.WaitUntil(time.Second, func() bool { return shown.editorShown().Showcase() })
+	// A closed tab opens again where it was.
+	app.ChooseMenu("File", "Close Tab")
+	app.WaitUntil(time.Second, func() bool { return slices.Equal(tabNames(app), []string{"beta"}) })
+	app.ChooseMenu("File", "Reopen Closed Tab")
+	app.WaitUntil(time.Second, func() bool { return slices.Equal(tabNames(app), []string{"beta", "alpha"}) })
+	if !menuItem(t, app, "File", "Reopen Closed Tab").Disabled {
+		t.Fatal("Reopen Closed Tab is offered with no tab closed")
+	}
+	// Recent folders open from the File menu, which clears them.
+	app.ChooseMenu("File", "Close Tab")
+	app.ChooseMenu("File", "Open Recent", "alpha")
+	app.WaitUntil(time.Second, func() bool { return slices.Equal(tabNames(app), []string{"beta", "alpha"}) })
+	app.ChooseMenu("File", "Open Recent", "Clear Menu")
+	if items := menuItem(t, app, "File", "Open Recent").Items; len(items) != 1 || !items[0].Disabled {
+		t.Fatalf("Open Recent after clearing = %+v", items)
+	}
+	app.ChooseMenu("Help", "Website")
+	if !slices.Contains(app.OpenedURLs, websiteURL) {
+		t.Fatalf("opened %v", app.OpenedURLs)
+	}
+}
+
+// TestUndoGoesToTheDocumentFromTheEditMenu undoes what an agent wrote with the Edit menu's Undo and its key.
+func TestUndoGoesToTheDocumentFromTheEditMenu(t *testing.T) {
+	d := &scripted{}
+	app := nsgotest.Start(t, testRootWith(t, d), nsgotest.Size(1280, 800), macOS)
+	a := folder(t, "alpha")
+	path := filepath.Join(a, "home.scenra")
+	shown.openFolder(a)
+	app.WaitFor("id:files >> label:home", 5*time.Second)
+	app.Press("id:files >> label:home")
+	app.WaitFor("design >> text:Welcome to alpha", time.Second)
+	d.turns = []turn{{file: path, text: "design\ntext \"Welcome back\"\n"}}
+	send(app, "Say welcome back")
+	app.WaitFor("design >> text:Welcome back", 5*time.Second)
+	e := shown.editorShown()
+	app.WaitUntil(5*time.Second, func() bool { return e.CanUndo() })
+	// A press on the workspace takes the focus from the composer, whose field would take Undo first.
+	app.MouseDownAt("id:workspace", core.Point{X: 300, Y: 60}, core.MouseButtonLeft)
+	app.MouseUpAt("id:workspace", core.Point{X: 300, Y: 60}, core.MouseButtonLeft)
+	app.ChooseMenu("Edit", "Undo")
+	app.WaitFor("design >> text:Welcome to alpha", time.Second)
+	app.Key("mod+shift+z")
+	app.WaitFor("design >> text:Welcome back", time.Second)
+}
+
+// TestClosingAsksBeforeStoppingAnAgent marks a tab whose agent works, and asks before a tab, the window or the app closing stops it.
+func TestClosingAsksBeforeStoppingAnAgent(t *testing.T) {
+	d := &scripted{turns: []turn{{hold: true}}}
+	app := nsgotest.Start(t, testRootWith(t, d), nsgotest.Size(1280, 800), macOS)
+	shown.openFolder(folder(t, "alpha"))
+	app.WaitFor("id:files >> label:home", 5*time.Second)
+	send(app, "Draw a sign-in screen")
+	app.WaitFor("id:tab >> id:tab-working", 5*time.Second)
+	if menuItem(t, app, "Assistant", "Stop Agent").Disabled {
+		t.Fatal("Stop Agent is not offered while the agent works")
+	}
+	// The tab stays open until the user agrees.
+	app.Press("id:close-tab")
+	if alerts := app.Alerts(); len(alerts) != 1 || alerts[0].Title != "Stop the agent working in alpha?" {
+		t.Fatalf("alerts = %+v", alerts)
+	}
+	app.Answer(0)
+	if len(tabNames(app)) != 1 {
+		t.Fatal("canceling closed the tab")
+	}
+	// So do the window and the app.
+	if app.CloseWindow() {
+		t.Fatal("the window closed while its agent works")
+	}
+	app.Answer(0)
+	app.RequestQuit(false)
+	app.Answer(0)
+	if app.Quits != 0 {
+		t.Fatal("the app quit while its agent works")
+	}
+	app.Press("id:close-tab")
+	app.Answer(1)
+	app.WaitFor("id:home", time.Second)
+	if len(tabNames(app)) != 0 {
+		t.Fatal("agreeing left the tab open")
+	}
+}
+
+// TestStopAgentEndsTheTurn stops the agent from the Assistant menu, which leaves the tab closing without asking.
+func TestStopAgentEndsTheTurn(t *testing.T) {
+	d := &scripted{turns: []turn{{hold: true}}}
+	app := nsgotest.Start(t, testRootWith(t, d), nsgotest.Size(1280, 800), macOS)
+	shown.openFolder(folder(t, "alpha"))
+	app.WaitFor("id:files >> label:home", 5*time.Second)
+	send(app, "Draw a sign-in screen")
+	app.WaitFor("id:tab-working", 5*time.Second)
+	app.ChooseMenu("Assistant", "Stop Agent")
+	app.WaitUntil(5*time.Second, func() bool { return !app.Exists("id:tab-working") })
+	app.Press("id:close-tab")
+	if len(app.Alerts()) != 0 {
+		t.Fatal("closing asked with no agent at work")
+	}
+	app.WaitFor("id:home", time.Second)
+}
+
+// TestFolderTabsContextMenu copies a tab's path, shows its folder and closes the other tabs.
+func TestFolderTabsContextMenu(t *testing.T) {
+	app := startApp(t, macOS)
+	a, b := folder(t, "alpha"), folder(t, "beta")
+	shown.openFolder(a)
+	shown.openFolder(b)
+	app.WaitFor("id:files >> label:home", 5*time.Second)
+	app.RightClick("id:tab >> nth=0")
+	app.Press("role:menuitem Copy Path")
+	if app.Clipboard != a {
+		t.Fatalf("clipboard = %q", app.Clipboard)
+	}
+	app.RightClick("id:tab >> nth=0")
+	app.Press("role:menuitem Reveal in Finder")
+	if !slices.Equal(app.RevealedFiles, []string{a}) {
+		t.Fatalf("revealed %v", app.RevealedFiles)
+	}
+	app.RightClick("id:tab >> nth=0")
+	app.Press("role:menuitem Close Other Tabs")
+	app.WaitUntil(time.Second, func() bool { return slices.Equal(tabNames(app), []string{"alpha"}) })
+}
+
+// TestTheWebDemoBindsTheMenusKeys finds the menu's shortcuts without a menu bar.
+func TestTheWebDemoBindsTheMenusKeys(t *testing.T) {
+	app := startApp(t)
+	shown.openFolder(folder(t, "alpha"))
+	app.WaitFor("id:files >> label:home", 5*time.Second)
+	e := shown.editorShown()
+	app.Key("mod+y")
+	if !e.Wireframe() {
+		t.Fatal("mod+y does not draw wireframes")
+	}
+	app.Key("mod+w")
+	app.WaitFor("id:home", time.Second)
+	app.Key("mod+shift+t")
+	app.WaitUntil(time.Second, func() bool { return slices.Equal(tabNames(app), []string{"alpha"}) })
 }
