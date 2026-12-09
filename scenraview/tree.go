@@ -13,6 +13,9 @@ import (
 // project kept elsewhere.
 type tree struct {
 	files fs.FS
+	// bound, when set, is the opened folder a design project's asset
+	// inheritance may not escape.
+	bound string
 	// found, when set, hears of the Scenra file that shows a folder
 	// holds a project, so ProjectFiles keeps what tells a scan where the
 	// projects are.
@@ -34,6 +37,22 @@ func (t tree) dir(p string) string {
 		return filepath.Dir(p)
 	}
 	return pathpkg.Dir(p)
+}
+
+func (t tree) base(p string) string {
+	if t.files == nil {
+		return filepath.Base(p)
+	}
+	return pathpkg.Base(p)
+}
+
+// within says p lies inside t.bound, or anywhere when t.bound is empty.
+func (t tree) within(p string) bool {
+	if t.bound == "" {
+		return true
+	}
+	rel, ok := t.rel(t.abs(t.bound), t.abs(p))
+	return ok && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
 // abs is p made absolute on the disk, and cleaned in files, whose paths

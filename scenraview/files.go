@@ -77,7 +77,7 @@ func (e *Editor) watch() {
 			var docs designs
 			var nested []string
 			root := projectRoot(dir, sub)
-			files, parts, pics, cache, docs, nested = scan(root, cache)
+			files, parts, pics, cache, docs, nested = tree{bound: dir}.scan(root, cache)
 			tabs := tabsOf(projectDir(dir), projectsIn(projectDir(dir)))
 			first := root != last
 			last = root
@@ -275,7 +275,7 @@ func (e *Editor) readFolder(dir string) (string, []fileView, components, assets)
 	e.reload(e.shown())
 	sub := e.project.GetUntracked()
 	root := projectRoot(dir, sub)
-	found, parts, pics, _, docs, nested := scan(root, nil)
+	found, parts, pics, _, docs, nested := tree{bound: dir}.scan(root, nil)
 	e.scannedFiles(dir, sub, root, found, nested, nil, parts, docs, pics, e.changes.GetUntracked(), false)
 	shown := e.shown()
 	for _, en := range found {

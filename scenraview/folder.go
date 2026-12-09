@@ -525,7 +525,9 @@ func (t tree) scan(root string, cache map[string]scanned) ([]entry, components, 
 // the rest. Its components and views keep their paths relative to root
 // in parts and paths, which docs, the files of designs, are drawn from.
 func (s scanner) inherit(root string, parts components, pics assets, docs designs, paths map[string]string) {
+	top := s.abs(root)
 	for up := s.parentProject(root); up != ""; up = s.parentProject(up) {
+		top = up
 		entries, _ := s.readDir(s.join(up, viewsDir))
 		for _, en := range entries {
 			name, ok := strings.CutSuffix(en.Name(), ".scenra")
@@ -571,6 +573,66 @@ func (s scanner) inherit(root string, parts components, pics assets, docs design
 			}
 		}
 	}
+	if design, repo, ok := s.designRoot(top); ok {
+		if design != top {
+			s.inheritAssets(design, pics)
+		}
+		s.inheritAssets(repo, pics)
+	}
+}
+
+// designRoot is the design folder holding the outermost project top and
+// the repository folder above it, when top is that design folder or a
+// platform folder directly inside it and the repository folder holds no
+// project of its own and lies within t.bound.
+func (t tree) designRoot(top string) (design, repo string, ok bool) {
+	top = t.abs(top)
+	var d string
+	switch {
+	case t.base(top) == designDir:
+		d = top
+	case t.base(t.dir(top)) == designDir && nestable(t.base(top)):
+		d = t.dir(top)
+	default:
+		return "", "", false
+	}
+	repo = t.dir(d)
+	if repo == d || !t.within(repo) || t.hasProject(repo) {
+		return "", "", false
+	}
+	return d, repo, true
+}
+
+// inheritAssets adds the pictures of dir's assets folder to pics,
+// leaving any picture pics already holds alone, so a project's own
+// assets take precedence.
+func (s scanner) inheritAssets(dir string, pics assets) {
+	seen := 0
+	s.walk(s.join(dir, flowfile.AssetsDir), func(p string, d fs.DirEntry, err error) error {
+		if seen++; seen > scanLimit {
+			return fs.SkipAll
+		}
+		if err != nil || skipped(d.Name()) {
+			if d != nil && d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, ok := s.rel(dir, p)
+		if !ok || !flowfile.IsAsset(rel) {
+			return nil
+		}
+		if _, taken := pics[rel]; taken {
+			return nil
+		}
+		if a, ok := s.asset(p, rel); ok {
+			pics.inherit(rel, a)
+		}
+		return nil
+	})
 }
 
 // scanNow has the scan read the open folder now.

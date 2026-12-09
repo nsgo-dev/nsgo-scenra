@@ -38,7 +38,7 @@ func (c Cover) Render(cx *core.Scope) core.Node {
 		if sub, ok := projectHolding(root, c.File); ok && c.File != "" {
 			root = filepath.Join(root, filepath.FromSlash(sub))
 		}
-		entries, parts, pics, _, _, _ := scan(root, nil)
+		entries, parts, pics, _, _, _ := tree{bound: c.Folder}.scan(root, nil)
 		if f, ok := coverFile(root, c.File, entries); ok {
 			cx.Post(func() { read.Set(project{f, parts, pics}) })
 		}
