@@ -236,6 +236,9 @@ func TestARecentFolderOpensOnItsLastDesign(t *testing.T) {
 	app.RightClick("id:recent-alpha")
 	app.Press("id:recent-clear")
 	app.WaitFor("id:recent-empty", time.Second)
+	if open := shown.open.GetUntracked(); len(open) != 1 || open[0].cx.Disposed() {
+		t.Fatal("the tab's scope went with the card it opened from")
+	}
 	app.Press("id:tab")
 	app.WaitFor("design >> text:Welcome to alpha", time.Second)
 	app.WaitFor("id:files >> label:home", time.Second)
@@ -264,6 +267,8 @@ func TestAnotherFileDroppedOnTheHomePageOpensNothing(t *testing.T) {
 	os.WriteFile(notes, []byte("notes"), 0o644)
 	app.DropFiles("id:home-drop", (&url.URL{Scheme: "file", Path: filepath.ToSlash(notes)}).String())
 	app.WaitFor("text:“notes.txt” is not a folder or Scenra file", time.Second)
+	app.DropFiles("id:home-drop", "https://example.com/notes.txt")
+	app.WaitFor("text:Only files on this computer can be opened", time.Second)
 	if names := tabNames(app); len(names) != 0 {
 		t.Fatalf("tabs = %v", names)
 	}

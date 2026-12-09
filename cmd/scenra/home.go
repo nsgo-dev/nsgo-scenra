@@ -91,10 +91,7 @@ func homePage(cx *core.Scope, t *tabs) core.Node {
 // names, which may be a folder, unlike what core.FileFromURL opens.
 func fileURLPath(raw string) (string, error) {
 	u, err := url.Parse(raw)
-	if err != nil {
-		return "", err
-	}
-	if u.Scheme != "file" {
+	if err != nil || u.Scheme != "file" {
 		return "", errNotLocal
 	}
 	path := u.Path
