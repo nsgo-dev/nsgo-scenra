@@ -771,7 +771,7 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			}
 			source = core.ImageSource{Data: pic.data}
 		}
-		return core.Image{Source: source, ResizeMode: core.Cover, Class: "h-40 overflow-hidden bg-muted " + class, Label: el.Text,
+		return core.Image{Source: source, ResizeMode: core.Cover, Class: "h-40 overflow-hidden " + class, Label: el.Text,
 			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide}
 	case "svg":
 		doc, err := core.ParseSVG([]byte(el.Text))
