@@ -45,6 +45,9 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
+	"PathGone":           {"name"},
+	"NotScenraFile":      {"name"},
+	"OpenPathFailed":     {"name"},
 	"NamingFailed":       {"error_"},
 	"VersionDevelopment": {"version"},
 	"VersionValue":       {"version"},
@@ -56,6 +59,9 @@ var Parameters = map[string][]string{
 // catalog.
 type Translation struct {
 	Texts              map[string]string
+	PathGone           func(name string) string
+	NotScenraFile      func(name string) string
+	OpenPathFailed     func(name string) string
 	NamingFailed       func(error_ string) string
 	VersionDevelopment func(version string) string
 	VersionValue       func(version string) string
@@ -75,6 +81,13 @@ const (
 	textRecent
 	textRecentEmpty
 	textRemoveRecent
+	textClearRecent
+	textShowInFinder
+	textShowInFolder
+	textCopyPath
+	textDropToOpen
+	textOpenFolderFailed
+	textNotLocalFile
 	textCheckForUpdates
 	textCloseTab
 	textTabs
@@ -130,6 +143,13 @@ var keyOfText = [numTexts]string{
 	"recent",
 	"recentEmpty",
 	"removeRecent",
+	"clearRecent",
+	"showInFinder",
+	"showInFolder",
+	"copyPath",
+	"dropToOpen",
+	"openFolderFailed",
+	"notLocalFile",
 	"checkForUpdates",
 	"closeTab",
 	"tabs",
@@ -172,21 +192,21 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("ScenraFileEditViewUndo ChangeRedo ChangeHomeRecentThe folders you open show here, each with one of its designs.Remove from RecentCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open source",
+var textsEn = i18n.NewTexts("ScenraFileEditViewUndo ChangeRedo ChangeHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open source",
 	[]uint16{
-		6, 4, 4, 4, 11, 11, 4, 6, 61, 18, 20, 9, 4, 8, 7, 8,
-		13, 5, 13, 5, 4, 7, 19, 131, 8, 7, 26, 5, 14, 16, 13, 3,
-		3, 6, 4, 3, 10, 21, 112, 5, 7, 7, 11, 15, 11, 15, 23, 13,
-		20,
+		6, 4, 4, 4, 11, 11, 4, 6, 71, 18, 12, 14, 14, 9, 12, 25,
+		41, 20, 9, 4, 8, 7, 8, 13, 5, 13, 5, 4, 7, 19, 131, 8,
+		7, 26, 5, 14, 16, 13, 3, 3, 6, 4, 3, 10, 21, 112, 5, 7,
+		7, 11, 15, 11, 15, 23, 13, 20,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Scenra文件编辑显示撤销更改重做更改首页最近打开过的文件夹会显示在这里，各以其中一个设计为封面。从最近中移除检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源",
+var textsZhHans = i18n.NewTexts("Scenra文件编辑显示撤销更改重做更改首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源",
 	[]uint16{
-		6, 6, 6, 6, 12, 12, 6, 6, 78, 18, 15, 15, 9, 6, 6, 6,
-		12, 6, 12, 6, 6, 12, 12, 113, 8, 7, 21, 6, 18, 12, 12, 6,
-		3, 3, 3, 6, 6, 18, 103, 6, 6, 6, 9, 12, 13, 18, 30, 12,
-		12,
+		6, 6, 6, 6, 12, 12, 6, 6, 82, 18, 18, 18, 21, 12, 15, 21,
+		36, 15, 15, 9, 6, 6, 6, 12, 6, 12, 6, 6, 12, 12, 113, 8,
+		7, 21, 6, 18, 12, 12, 6, 3, 3, 3, 6, 6, 18, 103, 6, 6,
+		6, 9, 12, 13, 18, 30, 12, 12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -253,6 +273,15 @@ func Supply(lang string, t Translation) {
 		}
 	}
 	s := supplied[lang]
+	if t.PathGone != nil {
+		s.PathGone = t.PathGone
+	}
+	if t.NotScenraFile != nil {
+		s.NotScenraFile = t.NotScenraFile
+	}
+	if t.OpenPathFailed != nil {
+		s.OpenPathFailed = t.OpenPathFailed
+	}
 	if t.NamingFailed != nil {
 		s.NamingFailed = t.NamingFailed
 	}
@@ -333,7 +362,7 @@ func Recent(cx *core.Scope) string { return textFor(cx, textRecent) }
 // Recent is the package's Recent in the language of msgs.
 func (msgs Messages) Recent() string { return msgs.text(textRecent) }
 
-// RecentEmpty says "The folders you open show here, each with one of its designs."
+// RecentEmpty says "Open a folder to start designing, or drop a folder or Scenra file here."
 // in the language the app shows under cx.
 func RecentEmpty(cx *core.Scope) string { return textFor(cx, textRecentEmpty) }
 
@@ -346,6 +375,127 @@ func RemoveRecent(cx *core.Scope) string { return textFor(cx, textRemoveRecent) 
 
 // RemoveRecent is the package's RemoveRecent in the language of msgs.
 func (msgs Messages) RemoveRecent() string { return msgs.text(textRemoveRecent) }
+
+// ClearRecent says "Clear Recent"
+// in the language the app shows under cx.
+func ClearRecent(cx *core.Scope) string { return textFor(cx, textClearRecent) }
+
+// ClearRecent is the package's ClearRecent in the language of msgs.
+func (msgs Messages) ClearRecent() string { return msgs.text(textClearRecent) }
+
+// ShowInFinder says "Show in Finder"
+// in the language the app shows under cx.
+func ShowInFinder(cx *core.Scope) string { return textFor(cx, textShowInFinder) }
+
+// ShowInFinder is the package's ShowInFinder in the language of msgs.
+func (msgs Messages) ShowInFinder() string { return msgs.text(textShowInFinder) }
+
+// ShowInFolder says "Show in Folder"
+// in the language the app shows under cx.
+func ShowInFolder(cx *core.Scope) string { return textFor(cx, textShowInFolder) }
+
+// ShowInFolder is the package's ShowInFolder in the language of msgs.
+func (msgs Messages) ShowInFolder() string { return msgs.text(textShowInFolder) }
+
+// CopyPath says "Copy Path"
+// in the language the app shows under cx.
+func CopyPath(cx *core.Scope) string { return textFor(cx, textCopyPath) }
+
+// CopyPath is the package's CopyPath in the language of msgs.
+func (msgs Messages) CopyPath() string { return msgs.text(textCopyPath) }
+
+// DropToOpen says "Drop to open"
+// in the language the app shows under cx.
+func DropToOpen(cx *core.Scope) string { return textFor(cx, textDropToOpen) }
+
+// DropToOpen is the package's DropToOpen in the language of msgs.
+func (msgs Messages) DropToOpen() string { return msgs.text(textDropToOpen) }
+
+// PathGone says "“{name}” was moved or deleted"
+// in the language the app shows under cx.
+//
+// A toast when a folder or file to open is no longer there; name is its file name.
+func PathGone(cx *core.Scope, name string) string { return For(cx).PathGone(name) }
+
+// PathGone is the package's PathGone in the language of msgs.
+func (msgs Messages) PathGone(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PathGone(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].PathGone; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return "“" + msgs.arg(name) + "” was moved or deleted"
+		case "zh-Hans":
+			return "“" + name + "”已被移动或删除"
+		}
+	}
+}
+
+// NotScenraFile says "“{name}” is not a folder or Scenra file"
+// in the language the app shows under cx.
+//
+// A toast when something dropped or opened is neither a folder nor a .scenra file; name is its file name.
+func NotScenraFile(cx *core.Scope, name string) string { return For(cx).NotScenraFile(name) }
+
+// NotScenraFile is the package's NotScenraFile in the language of msgs.
+func (msgs Messages) NotScenraFile(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NotScenraFile(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].NotScenraFile; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return "“" + msgs.arg(name) + "” is not a folder or Scenra file"
+		case "zh-Hans":
+			return "“" + name + "”不是文件夹或 Scenra 文件"
+		}
+	}
+}
+
+// OpenFolderFailed says "Could not open the folder"
+// in the language the app shows under cx.
+func OpenFolderFailed(cx *core.Scope) string { return textFor(cx, textOpenFolderFailed) }
+
+// OpenFolderFailed is the package's OpenFolderFailed in the language of msgs.
+func (msgs Messages) OpenFolderFailed() string { return msgs.text(textOpenFolderFailed) }
+
+// NotLocalFile says "Only files on this computer can be opened"
+// in the language the app shows under cx.
+func NotLocalFile(cx *core.Scope) string { return textFor(cx, textNotLocalFile) }
+
+// NotLocalFile is the package's NotLocalFile in the language of msgs.
+func (msgs Messages) NotLocalFile() string { return msgs.text(textNotLocalFile) }
+
+// OpenPathFailed says "Could not open “{name}”"
+// in the language the app shows under cx.
+//
+// A toast's title when a folder or file fails to open for another reason, shown above the system's error; name is its file name.
+func OpenPathFailed(cx *core.Scope, name string) string { return For(cx).OpenPathFailed(name) }
+
+// OpenPathFailed is the package's OpenPathFailed in the language of msgs.
+func (msgs Messages) OpenPathFailed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.OpenPathFailed(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].OpenPathFailed; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return "Could not open “" + msgs.arg(name) + "”"
+		case "zh-Hans":
+			return "无法打开“" + name + "”"
+		}
+	}
+}
 
 // CheckForUpdates says "Check for Updates…"
 // in the language the app shows under cx.

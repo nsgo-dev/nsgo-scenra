@@ -6,8 +6,18 @@ undoChange: 撤销更改
 redoChange: 重做更改
 home: 首页
 recent: 最近
-recentEmpty: 打开过的文件夹会显示在这里，各以其中一个设计为封面。
+recentEmpty: 打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。
 removeRecent: 从最近中移除
+clearRecent: 清除最近记录
+showInFinder: 在访达中显示
+showInFolder: 在文件夹中显示
+copyPath: 复制路径
+dropToOpen: 松开以打开
+pathGone: "“{name}”已被移动或删除"
+notScenraFile: "“{name}”不是文件夹或 Scenra 文件"
+openFolderFailed: 无法打开文件夹
+notLocalFile: 只能打开这台电脑上的文件
+openPathFailed: "无法打开“{name}”"
 checkForUpdates: 检查更新…
 closeTab: 关闭标签页
 tabs: 标签页

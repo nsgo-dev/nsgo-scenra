@@ -4,13 +4,14 @@ An editor is one folder's tab: the document shown, its history, its conversation
 
 ## Tabs and documents
 
-- Each tab is an editor made in a scope of its own, so a folder keeps its document, history and conversations while another shows, and closing the tab ends them.
-- A folder opens in one tab, which opening it again shows. Hidden tabs stay laid out, as canvases and charts must, and only hide.
+- Each tab is an editor made in a scope of its own, owned by the tabs rather than the view that opened it, so a folder keeps its document, history and conversations while another shows or its Home card leaves, and only closing the tab ends them.
+- A folder opens in one tab, on the file it showed last, which opening it again shows. Other files than Scenra files open nothing, rather than the folder holding them. Hidden tabs stay laid out, as canvases and charts must, and only hide.
 - The tabs name the folders, so Scenra leaves out the editor's `Header`.
 - An editor has one document open, so leaving it, for another file, by closing the tab or the window, saves it instead of asking. Undo history goes with it.
 - A file an agent leaves unparsable keeps the last version that parsed, and the server tells the agent why.
 - A file that never parsed shows its error with an offer to ask the agent to fix it, and is never saved over.
 - A recent folder's cover is a design drawn small by `Cover`, so the Home tab tells projects apart without images of its own.
+- Recent folders not there stay, faded, until the user removes them, as a drive unmounted holds them; restoring tabs at start leaves their order alone.
 
 ## Canvas
 

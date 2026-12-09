@@ -2,15 +2,27 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/oneo-me/nsgo-scenra/cmd/scenra/locales"
 	"github.com/oneo-me/nsgo-scenra/scenraview"
-	words "github.com/oneo-me/nsgo-scenra/scenraview/locales"
+)
+
+// scenraExt is the extension of the Scenra files the app opens.
+const scenraExt = ".scenra"
+
+// errNotScenra is why a file other than a Scenra file does not open, and errNotLocal why a dropped URL naming no file on this computer does not.
+var (
+	errNotScenra = errors.New("not a folder or Scenra file")
+	errNotLocal  = errors.New("not a local file")
 )
 
 // The storage keys of the tabs open at quit, and of the one shown, by its
@@ -73,7 +85,8 @@ func newTabs(cx *core.Scope, toasts *ui.Toaster, recent *recents, editor func(cx
 }
 
 // restore opens the tabs kept at the last quit whose folders are still
-// there, and shows the one shown then.
+// there, and shows the one shown then, leaving the recent folders in the
+// order the user last opened them.
 func (t *tabs) restore() {
 	st := t.cx.Storage()
 	data, _ := st.GetItem(keyTabs)
@@ -115,50 +128,83 @@ func (t *tabs) editors() []*scenraview.Editor {
 // add opens a tab of the folder dir after the others, without showing
 // it.
 func (t *tabs) add(dir string) *tab {
-	cx := t.cx.Child()
-	tb := &tab{folder: dir, cx: cx, e: t.editor(cx, dir)}
-	t.open.Set(append(slices.Clone(t.open.GetUntracked()), tb))
-	t.recent.touch(dir)
-	// The file shown is the folder's cover among the recent ones.
-	cx.Effect(func() {
-		path := tb.e.Path()
-		cx.Untrack(func() { t.recent.cover(dir, path) })
+	// The tab's scope and all its editor makes belong to the tabs, not to whatever view's handler opens it, such as a recent folder's card, which leaving the list would otherwise close the tab with.
+	var cx *core.Scope
+	t.cx.Run(func() { cx = t.cx.Child() })
+	tb := &tab{folder: dir, cx: cx}
+	cx.Run(func() {
+		tb.e = t.editor(cx, dir)
+		// The file shown is the folder's cover among the recent ones.
+		cx.Effect(func() {
+			path := tb.e.Path()
+			cx.Untrack(func() { t.recent.cover(dir, path) })
+		})
 	})
+	t.open.Set(append(slices.Clone(t.open.GetUntracked()), tb))
 	return tb
 }
 
 // openFolder shows the tab of the folder dir, opening one first unless
-// there is.
-func (t *tabs) openFolder(dir string) *tab {
+// there is, on the file it showed last.
+func (t *tabs) openFolder(dir string) *tab { return t.showFolder(dir, true) }
+
+// showFolder is openFolder, where a new tab opens on the file the folder showed last only when last is set, as a caller opening a file of its own does not want.
+func (t *tabs) showFolder(dir string, last bool) *tab {
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
 	}
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		if err == nil {
-			err = os.ErrNotExist
+			err = fs.ErrNotExist
 		}
-		// A recent folder gone since the list was read leaves it.
-		t.recent.remove(dir)
-		t.toasts.Show(ui.ToastContent{Type: ui.ToastError, Title: words.For(t.cx).OpenFailed(err.Error())})
+		t.failed(dir, err)
 		return nil
 	}
 	i := slices.IndexFunc(t.open.GetUntracked(), func(tb *tab) bool { return tb.folder == dir })
 	var tb *tab
 	t.cx.Batch(func() {
+		file := t.recent.file(dir)
 		if i >= 0 {
 			tb = t.open.GetUntracked()[i]
-			t.recent.touch(dir)
 		} else {
 			tb = t.add(dir)
+			if last && file != "" && tb.e.Contains(file) {
+				tb.e.OpenPath(file)
+			}
 		}
+		t.recent.touch(dir)
 		t.shown.Set(tb)
 	})
 	return tb
 }
 
+// failed tells that the folder or file at path, "" when the picker failed, did not open, in words the user reads rather than the system's, offering to forget a recent folder no longer there.
+func (t *tabs) failed(path string, err error) {
+	tr := locales.For(t.cx)
+	name := filepath.Base(path)
+	c := ui.ToastContent{Type: ui.ToastError}
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		c.Title = tr.PathGone(name)
+		if t.recent.has(path) {
+			c.Action, c.OnAction = tr.RemoveRecent(), func() { t.recent.remove(path) }
+		}
+	case errors.Is(err, errNotScenra):
+		c.Title = tr.NotScenraFile(name)
+	case errors.Is(err, errNotLocal):
+		c.Title = tr.NotLocalFile()
+	case path == "":
+		c.Title, c.Description = tr.OpenFolderFailed(), err.Error()
+	default:
+		c.Title, c.Description = tr.OpenPathFailed(name), err.Error()
+	}
+	t.toasts.Show(c)
+}
+
 // openPath shows the folder at path in its tab, or the Scenra file at
 // path in the tab whose project holds it, else in a new tab of its
-// project.
+// project; any other file fails with errNotScenra rather than opening
+// the folder it is in.
 func (t *tabs) openPath(path string) error {
 	if abs, err := filepath.Abs(path); err == nil {
 		path = abs
@@ -171,12 +217,15 @@ func (t *tabs) openPath(path string) error {
 		t.openFolder(path)
 		return nil
 	}
+	if !strings.EqualFold(filepath.Ext(path), scenraExt) {
+		return errNotScenra
+	}
 	i := slices.IndexFunc(t.open.GetUntracked(), func(tb *tab) bool { return core.Untracked(t.cx, func() bool { return tb.e.Contains(path) }) })
 	var tb *tab
 	if i >= 0 {
 		tb = t.open.GetUntracked()[i]
 		t.shown.Set(tb)
-	} else if tb = t.openFolder(scenraview.ProjectOf(path)); tb == nil {
+	} else if tb = t.showFolder(scenraview.ProjectOf(path), false); tb == nil {
 		return nil
 	}
 	return tb.e.OpenPath(path)
@@ -187,7 +236,7 @@ func (t *tabs) pick() {
 	t.cx.PickDirectories(core.PickDirectoriesOptions{}, func(dirs []core.Directory, err error) {
 		switch {
 		case err != nil:
-			t.toasts.Show(ui.ToastContent{Type: ui.ToastError, Title: words.For(t.cx).OpenFailed(err.Error())})
+			t.failed("", err)
 		case len(dirs) > 0 && dirs[0].Path != "":
 			t.openFolder(dirs[0].Path)
 		}

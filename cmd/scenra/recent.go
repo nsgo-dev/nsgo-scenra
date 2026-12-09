@@ -35,14 +35,9 @@ func newRecents(cx *core.Scope) *recents {
 	if data, ok := cx.Storage().GetItem(keyRecent); ok {
 		json.Unmarshal([]byte(data), &list)
 	}
+	// Folders not there now stay, as a drive unmounted holds them until it is back; the home page marks them and only the user removes them.
 	r := &recents{cx: cx, list: core.NewSignalFunc(cx, []recentFolder(nil), slices.Equal[[]recentFolder])}
-	// Folders moved or deleted since leave the list.
-	kept := slices.DeleteFunc(slices.Clone(list), func(f recentFolder) bool { return !isDir(f.Folder) })
-	if len(kept) != len(list) {
-		r.set(kept)
-	} else {
-		r.list.Set(list)
-	}
+	r.list.Set(list)
 	return r
 }
 
@@ -84,6 +79,20 @@ func (r *recents) cover(dir, file string) {
 	}
 	list[i].File = file
 	r.set(list)
+}
+
+// file is the file the folder dir showed last, "" when none or when dir is not among the recent folders.
+func (r *recents) file(dir string) string {
+	list := r.list.GetUntracked()
+	if i := slices.IndexFunc(list, func(f recentFolder) bool { return f.Folder == dir }); i >= 0 {
+		return list[i].File
+	}
+	return ""
+}
+
+// has says dir is among the recent folders.
+func (r *recents) has(dir string) bool {
+	return slices.ContainsFunc(r.list.GetUntracked(), func(f recentFolder) bool { return f.Folder == dir })
 }
 
 // remove forgets the folder dir.

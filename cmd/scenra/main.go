@@ -85,7 +85,7 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 	desktop.OnOpenFiles(cx, func(paths []string) {
 		for _, path := range paths {
 			if err := t.openPath(path); err != nil {
-				toasts.Show(ui.ToastContent{Type: ui.ToastError, Title: words.For(cx).OpenFailed(err.Error())})
+				t.failed(path, err)
 			}
 		}
 	})

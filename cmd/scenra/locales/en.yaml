@@ -8,8 +8,24 @@ undoChange: Undo Change
 redoChange: Redo Change
 home: Home
 recent: Recent
-recentEmpty: The folders you open show here, each with one of its designs.
+recentEmpty: Open a folder to start designing, or drop a folder or Scenra file here.
 removeRecent: Remove from Recent
+clearRecent: Clear Recent
+showInFinder: Show in Finder
+showInFolder: Show in Folder
+copyPath: Copy Path
+dropToOpen: Drop to open
+pathGone:
+  message: "“{name}” was moved or deleted"
+  description: A toast when a folder or file to open is no longer there; name is its file name.
+notScenraFile:
+  message: "“{name}” is not a folder or Scenra file"
+  description: A toast when something dropped or opened is neither a folder nor a .scenra file; name is its file name.
+openFolderFailed: Could not open the folder
+notLocalFile: Only files on this computer can be opened
+openPathFailed:
+  message: "Could not open “{name}”"
+  description: A toast's title when a folder or file fails to open for another reason, shown above the system's error; name is its file name.
 checkForUpdates: Check for Updates…
 closeTab: Close Tab
 tabs: Tabs

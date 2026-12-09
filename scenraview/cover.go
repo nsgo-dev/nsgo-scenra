@@ -17,11 +17,12 @@ const coverInset = 12
 // File, when it is a file of designs in the project, or else of the
 // project's first file of designs, scaled down to fit Style's box and
 // centered in it, as Still draws it. It draws nothing while the folder is
-// read, or when the project has no design.
+// read, and Empty, when set, once it is read and the project has no design.
 type Cover struct {
 	Folder, File string
 	TestID       string
 	Style        core.Style
+	Empty        core.Node
 }
 
 // Render implements core.Node.
@@ -30,6 +31,7 @@ func (c Cover) Render(cx *core.Scope) core.Node {
 		file  flowfile.File
 		parts components
 		pics  assets
+		read  bool
 	}
 	read := core.NewSignalFunc(cx, project{}, func(a, b project) bool { return false })
 	go func() {
@@ -39,12 +41,15 @@ func (c Cover) Render(cx *core.Scope) core.Node {
 			root = filepath.Join(root, filepath.FromSlash(sub))
 		}
 		entries, parts, pics, _, _, _ := tree{bound: c.Folder}.scan(root, nil)
-		if f, ok := coverFile(root, c.File, entries); ok {
-			cx.Post(func() {
-				registerFonts(cx, pics)
-				read.Set(project{f, parts, pics})
-			})
-		}
+		f, ok := coverFile(root, c.File, entries)
+		cx.Post(func() {
+			if !ok {
+				read.Set(project{read: true})
+				return
+			}
+			registerFonts(cx, pics)
+			read.Set(project{f, parts, pics, true})
+		})
 	}()
 	same := func(a, b core.Size) bool { return a == b }
 	box := core.NewSignalFunc(cx, core.Size{}, same)
@@ -61,6 +66,9 @@ func (c Cover) Render(cx *core.Scope) core.Node {
 	drawing := core.Dynamic(func(cx *core.Scope) core.Node {
 		p := read.Get()
 		if len(p.file.Screens) == 0 {
+			if p.read {
+				return c.Empty
+			}
 			return nil
 		}
 		sel := stillSelection(cx, p.file.Screens[:1], p.parts, p.pics)

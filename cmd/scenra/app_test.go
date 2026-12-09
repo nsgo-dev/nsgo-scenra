@@ -172,20 +172,102 @@ func TestLanguageSetting(t *testing.T) {
 	again.WaitFor("id:settings >> text:Language", time.Second)
 }
 
-func TestRecentFoldersGoneLeaveTheHomePage(t *testing.T) {
+// TestRecentFoldersGoneStayOnTheHomePage keeps a folder not there, as on a drive unmounted, faded among the recent ones until the user removes it.
+func TestRecentFoldersGoneStayOnTheHomePage(t *testing.T) {
 	a, gone := folder(t, "alpha"), filepath.Join(t.TempDir(), "gone")
 	data, _ := json.Marshal([]recentFolder{{Folder: gone}, {Folder: a}})
 	app := startApp(t, nsgotest.Storage(map[string]string{keyRecent: string(data)}))
 	app.WaitFor("id:recent-alpha", time.Second)
-	if app.Exists("id:recent-gone") {
-		t.Fatal("a folder gone shows among the recent ones")
+	app.WaitFor("id:recent-gone >> id:recent-cover-missing", time.Second)
+	recent := func() []recentFolder {
+		kept, _ := app.Storage().GetItem(keyRecent)
+		var list []recentFolder
+		json.Unmarshal([]byte(kept), &list)
+		return list
 	}
+	if list := recent(); len(list) != 2 {
+		t.Fatalf("recent kept = %v", list)
+	}
+	// Opening it says it is gone in the user's words and opens no tab.
+	app.Press("id:recent-gone")
+	app.WaitFor("text:“gone” was moved or deleted", time.Second)
+	if names := tabNames(app); len(names) != 0 {
+		t.Fatalf("tabs = %v", names)
+	}
+	app.RightClick("id:recent-gone")
+	app.Press("id:recent-remove")
+	app.WaitUntil(time.Second, func() bool { return !app.Exists("id:recent-gone") })
+	if list := recent(); len(list) != 1 || list[0].Folder != a {
+		t.Fatalf("recent kept = %v", list)
+	}
+}
+
+// TestRecentCardMenu shows a recent folder in the file manager, copies its path and clears the list.
+func TestRecentCardMenu(t *testing.T) {
+	a, bare := folder(t, "alpha"), filepath.Join(t.TempDir(), "bare")
+	os.Mkdir(bare, 0o755)
+	data, _ := json.Marshal([]recentFolder{{Folder: a, Opened: time.Date(2024, 3, 5, 12, 0, 0, 0, time.Local)}, {Folder: bare}})
+	app := startApp(t, nsgotest.Storage(map[string]string{keyRecent: string(data)}))
+	app.WaitFor("id:recent-alpha >> text:Mar 5, 2024", time.Second)
+	// A folder without designs shows a placeholder for its cover.
+	app.WaitFor("id:recent-bare >> id:recent-cover-empty", 5*time.Second)
+	app.RightClick("id:recent-alpha")
+	app.Press("id:recent-copy-path")
+	if app.Clipboard != a {
+		t.Fatalf("clipboard = %q, want %q", app.Clipboard, a)
+	}
+	app.RightClick("id:recent-alpha")
+	app.Press("id:recent-reveal")
+	app.WaitUntil(time.Second, func() bool { return slices.Contains(app.RevealedFiles, a) })
+	app.RightClick("id:recent-alpha")
+	app.Press("id:recent-clear")
+	app.WaitFor("id:recent-empty", time.Second)
+}
+
+// TestARecentFolderOpensOnItsLastDesign shows the file a recent folder showed last when it opens in a new tab.
+func TestARecentFolderOpensOnItsLastDesign(t *testing.T) {
+	a := folder(t, "alpha")
+	data, _ := json.Marshal([]recentFolder{{Folder: a, File: filepath.Join(a, "home.scenra")}})
+	app := startApp(t, nsgotest.Storage(map[string]string{keyRecent: string(data)}))
+	app.Press("id:recent-alpha")
+	app.WaitFor("design >> text:Welcome to alpha", 5*time.Second)
+	// The tab outlives the card it opened from.
+	app.Press("id:tab-home")
+	app.RightClick("id:recent-alpha")
+	app.Press("id:recent-clear")
+	app.WaitFor("id:recent-empty", time.Second)
+	app.Press("id:tab")
+	app.WaitFor("design >> text:Welcome to alpha", time.Second)
+	app.WaitFor("id:files >> label:home", time.Second)
+}
+
+// TestRestoredTabsKeepTheRecentOrder leaves the recent folders in the order the user opened them, whatever order the tabs open again in.
+func TestRestoredTabsKeepTheRecentOrder(t *testing.T) {
+	a, b := folder(t, "alpha"), folder(t, "beta")
+	recent, _ := json.Marshal([]recentFolder{{Folder: a}, {Folder: b}})
+	tabs, _ := json.Marshal([]savedTab{{Folder: a}, {Folder: b}})
+	app := startApp(t, nsgotest.Storage(map[string]string{keyRecent: string(recent), keyTabs: string(tabs)}))
+	app.WaitUntil(5*time.Second, func() bool { return len(tabNames(app)) == 2 })
 	kept, _ := app.Storage().GetItem(keyRecent)
 	var list []recentFolder
 	json.Unmarshal([]byte(kept), &list)
-	if len(list) != 1 || list[0].Folder != a {
-		t.Fatalf("recent kept = %v", list)
+	if len(list) != 2 || list[0].Folder != a || list[1].Folder != b {
+		t.Fatalf("recent = %v", list)
 	}
+}
+
+// TestAnotherFileDroppedOnTheHomePageOpensNothing refuses a file other than a Scenra file rather than opening the folder it is in.
+func TestAnotherFileDroppedOnTheHomePageOpensNothing(t *testing.T) {
+	app := startApp(t)
+	a := folder(t, "alpha")
+	notes := filepath.Join(a, "notes.txt")
+	os.WriteFile(notes, []byte("notes"), 0o644)
+	app.DropFiles("id:home-drop", (&url.URL{Scheme: "file", Path: filepath.ToSlash(notes)}).String())
+	app.WaitFor("text:“notes.txt” is not a folder or Scenra file", time.Second)
+	if names := tabNames(app); len(names) != 0 {
+		t.Fatalf("tabs = %v", names)
+	}
+	app.Find("id:recent-empty")
 }
 
 func TestAFolderDroppedOnTheHomePageOpens(t *testing.T) {
