@@ -74,14 +74,14 @@ func TestSettingsTurnAgentsOff(t *testing.T) {
 	app.WaitUntil(5*time.Second, func() bool { v, _ := app.Storage().GetItem(keyDisabled); return v == "claude" })
 }
 
-// TestSettingsAbout shows the version of a development build and where Scenra lives.
+// TestSettingsAbout shows the version, the check for updates and where Scenra lives.
 func TestSettingsAbout(t *testing.T) {
 	app := startApp(t)
 	app.Press("id:open-settings")
 	app.WaitFor("id:settings", time.Second)
 	app.Press("id:settings-nav-about")
-	app.WaitFor("id:settings >> text:/development build/", time.Second)
-	for _, id := range []string{"about-check-updates", "about-website", "about-source", "about-issues", "about-license", "about-nsgo"} {
+	app.WaitFor("id:about-version", time.Second)
+	for _, id := range []string{"about-header", "about-check-updates", "about-website", "about-releases", "about-source", "about-issues", "about-license", "about-nsgo"} {
 		app.WaitFor("id:"+id, time.Second)
 	}
 }

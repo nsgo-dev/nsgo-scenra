@@ -40,9 +40,13 @@ statsSend: 发送使用统计
 statsDetail: 发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。
 aboutSection: 关于
 version: 版本
-versionDevelopment: "{version}（开发版）"
+versionDevelopment: "版本 {version}（开发版）"
 website: 官网
 sourceCode: 源代码
 reportIssue: 反馈问题
-license: 许可证
-builtWith: 构建于
+license: MIT 许可证
+builtWith: 基于 NSGo 构建
+versionValue: "版本 {version}"
+tagline: 把应用设计，说出来。
+releaseNotes: 更新日志
+freeAndOpenSource: 免费开源
