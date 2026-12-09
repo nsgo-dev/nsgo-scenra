@@ -37,7 +37,7 @@
 //	  text "No account?" tap="open #sign-up"   # a design of this file
 //	  text key=signIn                  # its message in locales/en.yaml, zh-Hans.yaml…
 //	  image "A cup of coffee" class="h-40 rounded-2xl"
-//	  image "Latte art" src="assets/latte.jpg" class="h-40"   # or a URL; rendering=pixelated for pixel art
+//	  image "Latte art" src="assets/latte.jpg" class="h-40"   # or a URL; rendering=pixelated, slice=, slice-scale=
 //	  svg "<svg viewBox='0 0 100 40'><path d='M0 30 L50 10 L100 20' stroke='#2563eb' fill='none'/></svg>"
 //	  box class="flex-1" outlet=content   # designs of other files fill it
 //	    text "Pick a tab"
@@ -125,10 +125,12 @@
 // An image shows a picture of the assets folder at the top of the
 // project, named by its path there, or one at a URL, and else a
 // placeholder its text describes; rendering=pixelated scales it with
-// nearest-neighbor sampling for pixel art. Both box and image take
-// mask= for linear progress clipping (bottom, top, left or right by
-// percentage) and radial clock-sweep overlays (sweep-cw or sweep-ccw by
-// percentage or degrees, with optional from <angle>deg, or none).
+// nearest-neighbor sampling for pixel art, and slice= (1, 2 or 4 pixel
+// insets) with optional slice-scale= stretches it as a 9-slice image.
+// Both box and image take mask= for linear progress clipping (bottom,
+// top, left or right by percentage) and radial clock-sweep overlays
+// (sweep-cw or sweep-ccw by percentage or degrees, with optional from
+// <angle>deg, or none).
 // A text's key names its message in the catalogs of the locales folder
 // at the top of the project, a file per language named as NSGo's are;
 // see LocalesDir. The colors, lengths and words designs share are

@@ -769,12 +769,30 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			return placeholder(lucide.Image)
 		}
 		source := core.Src(src)
+		var imgW, imgH int
 		if p, ok := flowfile.AssetPath(src); ok {
 			pic, ok := sel.assets[p]
 			if !ok {
 				return placeholder(lucide.ImageOff)
 			}
 			source = core.ImageSource{Data: pic.data}
+			imgW, imgH = imageSize(pic)
+		}
+		if sl, ok := el.ImageSlice(); ok && imgW > 0 && imgH > 0 {
+			scale := el.ImageSliceScale()
+			return core.Canvas{
+				Class:     "h-40 overflow-hidden " + class,
+				Style:     mask,
+				Label:     el.Text,
+				OnPress:   press,
+				OnLayout:  layout,
+				TestID:    testID,
+				StyleFunc: hide,
+				Draw: func(d *core.Drawing, size core.Size) {
+					applyImageSampling(d, el)
+					drawNineSlice(d, source, imgW, imgH, sl, scale, size)
+				},
+			}
 		}
 		return core.Image{Source: source, ResizeMode: core.Cover, Sampling: imageSampling(el), Style: mask, Class: "h-40 overflow-hidden " + class, Label: el.Text,
 			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide}

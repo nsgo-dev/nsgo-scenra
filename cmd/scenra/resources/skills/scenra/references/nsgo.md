@@ -13,7 +13,7 @@ Scenra draws designs with NSGo's own elements and Tailwind classes, so what it d
 | `box` | `core.View{Class: …, Children: …}` |
 | `text` | `core.Text{Content: …, Class: …}`, its words from the app's `locales/`, which takes the design's catalogs as they are, by its key |
 | `icon` | `core.Icon{SVG: lucide.…, Class: …}` from `icons/lucide`, the name in Pascal case: `share-2` is `lucide.Share2`, and an older name its current one's, such as `home`, `lucide.House` |
-| `image` | `core.Image{Source: core.Src("asset:…"), ResizeMode: core.Cover}`, the picture copied from `assets/` into the app's `resources/`; `rendering=pixelated` sets `Sampling: core.ImageSamplingNearest` (and `SetImageSmoothing(false)` on Canvas drawings); one without `src=` is a picture the app loads |
+| `image` | `core.Image{Source: core.Src("asset:…"), ResizeMode: core.Cover}`, the picture copied from `assets/` into the app's `resources/`; `rendering=pixelated` sets `Sampling: core.ImageSamplingNearest` (and `SetImageSmoothing(false)` on Canvas drawings); `slice=` with optional `slice-scale=` draws 9 regions on a `core.Canvas` with `DrawImageFrom`; one without `src=` is a picture the app loads |
 | `svg` | `core.SVGView` of a logo or illustration kept in `resources/`; a chart is `base/plot` drawing the app's data |
 
 - Copy `class="…"` into `Class` as written: layout, spacing, `selected:`, `hover:`, `active:`, `group` and `group-*:` work alike.
