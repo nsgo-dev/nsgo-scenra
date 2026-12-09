@@ -82,7 +82,7 @@ interruptPlaceholder: 中断并重新引导…
 lookingForAgents: 正在查找编程智能体…
 noAgents: 没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Grok Build，然后重新查找。
 lookAgain: 重新查找
-agentsOff: 所有编程智能体都已关闭。请在智能体设置中开启一个。
+agentsOff: 编程智能体已关闭。请在智能体设置中开启一个。
 agentFailed: "{agent}：{error}"
 agentSettings: 智能体设置
 signInExpired: "{account} 的登录已过期。请用它的命令行工具重新登录。"

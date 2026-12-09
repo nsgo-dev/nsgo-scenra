@@ -19,6 +19,7 @@ import (
 	"github.com/oneo-me/nsgo-agio/agent"
 	"github.com/oneo-me/nsgo-agio/host"
 	"github.com/oneo-me/nsgo-agio/mcp"
+	"github.com/oneo-me/nsgo-agio/quota"
 
 	"github.com/oneo-me/nsgo-scenra/scenraview"
 )
@@ -78,6 +79,41 @@ func TestSettingsTurnAgentsOff(t *testing.T) {
 	app.WaitFor("id:models-claude >> text:1/1 model", 5*time.Second)
 	app.Press("id:agent-claude")
 	app.WaitUntil(5*time.Second, func() bool { v, _ := app.Storage().GetItem(keyDisabled); return v == "claude" })
+}
+
+// TestTheAssistantLeadsToTheAgentsTurnedOff opens the agents' page of the settings from the assistant's notice that every agent is off.
+func TestTheAssistantLeadsToTheAgentsTurnedOff(t *testing.T) {
+	app := startApp(t, nsgotest.Storage(map[string]string{keyDisabled: "claude"}))
+	dir := folder(t, "alpha")
+	app.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory { return []core.Directory{{Path: dir}} }
+	app.Press("id:home-open-folder")
+	app.WaitFor("id:composer-input", 5*time.Second)
+	app.Focus("id:composer-input")
+	app.WaitFor("text:The coding agents are turned off. Turn one on in the agents' settings.", 5*time.Second)
+	app.Press("id:agent-settings")
+	app.WaitFor("id:settings >> id:agent-claude", time.Second)
+}
+
+// TestSettingsShowTheAccountsLimits lists the limits of the agents' accounts, an expired sign-in among them.
+func TestSettingsShowTheAccountsLimits(t *testing.T) {
+	read := func(_ context.Context, _ []string, p quota.Provider) (quota.Usage, error) {
+		switch p {
+		case quota.Claude:
+			return quota.Usage{Plan: "Max", Windows: []quota.Window{{Minutes: 300, Percent: 25, ResetsAt: time.Now().Add(2 * time.Hour)}}}, nil
+		case quota.Codex:
+			return quota.Usage{}, quota.ErrExpired
+		}
+		return quota.Usage{}, quota.ErrNoCredentials
+	}
+	home := t.TempDir()
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return root(cx, host.Options{Env: []string{}, Home: home, Tools: []agent.Tool{agent.Claude}, Drivers: map[agent.Tool]agent.Driver{agent.Claude: fake{}}, ReadQuota: read})
+	}, nsgotest.Size(1280, 800))
+	app.Press("id:open-settings")
+	app.WaitFor("id:settings", time.Second)
+	app.Press("id:settings-nav-accounts")
+	app.WaitFor("id:settings >> id:quota-claude >> text:75% left", 5*time.Second)
+	app.WaitFor("id:settings >> id:quota-codex", 5*time.Second)
 }
 
 // TestSettingsAbout shows the version, the check for updates and where Scenra lives.

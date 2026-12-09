@@ -399,32 +399,31 @@ func notices(tr locales.Messages, s agio.State, id, failure string) []notice {
 		out = append(out, notice{text: failure})
 	}
 	if !s.Discovering && !s.Ready() && s.Err == "" {
-		// A tool counts as found as the agents' settings count it.
-		found, on := false, false
+		// A tool counts as found as the agents' settings count it; one
+		// turned off is not looked for, so it counts as off either way.
+		found, off := false, false
 		var failing []notice
 		for _, t := range s.Tools {
-			if t.Path == "" && len(t.Catalog.Models) == 0 {
-				continue
-			}
-			found = true
-			if t.Disabled {
-				continue
-			}
-			on = true
-			if t.Err != "" {
+			switch {
+			case t.Disabled:
+				off = true
+			case t.Path == "" && len(t.Catalog.Models) == 0:
+			case t.Err != "":
 				failing = append(failing, notice{text: tr.AgentFailed(t.Tool.Name(), t.Err)})
+			default:
+				found = true
 			}
 		}
 		switch {
 		case len(failing) > 0:
 			failing[len(failing)-1].look, failing[len(failing)-1].settings = true, true
 			out = append(out, failing...)
-		case !found:
-			out = append(out, notice{text: tr.NoAgents(), muted: true, look: true})
-		case !on:
+		case found:
+			out = append(out, notice{text: tr.NoEnabledModels(), muted: true, settings: true})
+		case off:
 			out = append(out, notice{text: tr.AgentsOff(), muted: true, settings: true})
 		default:
-			out = append(out, notice{text: tr.NoEnabledModels(), muted: true, settings: true})
+			out = append(out, notice{text: tr.NoAgents(), muted: true, look: true})
 		}
 	}
 	if c != nil {

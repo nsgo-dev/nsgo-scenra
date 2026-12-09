@@ -2,6 +2,7 @@ package scenraview
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/oneo-me/nsgo-scenra/flowfile"
 	"os"
 	"path/filepath"
@@ -20,6 +21,9 @@ import (
 	"github.com/oneo-me/nsgo-agio/chatview"
 	"github.com/oneo-me/nsgo-agio/host"
 	"github.com/oneo-me/nsgo-agio/mcp"
+	"github.com/oneo-me/nsgo-agio/transcript"
+
+	"github.com/oneo-me/nsgo-scenra/scenraview/locales"
 )
 
 // step is what a scripted agent does: write text to file, or, with view,
@@ -30,17 +34,19 @@ type step struct {
 }
 
 // reply is what a scripted agent does for a prompt: its steps, then the
-// text it answers once hold, when set, closes.
+// text it answers once hold, when set, closes, or the error it fails with.
 type reply struct {
 	steps []step
 	hold  chan struct{}
 	text  string
+	err   string
 }
 
-// scripted is a fake Claude Code answering each prompt with the next
-// reply, keeping the sessions' options, the prompts and what the server
-// told it.
+// scripted is a fake Claude Code, or of tool when set, answering each
+// prompt with the next reply, keeping the sessions' options, the prompts
+// and what the server told it.
 type scripted struct {
+	tool    agentio.Tool
 	mu      sync.Mutex
 	replies []reply
 	started []agentio.StartOptions
@@ -61,9 +67,17 @@ func (d *scripted) get() (started []agentio.StartOptions, prompts, views []strin
 	return slices.Clone(d.started), slices.Clone(d.prompts), slices.Clone(d.views)
 }
 
-func (d *scripted) Tool() agentio.Tool { return agentio.Claude }
+func (d *scripted) Tool() agentio.Tool {
+	if d.tool != "" {
+		return d.tool
+	}
+	return agentio.Claude
+}
 
 func (d *scripted) Catalog(context.Context, string) (agentio.Catalog, error) {
+	if tool := d.Tool(); tool != agentio.Claude {
+		return agentio.Catalog{Model: "gpt", Models: []agentio.Model{{Tool: tool, ID: "gpt", Name: "GPT"}}}, nil
+	}
 	return agentio.Catalog{Model: "opus", Models: []agentio.Model{{Tool: agentio.Claude, ID: "opus", Name: "Opus"},
 		{Tool: agentio.Claude, ID: "sonnet", Name: "Sonnet", Efforts: []string{"low", "high"}, DefaultEffort: "low"}}}, nil
 }
@@ -74,6 +88,9 @@ func (d *scripted) Start(o agentio.StartOptions, onEvent func(agentio.Event), on
 	cursor := o.Cursor
 	if cursor == "" {
 		cursor = "session-" + strconv.Itoa(len(d.started))
+		if d.tool != "" {
+			cursor = string(d.tool) + "-" + cursor
+		}
 	}
 	d.mu.Unlock()
 	return &scriptedSession{d: d, o: o, emit: onEvent}, agentio.Info{Cursor: cursor, Settings: o.Settings}, nil
@@ -121,7 +138,11 @@ func (s *scriptedSession) Prompt(_ context.Context, p agentio.Prompt) error {
 		if r.hold != nil {
 			<-r.hold
 		}
-		s.emit(agentio.Event{Type: agentio.TextDone, Segment: "text", Text: r.text})
+		if r.err != "" {
+			s.emit(agentio.Event{Type: agentio.Error, Text: r.err})
+		} else {
+			s.emit(agentio.Event{Type: agentio.TextDone, Segment: "text", Text: r.text})
+		}
 		s.emit(agentio.Event{Type: agentio.Settled})
 	}()
 	return nil
@@ -146,12 +167,24 @@ var askedSettings int
 // scripted one, which asks a Server what the user sees.
 func startAssistant(t *testing.T, opts ...nsgotest.Option) (*nsgotest.App, *Editor, *scripted) {
 	d := &scripted{}
+	app, e := startAgents(t, []*scripted{d}, opts...)
+	return app, e, d
+}
+
+// startAgents is startAssistant with the scripted agents ds.
+func startAgents(t *testing.T, ds []*scripted, opts ...nsgotest.Option) (*nsgotest.App, *Editor) {
 	srv, err := Listen()
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { srv.Close() })
-	h := host.New(host.Options{Env: []string{}, Tools: []agentio.Tool{agentio.Claude}, Drivers: map[agentio.Tool]agentio.Driver{agentio.Claude: d},
+	var tools []agentio.Tool
+	drivers := map[agentio.Tool]agentio.Driver{}
+	for _, d := range ds {
+		tools = append(tools, d.Tool())
+		drivers[d.Tool()] = d
+	}
+	h := host.New(host.Options{Env: []string{}, Tools: tools, Drivers: drivers,
 		Home: t.TempDir(), MCPServers: []agentio.MCPServer{srv.Agent()}})
 	t.Cleanup(func() { h.Close() })
 	var e *Editor
@@ -160,8 +193,16 @@ func startAssistant(t *testing.T, opts ...nsgotest.Option) (*nsgotest.App, *Edit
 		srv.Attach(e)
 		return core.View{Style: ui.FillRest, Children: []core.Node{Window{Editor: e}, ui.Toasts{Toaster: e.Toaster()}}}
 	}, append([]nsgotest.Option{nsgotest.Size(1280, 800)}, opts...)...)
-	app.WaitUntil(5*time.Second, func() bool { return h.State().Ready() })
-	return app, e, d
+	app.WaitUntil(5*time.Second, func() bool {
+		s := h.State()
+		for _, d := range ds {
+			if !slices.ContainsFunc(s.Tools, func(t agio.Tool) bool { return t.Tool == d.Tool() && t.Ready() }) {
+				return false
+			}
+		}
+		return true
+	})
+	return app, e
 }
 
 // pressWorkspace presses the workspace beside the assistant, as a user
@@ -310,8 +351,21 @@ func TestConversationsResumeWithTheFolder(t *testing.T) {
 	})
 	again.Press("id:chats")
 	again.Find("text:Sketch a sign-in screen")
-	// Deleting one forgets it and shows the other.
-	again.Press("id:remove-chat-" + e2.a.agent.GetUntracked())
+	// Each says when it last changed.
+	again.Find("id:chat-" + e2.a.agent.GetUntracked() + " >> text:now")
+	// Deleting one asks first, then forgets it and shows the other.
+	shown := e2.a.agent.GetUntracked()
+	again.Press("id:remove-chat-" + shown)
+	again.WaitFor("id:remove-chat-alert >> text:Delete this conversation?", time.Second)
+	again.Find("text:Scenra forgets “Sketch a menu”, which can then no longer be resumed.")
+	again.Press("id:remove-chat-cancel")
+	again.WaitForGone("id:remove-chat-alert", time.Second)
+	if stored, _ := again.Storage().GetItem("editor.chats"); !strings.Contains(stored, "session-2") || e2.a.agent.GetUntracked() != shown {
+		t.Fatal("cancelling deleted the conversation")
+	}
+	again.Press("id:chats")
+	again.Press("id:remove-chat-" + shown)
+	again.Press("id:remove-chat-confirm")
 	again.WaitUntil(5*time.Second, func() bool {
 		stored, _ := again.Storage().GetItem("editor.chats")
 		return again.Find("id:chat-title").Text == "Sketch a sign-in screen" && !strings.Contains(stored, "session-2")
@@ -602,4 +656,158 @@ func TestTheServerTellsEachTabOfItsOwnFolder(t *testing.T) {
 			t.Fatalf("tab %d tells of another folder: %s", i, out)
 		}
 	}
+}
+
+func TestTurnsCopyTheirReplyAndRetryAFailure(t *testing.T) {
+	app, e, d := startAssistant(t)
+	openPath(t, app, e, t.TempDir())
+	d.script(reply{text: "Drew **the menu**."}, reply{err: "rate limited"}, reply{text: "Drew the cart."})
+	send(app, "Sketch a menu")
+	app.WaitFor("text:Drew the menu.", 5*time.Second)
+	turns := func() []*transcript.Turn { return e.a.m.Backend().State().Conversation(e.a.agent.GetUntracked()).Turns }
+	first := turns()[0].ID
+	app.Press("id:turn-actions-" + first + " >> label:Copy")
+	if got := app.Clipboard; got != "Drew **the menu**." {
+		t.Fatalf("copy put %q on the clipboard", got)
+	}
+	if app.Exists("id:turn-actions-" + first + " >> label:Retry") {
+		t.Fatal("a reply that came offers a retry")
+	}
+	// A failed turn sends its message again.
+	send(app, "Sketch a cart")
+	app.WaitFor("text:rate limited", 5*time.Second)
+	failed := turns()[1].ID
+	app.WaitFor("id:turn-actions-"+failed+" >> label:Retry", time.Second)
+	app.Press("id:turn-actions-" + failed + " >> label:Retry")
+	app.WaitFor("text:Drew the cart.", 5*time.Second)
+	if _, prompts, _ := d.get(); len(prompts) != 3 || !strings.HasSuffix(prompts[2], "Sketch a cart") {
+		t.Fatalf("prompts %q", prompts)
+	}
+}
+
+func TestTheDockedAssistantSaysHowARunItHidEnded(t *testing.T) {
+	app, e, d := startAssistant(t)
+	openPath(t, app, e, t.TempDir())
+	hold, again := make(chan struct{}), make(chan struct{})
+	d.script(reply{hold: hold, text: "Which screens come first?\nThen I draw them."}, reply{hold: again, err: "the agent crashed"})
+	send(app, "Plan an app")
+	app.WaitUntil(5*time.Second, func() bool { return core.Untracked(e.cx, e.Working) })
+	pressWorkspace(app)
+	app.WaitUntil(time.Second, func() bool { return !chatOpen(app) })
+	if app.Exists("id:assistant-unseen") {
+		t.Fatal("the composer tells of a run still going")
+	}
+	// Asking to fix a file while the agent works opens the conversation,
+	// which says why nothing more is sent.
+	app.Post(func() { e.a.ask()("Fix it") })
+	app.WaitUntil(time.Second, func() bool { return chatOpen(app) })
+	pressWorkspace(app)
+	app.WaitUntil(time.Second, func() bool { return !chatOpen(app) })
+	close(hold)
+	// The composer at rest tells the reply's first line, which opens the
+	// conversation.
+	app.WaitFor("id:assistant-unseen >> text:Which screens come first?", 5*time.Second)
+	app.Press("id:assistant-unseen")
+	app.WaitUntil(time.Second, func() bool { return chatOpen(app) && !app.Exists("id:assistant-unseen") })
+	if _, prompts, _ := d.get(); len(prompts) != 1 {
+		t.Fatalf("prompts %q", prompts)
+	}
+	// A failure says why.
+	send(app, "Go on")
+	app.WaitUntil(5*time.Second, func() bool { return core.Untracked(e.cx, e.Working) })
+	pressWorkspace(app)
+	app.WaitUntil(time.Second, func() bool { return !chatOpen(app) })
+	close(again)
+	app.WaitFor("id:assistant-unseen >> text:the agent crashed", 5*time.Second)
+}
+
+func TestAnEmptyConversationSuggestsWhatToAsk(t *testing.T) {
+	app, e, _ := startAssistant(t)
+	openPath(t, app, e, t.TempDir())
+	waitComposer(app)
+	app.Focus("id:composer-input")
+	app.WaitFor("text:Let's design an app together", 5*time.Second)
+	app.Press("role:button Draw the onboarding flow for new users")
+	app.WaitUntil(time.Second, func() bool { return app.Find("id:composer-input").Text == "Draw the onboarding flow for new users" })
+	if !core.Untracked(e.cx, func() bool { return e.a.composer.HoldsFocus() }) {
+		t.Fatal("a suggestion leaves the focus out of the composer")
+	}
+}
+
+func TestConversationsResumeAcrossTheirAgents(t *testing.T) {
+	claude, codex := &scripted{}, &scripted{tool: agentio.Codex}
+	app, e := startAgents(t, []*scripted{claude, codex})
+	dir := t.TempDir()
+	openPath(t, app, e, dir)
+	claude.script(reply{text: "Sure."})
+	send(app, "Sketch a sign-in screen")
+	app.WaitFor("text:Sure.", 5*time.Second)
+	model := agentio.Key(agentio.Codex, "gpt")
+	app.Post(func() {
+		id := e.a.agent.GetUntracked()
+		e.a.m.Do(func(b agio.Backend) error { return b.Choose(id, agio.Choice{Model: &model}) }, nil)
+	})
+	codex.script(reply{text: "Done."})
+	app.WaitUntil(5*time.Second, func() bool {
+		return e.a.m.Backend().State().Conversation(e.a.agent.GetUntracked()).Model == model
+	})
+	send(app, "Add a password field")
+	app.WaitFor("text:Done.", 5*time.Second)
+	var stored string
+	app.WaitUntil(5*time.Second, func() bool {
+		stored, _ = app.Storage().GetItem("editor.chats")
+		return strings.Contains(stored, "codex-session-1")
+	})
+	var saved map[string][]savedChat
+	if err := json.Unmarshal([]byte(stored), &saved); err != nil || len(saved[dir]) != 1 || len(saved[dir][0].Earlier) != 1 || saved[dir][0].Earlier[0].Cursor != "session-1" {
+		t.Fatalf("saved %s", stored)
+	}
+
+	// Another start resumes it as one conversation, with both agents'
+	// sessions.
+	claude2, codex2 := &scripted{}, &scripted{tool: agentio.Codex}
+	again, e2 := startAgents(t, []*scripted{claude2, codex2}, nsgotest.Storage(map[string]string{keyFolder: dir, "editor.chats": stored}))
+	again.WaitUntil(5*time.Second, func() bool {
+		chats := core.Untracked(e2.cx, e2.a.chats)
+		return len(chats) == 1 && chats[0].Cursor == "codex-session-1" && len(chats[0].Earlier) == 1
+	})
+}
+
+func TestTheBannerSaysWhyNoAgentCanRun(t *testing.T) {
+	app, e, _ := startAssistant(t)
+	found := agio.Tool{Tool: agentio.Claude, Path: "/bin/claude"}
+	codex := agio.Tool{Tool: agentio.Codex, Path: "/bin/codex"}
+	expired := agio.Tool{Tool: agentio.Claude, Path: "/bin/claude", Catalog: agentio.Catalog{Models: []agentio.Model{{Tool: agentio.Claude, ID: "opus"}}}}
+	conv := &agio.Conversation{ID: "c", Model: agentio.Key(agentio.Claude, "opus")}
+	for _, c := range []struct {
+		state agio.State
+		want  []string
+	}{
+		{agio.State{Tools: []agio.Tool{{Tool: agentio.Claude}}}, []string{"No coding agent found. Install a supported one, such as Claude Code, Codex or Grok Build, then look again."}},
+		{agio.State{Tools: []agio.Tool{withErr(found, "cannot list models"), withOff(codex)}}, []string{"Claude Code: cannot list models"}},
+		{agio.State{Tools: []agio.Tool{withOff(found), withOff(codex)}}, []string{"The coding agents are turned off. Turn one on in the agents' settings."}},
+		{agio.State{Tools: []agio.Tool{withModelsOff(expired)}}, []string{"No models are enabled. Enable them in Settings › Agents."}},
+		{agio.State{Tools: []agio.Tool{expired}, Quotas: []agio.Quota{{Provider: "claude", Expired: true}}, Conversations: []*agio.Conversation{conv}},
+			[]string{"The Claude sign-in expired. Sign in again with its command-line tool."}},
+	} {
+		var got []string
+		app.Post(func() {
+			for _, n := range notices(locales.For(e.cx), c.state, "c", "") {
+				got = append(got, n.text)
+			}
+		})
+		app.Settle()
+		if !slices.Equal(got, c.want) {
+			t.Errorf("notices %q, want %q", got, c.want)
+		}
+	}
+}
+
+func withErr(t agio.Tool, err string) agio.Tool { t.Err = err; return t }
+func withOff(t agio.Tool) agio.Tool              { t.Disabled = true; return t }
+func withModelsOff(t agio.Tool) agio.Tool {
+	for _, m := range t.Catalog.Models {
+		t.DisabledModels = append(t.DisabledModels, m.ID)
+	}
+	return t
 }

@@ -84,7 +84,7 @@ interruptPlaceholder: Interrupt and redirect…
 lookingForAgents: Looking for coding agents…
 noAgents: No coding agent found. Install a supported one, such as Claude Code, Codex or Grok Build, then look again.
 lookAgain: Look again
-agentsOff: Every coding agent is turned off. Turn one on in the agents' settings.
+agentsOff: The coding agents are turned off. Turn one on in the agents' settings.
 agentFailed:
   message: "{agent}: {error}"
   description: Why a coding agent that was found cannot run; agent is its name and error its own message.
