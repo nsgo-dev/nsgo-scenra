@@ -47,7 +47,7 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 
 - Documents live only in the folder's files; transcripts stay in the agents' own sessions.
 - NSGo's storage on the device keeps the settings, open tabs, recent folders, each folder's resumable conversations, the last agent choices and the random statistics ID.
-- The system's secure store keeps the naming model's API key, never plain storage.
+- The system's secure store keeps the naming model's API key; plain storage keeps it only while the store cannot, so a key is never lost.
 
 ## Verification
 

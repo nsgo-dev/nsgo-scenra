@@ -45,15 +45,16 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"PathGone":           {"name"},
-	"NotScenraFile":      {"name"},
-	"OpenPathFailed":     {"name"},
-	"NamingFailed":       {"error_"},
-	"VersionDevelopment": {"version"},
-	"VersionValue":       {"version"},
-	"NamingKeyUnsafe":    {"error_"},
-	"NamingTested":       {"title"},
-	"LastChecked":        {"time_"},
+	"PathGone":             {"name"},
+	"NotScenraFile":        {"name"},
+	"OpenPathFailed":       {"name"},
+	"NamingFailed":         {"error_"},
+	"VersionDevelopment":   {"version"},
+	"VersionValue":         {"version"},
+	"NamingKeyUnsafe":      {"error_"},
+	"NamingKeyUnreachable": {"error_"},
+	"NamingTested":         {"title"},
+	"LastChecked":          {"time_"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -61,16 +62,17 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts              map[string]string
-	PathGone           func(name string) string
-	NotScenraFile      func(name string) string
-	OpenPathFailed     func(name string) string
-	NamingFailed       func(error_ string) string
-	VersionDevelopment func(version string) string
-	VersionValue       func(version string) string
-	NamingKeyUnsafe    func(error_ string) string
-	NamingTested       func(title string) string
-	LastChecked        func(time_ string) string
+	Texts                map[string]string
+	PathGone             func(name string) string
+	NotScenraFile        func(name string) string
+	OpenPathFailed       func(name string) string
+	NamingFailed         func(error_ string) string
+	VersionDevelopment   func(version string) string
+	VersionValue         func(version string) string
+	NamingKeyUnsafe      func(error_ string) string
+	NamingKeyUnreachable func(error_ string) string
+	NamingTested         func(title string) string
+	LastChecked          func(time_ string) string
 }
 
 var supplied = map[string]Translation{}
@@ -339,6 +341,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.NamingKeyUnsafe != nil {
 		s.NamingKeyUnsafe = t.NamingKeyUnsafe
+	}
+	if t.NamingKeyUnreachable != nil {
+		s.NamingKeyUnreachable = t.NamingKeyUnreachable
 	}
 	if t.NamingTested != nil {
 		s.NamingTested = t.NamingTested
@@ -926,10 +931,10 @@ func AccountsEmpty(cx *core.Scope) string { return textFor(cx, textAccountsEmpty
 // AccountsEmpty is the package's AccountsEmpty in the language of msgs.
 func (msgs Messages) AccountsEmpty() string { return msgs.text(textAccountsEmpty) }
 
-// NamingKeyUnsafe says "Can't keep the API key in the system's secure store: {error}"
+// NamingKeyUnsafe says "Can't keep the API key in the system's secure store, so Scenra keeps it in its own settings: {error}"
 // in the language the app shows under cx.
 //
-// Why the API key could not be saved in the keychain or the platform's secure store; error is the store's message.
+// The keychain or the platform's secure store could not save the API key, which the app's plain settings file keeps instead; error is the store's message.
 func NamingKeyUnsafe(cx *core.Scope, error_ string) string { return For(cx).NamingKeyUnsafe(error_) }
 
 // NamingKeyUnsafe is the package's NamingKeyUnsafe in the language of msgs.
@@ -943,9 +948,35 @@ func (msgs Messages) NamingKeyUnsafe(error_ string) string {
 		}
 		switch lang {
 		case "", "en":
-			return "Can't keep the API key in the system's secure store: " + msgs.arg(error_)
+			return "Can't keep the API key in the system's secure store, so Scenra keeps it in its own settings: " + msgs.arg(error_)
 		case "zh-Hans":
-			return "无法将 API Key 存入系统的安全存储：" + error_
+			return "无法将 API Key 存入系统的安全存储，已改存到 Scenra 自己的设置中：" + error_
+		}
+	}
+}
+
+// NamingKeyUnreachable says "Can't reach the system's secure store: {error}"
+// in the language the app shows under cx.
+//
+// Reading or removing the API key in the keychain or the platform's secure store failed; error is the store's message.
+func NamingKeyUnreachable(cx *core.Scope, error_ string) string {
+	return For(cx).NamingKeyUnreachable(error_)
+}
+
+// NamingKeyUnreachable is the package's NamingKeyUnreachable in the language of msgs.
+func (msgs Messages) NamingKeyUnreachable(error_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NamingKeyUnreachable(error_))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].NamingKeyUnreachable; f != nil {
+			return f(error_)
+		}
+		switch lang {
+		case "", "en":
+			return "Can't reach the system's secure store: " + msgs.arg(error_)
+		case "zh-Hans":
+			return "无法访问系统的安全存储：" + error_
 		}
 	}
 }
@@ -990,7 +1021,7 @@ func (msgs Messages) NamingTested(title string) string {
 		case "", "en":
 			return "Works: “" + msgs.arg(title) + "”"
 		case "zh-Hans":
-			return "可用：“" + title + "”"
+			return "测试通过：“" + title + "”"
 		}
 	}
 }

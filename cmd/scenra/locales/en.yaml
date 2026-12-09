@@ -84,8 +84,11 @@ accountsSection: Accounts
 usageLimits: Usage limits
 accountsEmpty: No usage limits have been read yet. They show here once an agent you are signed in to reports them.
 namingKeyUnsafe:
-  message: "Can't keep the API key in the system's secure store: {error}"
-  description: Why the API key could not be saved in the keychain or the platform's secure store; error is the store's message.
+  message: "Can't keep the API key in the system's secure store, so Scenra keeps it in its own settings: {error}"
+  description: The keychain or the platform's secure store could not save the API key, which the app's plain settings file keeps instead; error is the store's message.
+namingKeyUnreachable:
+  message: "Can't reach the system's secure store: {error}"
+  description: Reading or removing the API key in the keychain or the platform's secure store failed; error is the store's message.
 namingTestTitle: Test the model
 namingTest: Test
 namingTesting: Testing…

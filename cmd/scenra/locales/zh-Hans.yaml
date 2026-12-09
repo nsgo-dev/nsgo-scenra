@@ -63,11 +63,12 @@ freeAndOpenSource: 免费开源
 accountsSection: 账户
 usageLimits: 用量限制
 accountsEmpty: 尚未读取到用量限制。登录智能体的账户后，会显示在这里。
-namingKeyUnsafe: "无法将 API Key 存入系统的安全存储：{error}"
+namingKeyUnsafe: "无法将 API Key 存入系统的安全存储，已改存到 Scenra 自己的设置中：{error}"
+namingKeyUnreachable: "无法访问系统的安全存储：{error}"
 namingTestTitle: 测试模型
 namingTest: 测试
 namingTesting: 正在测试…
-namingTested: "可用：“{title}”"
+namingTested: "测试通过：“{title}”"
 autoCheckUpdates: 自动检查更新
 autoDownloadUpdates: 自动下载更新
 lastChecked: "上次检查：{time}"

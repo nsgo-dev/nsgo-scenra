@@ -2,17 +2,21 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/ui"
 )
 
 func TestFirstMessageTitlesTheConversation(t *testing.T) {
@@ -157,5 +161,73 @@ func TestNamingTestNeedsAModel(t *testing.T) {
 	app.WaitFor("id:naming-test", time.Second)
 	if !app.Find("id:naming-test").Props.Disabled {
 		t.Fatal("the test is enabled without a model")
+	}
+}
+
+// lockedStore is a secure store that fails every call, as a Linux session without a Secret Service or a keychain the user refused does.
+type lockedStore struct{}
+
+func (lockedStore) Get(string) (string, bool, error) { return "", false, errors.New("locked") }
+func (lockedStore) Set(string, string) error         { return errors.New("locked") }
+func (lockedStore) Delete(string) error              { return errors.New("locked") }
+
+// slowStore is a secure store whose reads wait for release, as a keychain asking the user to allow one does.
+type slowStore struct {
+	release chan struct{}
+	mu      sync.Mutex
+	value   string
+}
+
+func (s *slowStore) Get(string) (string, bool, error) {
+	<-s.release
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.value, s.value != "", nil
+}
+func (s *slowStore) Set(_, v string) error { s.mu.Lock(); s.value = v; s.mu.Unlock(); return nil }
+func (s *slowStore) Delete(string) error   { return s.Set("", "") }
+func (s *slowStore) kept() string          { s.mu.Lock(); defer s.mu.Unlock(); return s.value }
+
+// startKey shows a naming key kept in store, as "value|loaded|failure|plain", with a field that sets it.
+func startKey(t *testing.T, store secretStore, opts ...nsgotest.Option) *nsgotest.App {
+	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		k := newNamingKey(cx, store)
+		return core.View{Children: []core.Node{
+			ui.Input{Value: k.value.Get, Label: "key", OnChange: k.set},
+			core.Text{TestID: "key", ContentFunc: func() string {
+				f := k.failure.Get()
+				return fmt.Sprintf("%s|%t|%s|%t", k.value.Get(), k.loaded.Get(), f.err, f.plain)
+			}},
+		}}
+	}, opts...)
+}
+
+func TestNamingKeyStaysInPlainStorageWhenTheStoreFails(t *testing.T) {
+	app := startKey(t, lockedStore{}, nsgotest.Storage(map[string]string{keyNamingKey: "old"}))
+	app.WaitUntil(time.Second, func() bool { return app.Find("id:key").Text == "old|true|locked|true" })
+	if v, _ := app.Storage().GetItem(keyNamingKey); v != "old" {
+		t.Fatalf("a key the store refused left plain storage: %q", v)
+	}
+
+	app.Clear("label:key")
+	app.Type("label:key", "new")
+	app.WaitUntil(time.Second, func() bool { v, _ := app.Storage().GetItem(keyNamingKey); return v == "new" })
+	app.WaitFor("text:new|true|locked|true", time.Second)
+
+	app.Clear("label:key")
+	app.WaitUntil(time.Second, func() bool { _, ok := app.Storage().GetItem(keyNamingKey); return !ok })
+	app.WaitFor("text:|true|locked|false", time.Second)
+}
+
+func TestNamingKeyTypedWhileTheStoreWaitsWins(t *testing.T) {
+	store := &slowStore{release: make(chan struct{}), value: "stored"}
+	app := startKey(t, store)
+	app.WaitFor("text:|false||false", time.Second)
+	app.Type("label:key", "typed")
+	close(store.release)
+	app.WaitUntil(time.Second, func() bool { return app.Find("id:key").Text == "typed|true||false" })
+	app.WaitUntil(time.Second, func() bool { return store.kept() == "typed" })
+	if _, ok := app.Storage().GetItem(keyNamingKey); ok {
+		t.Fatal("the API key is in plain storage")
 	}
 }

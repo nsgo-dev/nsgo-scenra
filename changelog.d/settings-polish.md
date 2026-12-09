@@ -6,5 +6,5 @@
 
 ### Changed
 
-- Keep the conversation-title API key in the system's secure store, moving one saved before out of plain storage. (#60 by @houko)
+- Keep the conversation-title API key in the system's secure store, moving one saved before out of plain storage, which keeps it only where the store fails. (#60 by @houko)
 - Name the design language and theme menus' "Follow app" choice 跟随应用 in Chinese. (#60 by @houko)
