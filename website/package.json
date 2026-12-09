@@ -8,8 +8,7 @@
     "preview": "astro preview",
     "typecheck": "astro check",
     "screenshots": "bun scripts/screenshots.mjs",
-    "og": "bun scripts/og.mjs",
-    "video": "bun scripts/video.mjs"
+    "og": "bun scripts/og.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.0",

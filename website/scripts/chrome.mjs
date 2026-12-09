@@ -1,4 +1,4 @@
-// What og.mjs and video.mjs drive headless Chrome with. CHROME names another build, such as Chrome for Testing.
+// What og.mjs drives headless Chrome with. CHROME names another build, such as Chrome for Testing.
 export const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 // A small client for the Chrome DevTools Protocol.
