@@ -1,7 +1,9 @@
 package scenraview
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -109,7 +111,15 @@ func (d *document) mark() {
 // change to undo back to nothing.
 func (e *Editor) reload(d *document) {
 	path := d.path
-	if path == "" || d.dirty.GetUntracked() {
+	if path == "" {
+		return
+	}
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		e.lost(d)
+		return
+	}
+	d.gone = false
+	if d.dirty.GetUntracked() {
 		return
 	}
 	now := stampOf(path)
@@ -150,6 +160,30 @@ func (e *Editor) reload(d *document) {
 		d.dirty.Set(false)
 		e.reloads.Update(func(n int) int { return n + 1 })
 	})
+}
+
+// lost tells that the file of the document shown was moved or deleted, as an agent moving a file does, once. A document without changes closes, as there is nothing left to show; one with changes stays, which leaving drops and saving writes back where it was.
+func (e *Editor) lost(d *document) {
+	if d.gone || d != e.shown() {
+		return
+	}
+	d.gone = true
+	tr := locales.For(e.cx)
+	name := keyName(d.name())
+	if !d.dirty.GetUntracked() {
+		e.setTrail(nil)
+		e.cx.Batch(func() {
+			e.active.Set(nil)
+			e.page.Set("")
+		})
+		e.toasts.Show(ui.ToastContent{Type: ui.ToastWarning, Title: tr.FileGone(name)})
+		return
+	}
+	e.toasts.Show(ui.ToastContent{Type: ui.ToastWarning, Title: tr.FileGoneEdited(name), Action: tr.Restore(), OnAction: func() {
+		if d == e.shown() && d.gone {
+			e.Save()
+		}
+	}})
 }
 
 // saveQuietly writes the document shown to its file when the user

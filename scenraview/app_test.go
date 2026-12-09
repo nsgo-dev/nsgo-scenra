@@ -245,10 +245,8 @@ func TestDesignSelectsWhatThePointerIsOver(t *testing.T) {
 	app.WaitFor("design >> text:Mail", time.Second)
 	// The design fits the pane scaled down, which the layer over it
 	// undoes: the pointer is where the camera drew each element.
-	pane, design := app.Find("id:design-camera-pointer").Frame.Size, app.Find("id:design").Frame.Size
-	zoom := min(1, (pane.Width-2*designFitMargin)/design.Width, (pane.Height-2*designFitMargin)/design.Height)
-	if zoom >= 1 {
-		t.Fatalf("the design shows unscaled at %v in %v", design, pane)
+	if zoom := e.designCanvas.state.Zoom(); zoom >= 1 {
+		t.Fatalf("the design shows unscaled at %v", zoom)
 	}
 	at := func(path string) core.Point {
 		v := app.Find("id:element-0/" + path)
@@ -256,7 +254,7 @@ func TestDesignSelectsWhatThePointerIsOver(t *testing.T) {
 		for ; v.Props.TestID != "design"; v = v.Parent {
 			x, y = x+v.Frame.Origin.X, y+v.Frame.Origin.Y
 		}
-		return core.Point{X: (pane.Width-design.Width*zoom)/2 + x*zoom, Y: (pane.Height-design.Height*zoom)/2 + y*zoom}
+		return e.designCanvas.state.ToView(core.Point{X: x, Y: y})
 	}
 	app.HoverAt("id:design-camera-pointer", at("0.1.0"))
 	app.WaitFor("id:design-hovered", time.Second)
@@ -533,14 +531,12 @@ func TestAUseDrawsAsTheElementAtTheTopOfItsComponent(t *testing.T) {
 	// So does double-clicking it where the camera draws it.
 	openPath(t, app, e, filepath.Join(dir, "home.scenra"))
 	app.WaitFor("id:element-0/0.0 >> text:Ask", time.Second)
-	pane, design := app.Find("id:design-camera-pointer").Frame.Size, app.Find("id:design").Frame.Size
-	zoom := min(1, (pane.Width-2*designFitMargin)/design.Width, (pane.Height-2*designFitMargin)/design.Height)
 	v := app.Find("id:element-0/0.0")
 	x, y := v.Frame.Size.Width/2, v.Frame.Size.Height/2
 	for ; v.Props.TestID != "design"; v = v.Parent {
 		x, y = x+v.Frame.Origin.X, y+v.Frame.Origin.Y
 	}
-	at := core.Point{X: (pane.Width-design.Width*zoom)/2 + x*zoom, Y: (pane.Height-design.Height*zoom)/2 + y*zoom}
+	at := e.designCanvas.state.ToView(core.Point{X: x, Y: y})
 	app.PressAt("id:design-camera-pointer", at)
 	if got := e.shown().path; got != filepath.Join(dir, "home.scenra") {
 		t.Fatalf("clicking the use once showed %s", got)
@@ -990,15 +986,13 @@ func TestSecondaryClickSelectsTappableElements(t *testing.T) {
 	app, e := startEditor(t)
 	openPath(t, app, e, filepath.Join(dir, "shop.scenra"))
 	app.WaitFor("design >> text:Nav", time.Second)
-	pane, design := app.Find("id:design-camera-pointer").Frame.Size, app.Find("id:design").Frame.Size
-	zoom := min(1, (pane.Width-2*designFitMargin)/design.Width, (pane.Height-2*designFitMargin)/design.Height)
 	at := func(path string) core.Point {
 		v := app.Find("id:element-0/" + path)
 		x, y := v.Frame.Size.Width/2, v.Frame.Size.Height/2
 		for ; v.Props.TestID != "design"; v = v.Parent {
 			x, y = x+v.Frame.Origin.X, y+v.Frame.Origin.Y
 		}
-		return core.Point{X: (pane.Width-design.Width*zoom)/2 + x*zoom, Y: (pane.Height-design.Height*zoom)/2 + y*zoom}
+		return e.designCanvas.state.ToView(core.Point{X: x, Y: y})
 	}
 	// Resting on an element does not select it.
 	app.HoverAt("id:design-camera-pointer", at("0.1.0"))

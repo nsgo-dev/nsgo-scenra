@@ -254,15 +254,12 @@ func flowPane(cx *core.Scope, e *Editor) core.Node {
 		}
 		return b
 	}
-	toolbar := canvasToolbar(cx,
-		tool(lucide.ArrowRightLeft, tr.LeftToRight(), full, e.ToggleDirection, "direction"),
-		tool(lucide.ZoomOut, tr.ZoomOut(), full, e.camera.ZoomOut, "zoom-out"),
-		tool(lucide.ZoomIn, tr.ZoomIn(), full, e.camera.ZoomIn, "zoom-in"),
-		tool(lucide.Scan, tr.Fit(), full, e.camera.Fit, "fit"),
-		tool(lucide.ImageDown, tr.ExportPNG(), full, e.ExportPNG, "flow-export-png"),
-	)
 	pane := core.NewSignal(cx, core.Size{})
-	(&paneCamera{state: e.camera, size: pane.GetUntracked}).mount(cx, &e.flowCanvas)
+	pc := &paneCamera{state: e.camera, size: pane.GetUntracked}
+	pc.mount(cx, &e.flowCanvas)
+	tools := []core.Node{tool(lucide.ArrowRightLeft, tr.LeftToRight(), full, e.ToggleDirection, "direction")}
+	tools = append(tools, zoomTools(cx, e, pc, "", full)...)
+	toolbar := canvasToolbar(cx, nil, append(tools, tool(lucide.ImageDown, tr.ExportPNG(), full, e.ExportPNG, "flow-export-png"))...)
 	doc := func() flowfile.File { return e.cur().doc.Get() }
 	count := core.NewMemo(cx, func() int { return len(doc().Flows) })
 	selectedIn := func(i int) func() string {
@@ -311,7 +308,7 @@ func flowPane(cx *core.Scope, e *Editor) core.Node {
 			e.chart(j).Hover(local, over && ok && i == j)
 		}
 	}
-	canvas := camera.View{TestID: "flow", State: e.camera, Content: board, OnPress: press, OnHover: pointAt, Style: overflowing,
+	canvas := camera.View{TestID: "flow", State: e.camera, Content: board, OnPress: press, OnHover: pointAt, MinZoom: minZoom, MaxZoom: maxZoom, Style: overflowing,
 		LabelFunc: func() string {
 			nodes, edges := 0, 0
 			for _, d := range e.cur().doc.Get().Flows {

@@ -408,7 +408,17 @@ func showcasePane(cx *core.Scope, e *Editor) core.Node {
 	colors := ui.ColorsOf(cx)
 	c := &camera.State{}
 	pane := core.NewSignal(cx, core.Size{})
-	(&paneCamera{state: c, size: pane.GetUntracked}).mount(cx, &e.showcaseCanvas)
+	toolbar, content := core.NewSignal(cx, core.Points(0)), core.NewSignal(cx, core.Size{})
+	pc := &paneCamera{state: c, size: pane.GetUntracked, content: content.GetUntracked,
+		room: func() (core.Points, core.Points) { return toolbar.GetUntracked(), e.covered.GetUntracked() }}
+	pc.mount(cx, &e.showcaseCanvas)
+	cx.Effect(func() {
+		pane.Get()
+		content.Get()
+		toolbar.Get()
+		e.covered.Get()
+		cx.Post(pc.refit)
+	})
 	empty := core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0),
 		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 10}, Children: []core.Node{
 		ui.Icon(lucide.Component, 28, colors.Muted),
@@ -416,18 +426,13 @@ func showcasePane(cx *core.Scope, e *Editor) core.Node {
 			StyleFunc: ui.Colored(colors.Muted)}}}
 	picture := showcaseBoard(cx, e.files.Get, e.parts.Get, e.assets.Get, e.OutlinesHidden, c.Zoom,
 		func() string { return e.shownLocale(cx) }, e.DesignTheme, empty, "showcase")
-	tool := func(icon func() *core.SVG, label string, press func(), testID string) core.Node {
-		return ui.IconButton{Icon: icon, Label: label, OnPress: press, TestID: testID}
-	}
-	toolbar := canvasToolbar(cx,
-		tool(lucide.ZoomOut, tr.ZoomOut(), c.ZoomOut, "showcase-zoom-out"),
-		tool(lucide.ZoomIn, tr.ZoomIn(), c.ZoomIn, "showcase-zoom-in"),
-		tool(lucide.Scan, tr.Fit(), c.Fit, "showcase-fit"),
+	bar := canvasToolbar(cx, toolbar, append(zoomTools(cx, e, pc, "showcase-", nil),
 		designLocaleTool(cx, e, "showcase"),
 		designThemeTool(cx, e, "showcase"),
-	)
-	canvas := camera.View{TestID: "showcase-camera", State: c, Content: picture, FitMargin: designFitMargin, Style: overflowing,
-		Children: []core.Node{toolbar}}
+	)...)
+	sized := core.View{OnLayout: func(b core.Bounds) { content.Set(b.Size) }, Children: []core.Node{picture}}
+	canvas := camera.View{TestID: "showcase-camera", State: c, Content: sized, FitMargin: designFitMargin, MinZoom: minZoom, MaxZoom: maxZoom, Style: overflowing,
+		Children: []core.Node{bar}}
 	return core.View{Style: ui.FillRest, NoFocus: true,
 		OnLayout: func(b core.Bounds) { pane.Set(b.Size) }, Children: []core.Node{backdrop(e, colors.Inset), canvas}}
 }

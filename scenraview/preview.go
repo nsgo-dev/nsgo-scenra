@@ -65,7 +65,7 @@ func (p Preview) Render(cx *core.Scope) core.Node {
 	tool := func(icon func() *core.SVG, label string, press func(), testID string) core.Node {
 		return ui.IconButton{Icon: icon, Label: label, OnPress: press, TestID: testID}
 	}
-	toolbar := canvasToolbar(cx,
+	toolbar := canvasToolbar(cx, nil,
 		tool(lucide.ZoomOut, tr.ZoomOut(), c.ZoomOut, "preview-zoom-out"),
 		tool(lucide.ZoomIn, tr.ZoomIn(), c.ZoomIn, "preview-zoom-in"),
 		tool(lucide.Scan, tr.Fit(), c.Fit, "preview-fit"),

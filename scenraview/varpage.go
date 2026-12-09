@@ -37,7 +37,8 @@ func variablesPane(cx *core.Scope, e *Editor) core.Node {
 		a := file.Get()
 		switch {
 		case a.err != "":
-			return message(lucide.TriangleAlert, tr.VariablesBroken(a.err))
+			return problemPane(cx, e, func() string { return tr.VariablesBroken(a.err) }, e.a.ask(),
+				func() string { return tr.FixFilePrompt(flowfile.VariablesFile, a.err) }, "variables-broken")
 		case a.vars == nil || len(a.vars.Names) == 0:
 			return message(lucide.Palette, tr.VariablesEmpty())
 		}

@@ -219,3 +219,14 @@ directionDown: Top to Bottom
 resizeSidebar: Resize sidebar
 resizeInspector: Resize inspector
 resizeLayers: Resize layers
+back: Back
+zoomPercent: "{zoom}%"
+fileGone: "{name} was moved or deleted"
+fileGoneEdited: "{name} was moved or deleted. Restore it to keep your changes."
+restore: Restore
+askAssistant: Ask the Assistant
+revealInFinder: Reveal in Finder
+showInExplorer: Show in Explorer
+showInFileManager: Show in File Manager
+copyPath: Copy Path
+revealFailed: "Could not show the file: {error}"

@@ -74,6 +74,8 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 			Remember:   "editor",
 			OnSend:     stats.sent,
 			Folder:     dir,
+			// The keys the menu and the bindings below give the canvas's tools.
+			Keys: scenraview.Keys{ZoomIn: "mod+=", ZoomOut: "mod+-", Fit: "mod+2", ActualSize: "mod+1", Wireframe: "mod+y"},
 		})
 		if srv != nil {
 			srv.Attach(e)

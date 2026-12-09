@@ -62,6 +62,13 @@ type Options struct {
 	// elsewhere on the canvas are not heard.
 	OnElementMenu func(ElementMenuEvent)
 	OnNodeMenu    func(NodeMenuEvent)
+	// Keys are the keys the host binds to the editor's actions, which the canvas's tools show in their tooltips; the editor binds none itself.
+	Keys Keys
+}
+
+// Keys are keys a host binds to the editor's methods of the same names, as the platform's key strings, such as "mod+=", "" for none.
+type Keys struct {
+	ZoomIn, ZoomOut, Fit, ActualSize, Wireframe string
 }
 
 // ElementMenuEvent is a secondary click on the element at Path of the
@@ -102,6 +109,8 @@ type document struct {
 	// group is the key of the last change, whose undo later changes with
 	// the same key join.
 	group string
+	// gone says the file was moved or deleted while the document showed, which saving writes back.
+	gone bool
 	// stamp is the version of the file the document was last read from
 	// or written to, and broken why the file's latest version does not
 	// parse, "" when it does. A document whose file never parsed holds
@@ -170,7 +179,9 @@ type Editor struct {
 	// which closing one returns through, and focus the design of the file
 	// shown a tap opened, which the canvas moves to.
 	trail []opened
-	focus *core.Signal[focusing]
+	// trailed is how many designs the trail holds, for the views to follow.
+	trailed *core.Signal[int]
+	focus   *core.Signal[focusing]
 	// reloads counts the times the file shown was read again as it
 	// changed, which shows its taps again.
 	reloads *core.Signal[int]
@@ -181,6 +192,8 @@ type Editor struct {
 	// Window's panels, reaches into it from its edges: its canvases draw
 	// under them but lay out and fit clear of them.
 	insets *core.Signal[core.Edges]
+	// covered is how far what floats over the workspace's bottom edge, such as Window's composer, reaches into it, which the canvases run under and fit clear of.
+	covered *core.Signal[core.Points]
 	// sidebarWidth, inspectorWidth and layersHeight are the resizable panel
 	// dimensions, kept under the Remember prefix.
 	sidebarWidth, inspectorWidth, layersHeight *core.Signal[core.Points]
@@ -188,7 +201,7 @@ type Editor struct {
 	// kept under the Remember prefix.
 	outlinesHidden *core.Signal[bool]
 	// wireframe draws designs as outlines without fills, shadows, glass
-	// or images.
+	// or images, kept under the Remember prefix as are designLocale and designTheme.
 	wireframe *core.Signal[bool]
 	// designLocale overrides the language designs show in; "" follows the app.
 	designLocale *core.Signal[string]
@@ -225,7 +238,7 @@ func New(cx *core.Scope, opts Options) *Editor {
 		parts: core.NewSignalFunc(cx, components(nil), sameComponents), designs: core.NewSignalFunc(cx, designs(nil), sameDesigns), assets: core.NewSignalFunc(cx, assets(nil), sameAssets),
 		changes: core.NewSignalFunc(cx, changes(nil), sameChanges),
 		active:  core.NewSignal[*document](cx, nil),
-		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), sidebarWidth: core.NewSignal(cx, core.Points(sidebarWidth)), inspectorWidth: core.NewSignal(cx, core.Points(inspectorWidth)), layersHeight: core.NewSignal(cx, core.Points(layersHeight)), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), designLocale: core.NewSignal(cx, ""), designTheme: core.NewSignal(cx, core.AppearanceSystem), rescan: make(chan struct{}, 1),
+		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), covered: core.NewSignal(cx, core.Points(0)), trailed: core.NewSignal(cx, 0), sidebarWidth: core.NewSignal(cx, core.Points(sidebarWidth)), inspectorWidth: core.NewSignal(cx, core.Points(inspectorWidth)), layersHeight: core.NewSignal(cx, core.Points(layersHeight)), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), designLocale: core.NewSignal(cx, ""), designTheme: core.NewSignal(cx, core.AppearanceSystem), rescan: make(chan struct{}, 1),
 		focus: core.NewSignal(cx, focusing{}), page: core.NewSignal(cx, ""), probe: core.NewSignal[*probe](cx, nil)}
 	e.blank = e.newDocument(flowfile.File{}, "")
 	e.a = newAssistant(cx, e)
@@ -240,6 +253,21 @@ func New(cx *core.Scope, opts Options) *Editor {
 			e.remember(opts.Remember+".folder", opts.Remember+".file")
 		}
 		e.rememberOutlines(opts.Remember + ".outlines")
+		rememberText(cx, opts.Remember+".wireframe", e.wireframe, func(on bool) string {
+			if on {
+				return "on"
+			}
+			return ""
+		}, func(v string) bool { return v == "on" })
+		rememberText(cx, opts.Remember+".designLocale", e.designLocale, func(lang string) string { return lang }, func(v string) string { return v })
+		rememberText(cx, opts.Remember+".designTheme", e.designTheme, func(a core.Appearance) string { return themeNames[a] }, func(v string) core.Appearance {
+			for a, name := range themeNames {
+				if name == v {
+					return a
+				}
+			}
+			return core.AppearanceSystem
+		})
 		e.restoreSize(opts.Remember+".sidebarWidth", e.sidebarWidth, sidebarMinWidth, sidebarMaxWidth)
 		e.restoreSize(opts.Remember+".inspectorWidth", e.inspectorWidth, inspectorMinWidth, inspectorMaxWidth)
 		e.restoreSize(opts.Remember+".layersHeight", e.layersHeight, layersMinHeight, layersMaxHeight)
@@ -297,6 +325,27 @@ func (e *Editor) rememberOutlines(key string) {
 				cx.Storage().SetItem(key, "off")
 			} else {
 				cx.Storage().RemoveItem(key)
+			}
+			return true
+		})
+	})
+}
+
+// themeNames are the appearances designs show in as the storage keeps them; following the app keeps none.
+var themeNames = map[core.Appearance]string{core.AppearanceLight: "light", core.AppearanceDark: "dark"}
+
+// rememberText sets sig to what the storage keeps under key, read by parse, and keeps it there, written by format, as it changes; "" keeps nothing.
+func rememberText[T comparable](cx *core.Scope, key string, sig *core.Signal[T], format func(T) string, parse func(string) T) {
+	if v, ok := cx.Storage().GetItem(key); ok && v != "" {
+		sig.Set(parse(v))
+	}
+	cx.Effect(func() {
+		v := format(sig.Get())
+		core.Untracked(cx, func() bool {
+			if v == "" {
+				cx.Storage().RemoveItem(key)
+			} else {
+				cx.Storage().SetItem(key, v)
 			}
 			return true
 		})
@@ -494,7 +543,7 @@ func (e *Editor) openFolder(dir string) bool {
 	if !e.SaveChanges() {
 		return false
 	}
-	e.trail = nil
+	e.setTrail(nil)
 	e.cx.Batch(func() {
 		e.active.Set(nil)
 		e.page.Set("")
@@ -578,7 +627,7 @@ func (e *Editor) OpenPath(path string) error {
 	if _, ok := e.projectOf(path); !ok && !e.openFolder(ProjectOf(path)) {
 		return nil
 	}
-	e.trail = nil
+	e.setTrail(nil)
 	e.openDoc(d)
 	return nil
 }
@@ -589,7 +638,7 @@ func (e *Editor) open(path string) {
 		e.page.Set("")
 		return
 	}
-	e.trail = nil
+	e.setTrail(nil)
 	d, err := e.load(path)
 	if err != nil {
 		e.toasts.Show(ui.ToastContent{Type: ui.ToastError, Title: locales.For(e.cx).OpenFailed(err.Error())})
@@ -674,7 +723,7 @@ func (e *Editor) tapOpen(t flowfile.Tap, screen int) {
 			e.toasts.Show(ui.ToastContent{Type: ui.ToastError, Title: tr.NoDesign(t.Target)})
 			return
 		}
-		e.trail = append(e.trail, from)
+		e.setTrail(append(e.trail, from))
 		e.focusOn(id)
 		return
 	}
@@ -698,10 +747,20 @@ func (e *Editor) tapOpen(t flowfile.Tap, screen int) {
 	}
 	e.openDoc(d)
 	if e.shown().path == path {
-		e.trail = append(e.trail, from)
+		e.setTrail(append(e.trail, from))
 		e.focusOn(id)
 	}
 }
+
+// setTrail replaces the trail of designs opened by taps.
+func (e *Editor) setTrail(t []opened) {
+	e.trail = t
+	e.trailed.Set(len(t))
+}
+
+// Back shows the design whose tap opened the design shown, as a tap closing it does, and CanGoBack says there is one, which a caller reading it follows.
+func (e *Editor) Back()           { e.tapClose() }
+func (e *Editor) CanGoBack() bool { return e.trailed.Get() > 0 }
 
 // tapClose shows the design whose tap opened the design shown, as a tap
 // closing it does; it does nothing when the user opened the design shown.
@@ -712,19 +771,19 @@ func (e *Editor) tapClose() {
 	}
 	back := e.trail[n-1]
 	if back.path == e.shown().path {
-		e.trail = e.trail[:n-1]
+		e.setTrail(e.trail[:n-1])
 		e.focusOn(back.id)
 		return
 	}
 	d, err := e.load(back.path)
 	if err != nil {
-		e.trail = nil
+		e.setTrail(nil)
 		e.toasts.Show(ui.ToastContent{Type: ui.ToastError, Title: locales.For(e.cx).OpenFailed(err.Error())})
 		return
 	}
 	e.openDoc(d)
 	if e.shown().path == back.path {
-		e.trail = e.trail[:n-1]
+		e.setTrail(e.trail[:n-1])
 		e.focusOn(back.id)
 	}
 }
@@ -813,7 +872,7 @@ func (e *Editor) Redo() { e.shown().redo() }
 // are left unsaved.
 func (e *Editor) SaveChanges() bool {
 	d := e.shown()
-	return !d.dirty.GetUntracked() || e.save(d)
+	return !d.dirty.GetUntracked() || d.gone || e.save(d)
 }
 
 // Save writes the document shown to its file.
@@ -834,6 +893,7 @@ func (e *Editor) save(d *document) bool {
 		return false
 	}
 	d.mark()
+	d.gone = false
 	d.dirty.Set(false)
 	return true
 }
@@ -927,7 +987,7 @@ func (e *Editor) LeftToRight() bool {
 // shown: the components, a design or the flow chart.
 func (e *Editor) ZoomIn()     { e.canvas().state.ZoomIn() }
 func (e *Editor) ZoomOut()    { e.canvas().state.ZoomOut() }
-func (e *Editor) Fit()        { e.canvas().state.Fit() }
+func (e *Editor) Fit()        { e.canvas().fit() }
 func (e *Editor) ActualSize() { e.canvas().actualSize() }
 
 // canvas is the camera of the canvas shown, as the components cover the
@@ -944,10 +1004,66 @@ func (e *Editor) canvas() *paneCamera {
 	return &paneCamera{state: e.camera, size: func() core.Size { return core.Size{} }}
 }
 
-// paneCamera is a pane's camera and the pane's size.
+// paneCamera is a pane's camera and the pane's size. A pane whose tools and composer float over its canvas gives room, how far they reach into it from its top and bottom, and content, the size of what it shows, so fitting keeps the content clear of them: NSGo's camera fits within a margin the same on every edge.
 type paneCamera struct {
-	state *camera.State
-	size  func() core.Size
+	state   *camera.State
+	size    func() core.Size
+	room    func() (top, bottom core.Points)
+	content func() core.Size
+	// fitted is where fitting last put the camera, and holds says it moved it there; the camera stays fitted while it is still there. part is the part of the content fitted, the whole when whole.
+	fitted [3]float64
+	holds  bool
+	part   core.Bounds
+	whole  bool
+}
+
+// fit shows the whole content clear of what floats over the pane.
+func (c *paneCamera) fit() {
+	if c.content == nil {
+		c.state.Fit()
+		return
+	}
+	size := c.content()
+	if size.Width <= 0 || size.Height <= 0 {
+		c.state.Fit()
+		return
+	}
+	c.fitBounds(core.Bounds{Size: size})
+	c.whole = true
+}
+
+// fitBounds shows b, a part of the content, as the camera's FitBounds does, in the part of the pane what floats over it leaves clear.
+func (c *paneCamera) fitBounds(b core.Bounds) {
+	part := b
+	pane := c.size()
+	var top, bottom core.Points
+	if c.room != nil {
+		top, bottom = c.room()
+	}
+	w, h := float64(b.Size.Width), float64(b.Size.Height)
+	if top+bottom > 0 && pane.Width > 0 && pane.Height > 0 && w > 0 && h > 0 {
+		// The camera's own fit at the zoom that leaves the room clear, which FitBounds keeps for bounds grown by the room in the content's points.
+		m := float64(designFitMargin)
+		zoom := min((float64(pane.Width)-2*m)/w, (float64(pane.Height-top-bottom)-2*m)/h, 1)
+		if zoom > 0 {
+			b.Origin.Y -= core.Points(float64(top) / zoom)
+			b.Size.Height += core.Points(float64(top+bottom) / zoom)
+		}
+	}
+	c.state.FitBounds(b)
+	x, y, zoom := c.state.Camera()
+	c.fitted, c.holds, c.part, c.whole = [3]float64{x, y, zoom}, true, part, false
+}
+
+// refit fits the content again while the camera stays fitted, as the pane, the content or the room change size, which NSGo's camera does on its own only for its own fit.
+func (c *paneCamera) refit() {
+	x, y, zoom := c.state.Camera()
+	switch {
+	case !c.state.Moved(), c.holds && c.whole && c.fitted == [3]float64{x, y, zoom}:
+		c.fit()
+	case c.holds && c.fitted == [3]float64{x, y, zoom}:
+		c.fitBounds(c.part)
+	}
 }
 
 // mount keeps c in *at while the pane of cx shows.

@@ -133,7 +133,18 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 	// the pane's.
 	measured := map[int]core.Size{}
 	pane := core.NewSignal(cx, core.Size{})
-	(&paneCamera{state: c, size: pane.GetUntracked}).mount(cx, &e.designCanvas)
+	// toolbar is how far the tools reach into the pane from its top, and content the size of the designs drawn, which fitting keeps clear of the tools and the composer.
+	toolbar, content := core.NewSignal(cx, core.Points(0)), core.NewSignal(cx, core.Size{})
+	pc := &paneCamera{state: c, size: pane.GetUntracked, content: content.GetUntracked,
+		room: func() (core.Points, core.Points) { return toolbar.GetUntracked(), e.covered.GetUntracked() }}
+	pc.mount(cx, &e.designCanvas)
+	cx.Effect(func() {
+		pane.Get()
+		content.Get()
+		toolbar.Get()
+		e.covered.Get()
+		cx.Post(pc.refit)
+	})
 	// A design is drawn again as it, a component or a picture changes.
 	look := core.NewMemoFunc(cx, func() lookOf {
 		return lookOf{e.cur().doc.Get().Format(), e.parts.Get(), e.assets.Get(), e.designs.Get()}
@@ -173,14 +184,14 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 			id := e.focus.GetUntracked().id
 			i, ok := f.Screen(id)
 			if id == "" || !ok || !f.Several() {
-				c.Fit()
+				pc.fit()
 				return
 			}
 			origins, _ := screenLayout(f, hosted.GetUntracked())
 			b := screenBounds(f, i, origins[i], measured, hosted.GetUntracked())
 			b.Origin.Y -= captionRoom
 			b.Size.Height += captionRoom
-			c.FitBounds(b)
+			pc.fitBounds(b)
 		})
 	})
 	// glow is the opacity of the layer marking the elements with a tap.
@@ -417,11 +428,13 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 	tool := func(icon func() *core.SVG, label string, press func(), testID string) core.Node {
 		return ui.IconButton{Icon: icon, Label: label, OnPress: press, TestID: testID}
 	}
-	toolbar := canvasToolbar(cx,
-		tool(lucide.ZoomOut, tr.ZoomOut(), c.ZoomOut, "design-zoom-out"),
-		tool(lucide.ZoomIn, tr.ZoomIn(), c.ZoomIn, "design-zoom-in"),
-		tool(lucide.Scan, tr.Fit(), c.Fit, "design-fit"),
-		ui.IconButton{Icon: lucide.Frame, Label: tr.Wireframe(), Selected: e.Wireframe, OnPress: e.ToggleWireframe, TestID: "design-wireframe"},
+	// A design a tap opened goes back to the one that opened it.
+	tools := []core.Node{core.Show{When: e.CanGoBack, Then: func(*core.Scope) core.Node {
+		return tool(lucide.ArrowLeft, tr.Back(), e.Back, "design-back")
+	}}}
+	tools = append(tools, zoomTools(cx, e, pc, "design-", nil)...)
+	tools = append(tools,
+		ui.IconButton{Icon: lucide.Frame, Label: tr.Wireframe(), Tooltip: keyed(cx, tr.Wireframe(), e.opts.Keys.Wireframe), Selected: e.Wireframe, OnPress: e.ToggleWireframe, TestID: "design-wireframe"},
 		designLocaleTool(cx, e, "design"),
 		designThemeTool(cx, e, "design"),
 		designExportTool(cx, e),
@@ -429,6 +442,7 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 			return tool(lucide.MousePointerClick, tr.ShowTaps(), flash, "design-show-taps")
 		}},
 	)
+	bar := canvasToolbar(cx, toolbar, tools...)
 	// The camera hands the pointer on at points of the designs: a press
 	// plays a tap, unless Alt is held, or selects, a double press on a use
 	// opens its component's file, and empty space leaves a double press
@@ -455,14 +469,15 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 			tappable.Set(tap != nil)
 		})
 	}
-	canvas := camera.View{TestID: "design-camera", State: c, Content: picture, OnPress: press, OnHover: pointAt, FitMargin: designFitMargin, Style: overflowing,
+	sized := core.View{OnLayout: func(b core.Bounds) { content.Set(b.Size) }, Children: []core.Node{picture}}
+	canvas := camera.View{TestID: "design-camera", State: c, Content: sized, OnPress: press, OnHover: pointAt, FitMargin: designFitMargin, MinZoom: minZoom, MaxZoom: maxZoom, Style: overflowing,
 		Cursor: func() core.Cursor {
 			if tappable.Get() {
 				return core.CursorPointer
 			}
 			return core.CursorAuto
 		},
-		Children: []core.Node{toolbar}}
+		Children: []core.Node{bar}}
 	return core.View{Style: ui.FillRest, NoFocus: true,
 		OnLayout: func(b core.Bounds) { pane.Set(b.Size) }, Children: []core.Node{backdrop(e, colors.Inset), hostsOf(cx, e, look, hosted), withMenu(canvas, elementMenu(e, hovered.GetUntracked, tappable.GetUntracked, sel.choose))}}
 }

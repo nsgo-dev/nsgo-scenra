@@ -176,3 +176,14 @@ directionDown: 从上到下
 resizeSidebar: 调整侧边栏宽度
 resizeInspector: 调整检查器宽度
 resizeLayers: 调整图层区域高度
+back: 返回
+zoomPercent: "{zoom}%"
+fileGone: "{name} 已被移动或删除"
+fileGoneEdited: "{name} 已被移动或删除。恢复它可以保留你的更改。"
+restore: 恢复
+askAssistant: 询问助手
+revealInFinder: 在访达中显示
+showInExplorer: 在资源管理器中显示
+showInFileManager: 在文件管理器中显示
+copyPath: 复制路径
+revealFailed: "无法显示文件：{error}"

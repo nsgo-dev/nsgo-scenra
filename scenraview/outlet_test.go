@@ -265,7 +265,7 @@ func TestClosingTheWindowAPageShowsIn(t *testing.T) {
 	// What no design opened closes nothing.
 	app.Press("design >> text:Agents entry")
 	app.WaitFor("id:element-0/0.1|0.0", time.Second)
-	app.Post(func() { e.trail = nil })
+	app.Post(func() { e.setTrail(nil) })
 	app.Press("id:element-0/0.1|0.2")
 	app.Post(func() {})
 	app.WaitFor("id:element-0/0.1|0.0", time.Second)

@@ -18,6 +18,9 @@ box name=root class="flex-1 gap-4 p-6"
   box name=cta class="h-11 rounded-xl bg-blue-600" tap="open home" note="Submits the form"
     icon mail class="size-4"
   end
+  box class="flex-row"
+    text "Forgot password"
+  end
 end
 `,
 	})
@@ -45,7 +48,7 @@ end
 		t.Fatal("single screen root should not appear in layers")
 	}
 	app.Find("id:properties >> id:prop-id >> text:sign-in")
-	app.Find("id:properties >> id:prop-device >> text:phone")
+	app.Find("id:properties >> id:prop-device >> text:Phone")
 	app.Find("id:properties >> id:prop-size >> text:390 × 800")
 
 	// All nested layers show in the tree, with right-side badges for
@@ -55,6 +58,10 @@ end
 	app.Find("id:layers >> label:cta >> id:layer-badge-tap")
 	app.Find("id:layers >> label:cta >> id:layer-badge-note")
 	app.Find("id:layers >> label:mail")
+	// A box without a name is named by what it holds.
+	if got := len(app.Query("id:layers >> label:Forgot password")); got != 2 || app.Exists("id:layers >> label:box") {
+		t.Fatalf("a box holding a text is not named by it: %d rows", got)
+	}
 	if app.Exists("id:layers >> label:mail >> id:layer-badge-note") ||
 		app.Exists("id:layers >> label:mail >> id:layer-badge-tap") {
 		t.Fatal("plain layer should not show note or tap badges")
@@ -86,14 +93,15 @@ end
 	app.Post(func() { e.shown().element.Set("0/0.1") })
 	app.WaitFor("id:properties >> id:prop-tap", time.Second)
 	app.Find("id:properties >> id:prop-name >> text:cta")
-	app.Find("id:properties >> id:prop-tap >> text:open home")
+	// A tap says what it does.
+	app.Find("id:properties >> id:prop-tap >> text:Opens home")
 	app.Find("id:properties >> id:prop-note >> text:Submits the form")
 
 	// Clearing element selection returns properties to the screen root.
 	app.Post(func() { e.shown().element.Set("") })
 	app.WaitFor("id:properties >> id:prop-device", time.Second)
 	app.Find("id:properties >> id:prop-id >> text:sign-in")
-	app.Find("id:properties >> id:prop-device >> text:phone")
+	app.Find("id:properties >> id:prop-device >> text:Phone")
 	app.Find("id:properties >> id:prop-size >> text:390 × 800")
 }
 
@@ -260,7 +268,7 @@ end
 }
 
 func TestSidebarsResizeAndRememberWidths(t *testing.T) {
-	app, e := startEditor(t)
+	app, e := startEditor(t, nsgotest.Storage(showing(t, nil)))
 
 	if got := app.Find("id:sidebar").Bounds().Size.Width; got != sidebarWidth {
 		t.Fatalf("initial sidebar width = %v, want %d", got, sidebarWidth)
@@ -313,10 +321,10 @@ func TestSidebarsResizeAndRememberWidths(t *testing.T) {
 		t.Fatalf("stored inspectorWidth = %q (%v), want 350", savedRight, ok)
 	}
 
-	reopened, _ := startEditor(t, nsgotest.Storage(map[string]string{
+	reopened, _ := startEditor(t, nsgotest.Storage(showing(t, map[string]string{
 		"editor.sidebarWidth":   savedLeft,
 		"editor.inspectorWidth": savedRight,
-	}))
+	})))
 	if got := reopened.Find("id:sidebar").Bounds().Size.Width; got != core.Points(310) {
 		t.Fatalf("restored sidebar width = %v, want 310", got)
 	}
@@ -336,7 +344,7 @@ func TestSidebarsResizeAndRememberWidths(t *testing.T) {
 }
 
 func TestLayersPanelResizesAndRemembersHeight(t *testing.T) {
-	app, _ := startEditor(t)
+	app, _ := startEditor(t, nsgotest.Storage(showing(t, nil)))
 
 	if got := app.Find("id:layers-panel").Bounds().Size.Height; got != layersHeight {
 		t.Fatalf("initial layers height = %v, want %v", got, layersHeight)
@@ -367,9 +375,9 @@ func TestLayersPanelResizesAndRemembersHeight(t *testing.T) {
 	if !ok || saved == "" {
 		t.Fatalf("stored layersHeight missing")
 	}
-	reopened, _ := startEditor(t, nsgotest.Storage(map[string]string{
+	reopened, _ := startEditor(t, nsgotest.Storage(showing(t, map[string]string{
 		"editor.layersHeight": saved,
-	}))
+	})))
 	if got := reopened.Find("id:layers-panel").Bounds().Size.Height; got != wantH {
 		t.Fatalf("restored layers height = %v, want %v", got, wantH)
 	}
@@ -379,4 +387,15 @@ func TestLayersPanelResizesAndRemembersHeight(t *testing.T) {
 	if got := reopened.Find("id:layers-panel").Bounds().Size.Height; got != layersHeight {
 		t.Fatalf("reset layers height = %v, want %v", got, layersHeight)
 	}
+}
+
+// showing is storage, keys the editor keeps, with a design of a new folder to show at the start, which the inspector shows beside.
+func showing(t *testing.T, storage map[string]string) map[string]string {
+	dir := folderOfFiles(t, map[string]string{"home.scenra": "design\ntext \"Home\"\n"})
+	if storage == nil {
+		storage = map[string]string{}
+	}
+	storage[keyFolder] = dir
+	storage[keyFile] = filepath.Join(dir, "home.scenra")
+	return storage
 }

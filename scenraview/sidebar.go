@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -102,7 +103,7 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 			var items []ui.SidebarItem
 			for _, en := range g.files {
 				_, name := groupOf(en.title())
-				items = append(items, ui.SidebarItem{ID: en.path, Text: name, TestID: "file", Content: row(cx, en, name)})
+				items = append(items, ui.SidebarItem{ID: en.path, Text: name, TestID: "file", Content: row(cx, en, name), Menu: fileMenu(cx, e, en.path)})
 			}
 			if g.name == "" {
 				out[0].Items = append(out[0].Items, items...)
@@ -180,6 +181,31 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 		}}
 }
 
+// fileMenu is the context menu of the file at rel, relative to the open project with slashes: showing it in the platform's file manager, and copying its path, relative to the folder open, as the assistant names it.
+func fileMenu(cx *core.Scope, e *Editor, rel string) []core.Node {
+	tr := locales.For(cx)
+	path := func() string { return filepath.Join(e.root.GetUntracked(), filepath.FromSlash(rel)) }
+	reveal := tr.ShowInFileManager()
+	switch cx.Env().OS() {
+	case core.OSMacOS:
+		reveal = tr.RevealInFinder()
+	case core.OSWindows:
+		reveal = tr.ShowInExplorer()
+	}
+	return []core.Node{
+		ui.MenuItem{Text: reveal, Icon: lucide.FolderOpen, TestID: "file-reveal", OnSelect: func() {
+			desktop.RevealFile(cx, path(), func(err error) {
+				if err != nil {
+					e.toasts.Show(ui.ToastContent{Type: ui.ToastError, Title: tr.RevealFailed(err.Error())})
+				}
+			})
+		}},
+		ui.MenuItem{Text: tr.CopyPath(), Icon: lucide.Copy, TestID: "file-copy-path", OnSelect: func() {
+			cx.SetClipboard(e.relTo(e.folder.GetUntracked(), path()))
+		}},
+	}
+}
+
 // changeCounts are the lines a file added and removed since the last
 // commit, as Git tells them, nothing while it tells none.
 func changeCounts(cx *core.Scope, of func() (change, bool)) core.Node {
@@ -239,7 +265,13 @@ func workspacePane(cx *core.Scope, e *Editor) core.Node {
 								ui.Button{Text: tr.OpenFolder(), Icon: lucide.FolderOpen, Variant: ui.ButtonPrimary, OnPress: e.OpenFolder, TestID: "open-folder-start"})
 						},
 						Else: func(*core.Scope) core.Node {
-							return message(lucide.FileStack, tr.NoFileOpen())
+							// A folder with no files yet starts with the assistant, which makes them.
+							return core.Show{When: func() bool { return len(e.files.Get()) == 0 && e.a.m != nil },
+								Then: func(*core.Scope) core.Node {
+									return message(lucide.FileStack, tr.NoFileOpen(),
+										ui.Button{Text: tr.AskAssistant(), Icon: lucide.Sparkles, Variant: ui.ButtonPrimary, OnPress: e.a.focus, TestID: "ask-assistant-start"})
+								},
+								Else: func(*core.Scope) core.Node { return message(lucide.FileStack, tr.NoFileOpen()) }}
 						}}
 				},
 				Else: func(*core.Scope) core.Node { return body }},
@@ -272,10 +304,18 @@ var overflowing = core.Style{Overflow: core.Visible}
 // and with ask asks the assistant to fix it; the file shows once it
 // parses.
 func brokenPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
+	problem := func() string { return e.cur().broken.Get() }
+	return problemPane(cx, e, problem, ask, func() string {
+		d := e.shown()
+		return locales.For(cx).FixFilePrompt(e.rel(d.path), d.broken.GetUntracked())
+	}, "file-broken")
+}
+
+// problemPane tells problem, why a file of the folder does not read, and with ask asks the assistant to fix it with the prompt fix gives.
+func problemPane(cx *core.Scope, e *Editor, problem func() string, ask func(prompt string), fix func() string, testID string) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
-	problem := func() string { return e.cur().broken.Get() }
-	return core.View{TestID: "file-broken", Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(32), Gap: 12},
+	return core.View{TestID: testID, Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(32), Gap: 12},
 		Children: []core.Node{
 			ui.Icon(lucide.FileExclamationPoint, 32, colors.Danger),
 			ui.Text(tr.FileBroken(), 15, ui.Semibold, colors.Text),
@@ -284,10 +324,7 @@ func brokenPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 			core.Show{When: func() bool { return ask != nil }, Then: func(*core.Scope) core.Node {
 				return ui.Button{Text: tr.FixFile(), Icon: lucide.Sparkles, Variant: ui.ButtonPrimary, TestID: "fix-file",
 					Disabled: e.Working,
-					OnPress: func() {
-						d := e.shown()
-						ask(tr.FixFilePrompt(e.rel(d.path), d.broken.GetUntracked()))
-					}}
+					OnPress:  func() { ask(fix()) }}
 			}},
 		}}
 }

@@ -6,7 +6,9 @@
 package scenraview
 
 import (
+	"math"
 	"slices"
+	"strconv"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -88,12 +90,24 @@ const (
 	composerBottom core.Points = 24
 )
 
+// The bounds of the canvases' zoom, which their tools stop at.
+const (
+	minZoom = .1
+	maxZoom = 4
+)
+
 // canvasToolbar centers a floating strip of tools at the top of a canvas
-// without taking pointer events beside it.
-func canvasToolbar(cx *core.Scope, tools ...core.Node) core.Node {
+// without taking pointer events beside it; room, when set, hears how far
+// it reaches into the canvas from its top.
+func canvasToolbar(cx *core.Scope, room *core.Signal[core.Points], tools ...core.Node) core.Node {
 	colors := ui.ColorsOf(cx)
 	fin := ui.FinOf(cx)
+	var measured func(core.Bounds)
+	if room != nil {
+		measured = func(b core.Bounds) { room.Set(floatGap + b.Size.Height) }
+	}
 	return core.View{
+		OnLayout: measured,
 		Style: core.Style{
 			Position: core.Absolute, Top: core.Pt(floatGap), Left: core.Pt(0), Right: core.Pt(0),
 			AlignItems: core.AlignCenter, PointerEvents: core.PointerEventsBoxNone,
@@ -110,6 +124,36 @@ func canvasToolbar(cx *core.Scope, tools ...core.Node) core.Node {
 				Children: tools,
 			},
 		},
+	}
+}
+
+// keyed is a tool's tooltip: its label and the key the host binds to it, as the platform writes it.
+func keyed(cx *core.Scope, label, key string) func() string {
+	return func() string {
+		if key == "" {
+			return label
+		}
+		return label + "  " + cx.KeyLabel(key)
+	}
+}
+
+// zoomTools are a canvas's zoom tools: zooming out, the zoom shown, which shows the content at its size, zooming in, which stop at the zoom's bounds, and fitting; while enabled says no, when set, they are off. Their test IDs start with prefix.
+func zoomTools(cx *core.Scope, e *Editor, c *paneCamera, prefix string, enabled func() bool) []core.Node {
+	tr := locales.For(cx)
+	keys := e.opts.Keys
+	off := func(at func() bool) func() bool {
+		return func() bool { return enabled != nil && !enabled() || at != nil && at() }
+	}
+	percent := func() string { return tr.ZoomPercent(strconv.Itoa(int(math.Round(c.state.Zoom() * 100)))) }
+	return []core.Node{
+		ui.IconButton{Icon: lucide.ZoomOut, Label: tr.ZoomOut(), Tooltip: keyed(cx, tr.ZoomOut(), keys.ZoomOut), OnPress: c.state.ZoomOut,
+			Disabled: off(func() bool { return c.state.Zoom() <= minZoom }), TestID: prefix + "zoom-out"},
+		ui.Tooltip{TextFunc: keyed(cx, tr.ActualSize(), keys.ActualSize), Placement: core.PlaceBottom, Trigger: ui.Button{
+			TextFunc: percent, Label: tr.ActualSize(), Variant: ui.ButtonGhost, OnPress: c.actualSize, Disabled: off(nil), TestID: prefix + "zoom-level",
+			TextStyle: core.Style{FontVariant: core.FontTabularNums}, Style: core.Style{MinWidth: core.Pt(52)}}},
+		ui.IconButton{Icon: lucide.ZoomIn, Label: tr.ZoomIn(), Tooltip: keyed(cx, tr.ZoomIn(), keys.ZoomIn), OnPress: c.state.ZoomIn,
+			Disabled: off(func() bool { return c.state.Zoom() >= maxZoom }), TestID: prefix + "zoom-in"},
+		ui.IconButton{Icon: lucide.Scan, Label: tr.Fit(), Tooltip: keyed(cx, tr.Fit(), keys.Fit), OnPress: c.fit, Disabled: off(nil), TestID: prefix + "fit"},
 	}
 }
 
@@ -296,6 +340,8 @@ func (w Window) Render(cx *core.Scope) core.Node {
 	colors := ui.ColorsOf(cx)
 	e := w.Editor
 	shown := func() bool { return !e.PanelsHidden() }
+	// The inspector shows only with a file to inspect.
+	inspected := func() bool { return shown() && !e.empty() }
 	docked := func() bool { return shown() && e.a.m != nil && e.folder.Get() != "" }
 	// What the panels and the Header cover of the Workspace, which its
 	// canvases lay out clear of.
@@ -304,11 +350,25 @@ func (w Window) Render(cx *core.Scope) core.Node {
 		in := core.Edges{Top: header.Get()}
 		if shown() {
 			in.Left = floatGap + e.sidebarWidth.Get()
+		}
+		if inspected() {
 			in.Right = floatGap + e.inspectorWidth.Get()
 		}
 		core.Untracked(cx, func() bool { e.insets.Set(in); return true })
 	})
-	cx.Cleanup(func() { e.insets.Set(core.Edges{}) })
+	// The composer's height at rest, which the canvases fit clear of, as the conversation opens only while the assistant has the focus.
+	composer := core.NewSignal(cx, core.Points(0))
+	cx.Effect(func() {
+		var covered core.Points
+		if docked() && composer.Get() > 0 {
+			covered = composerBottom + composer.Get()
+		}
+		core.Untracked(cx, func() bool { e.covered.Set(covered); return true })
+	})
+	cx.Cleanup(func() {
+		e.insets.Set(core.Edges{})
+		e.covered.Set(0)
+	})
 	fill := core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)}
 	// The panels' layer lets the pointer through to the Workspace but
 	// where a panel is.
@@ -332,7 +392,7 @@ func (w Window) Render(cx *core.Scope) core.Node {
 				}, Children: []core.Node{floatingCard(cx, colors.Surface, sidebar(cx, e, true))}},
 				core.View{Style: ui.FillRest.Merge(through)},
 				core.View{OnMouseDown: leave, StyleFunc: func() core.Style {
-					if shown() {
+					if inspected() {
 						return core.Style{Direction: core.Row, FlexShrink: core.Shrink(0), Padding: core.Edges{Right: floatGap, Top: floatGap, Bottom: floatGap}}
 					}
 					return core.Style{Display: core.DisplayNone}
@@ -345,9 +405,17 @@ func (w Window) Render(cx *core.Scope) core.Node {
 			if !docked() {
 				return core.Style{Display: core.DisplayNone}
 			}
+			right := floatGap
+			if inspected() {
+				right += floatGap + e.inspectorWidth.Get()
+			}
 			return core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(header.Get()), Right: core.Pt(0), Bottom: core.Pt(0),
-				AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd, Padding: core.Edges{Top: floatGap, Right: 2*floatGap + e.inspectorWidth.Get(), Bottom: composerBottom, Left: 2*floatGap + e.sidebarWidth.Get()}}
-		}, Children: []core.Node{assistantPane(cx, e.a, false, true)}},
+				AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd, Padding: core.Edges{Top: floatGap, Right: right, Bottom: composerBottom, Left: 2*floatGap + e.sidebarWidth.Get()}}
+		}, Children: []core.Node{core.View{Style: through.Merge(core.Style{Width: core.Pct(100), MaxHeight: core.Pct(100), MinHeight: core.Pt(0), AlignItems: core.AlignCenter}), OnLayout: func(b core.Bounds) {
+			if !core.Untracked(cx, e.a.expanded) {
+				composer.Set(b.Size.Height)
+			}
+		}, Children: []core.Node{assistantPane(cx, e.a, false, true)}}}},
 	}}
 }
 

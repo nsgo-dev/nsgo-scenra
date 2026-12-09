@@ -627,8 +627,37 @@ func layerLabel(f flowfile.File, pics assets, lang, key string, tr locales.Messa
 		if panel := el.Attr("panel"); panel != "" {
 			return panel
 		}
+		// A box is named by what it holds first, as a design's boxes seldom have names of their own.
+		if what := heldName(el.Children, pics, lang); what != "" {
+			return what
+		}
 	}
 	return el.Kind
+}
+
+// heldName is the first words, component or icon in els and what they hold, depth first, "" for none.
+func heldName(els []flowfile.Element, pics assets, lang string) string {
+	for _, el := range els {
+		switch el.Kind {
+		case "text":
+			if k := el.Attr("key"); k != "" {
+				if s := pics.say(lang, k, el.Text); s != "" {
+					return s
+				}
+			}
+			if el.Text != "" {
+				return el.Text
+			}
+		case "use", "icon":
+			if el.Text != "" {
+				return el.Text
+			}
+		}
+		if what := heldName(el.Children, pics, lang); what != "" {
+			return what
+		}
+	}
+	return ""
 }
 
 // layerIcon is the icon and tint of a layer row in the tree.
@@ -717,6 +746,52 @@ func propIconField(cx *core.Scope, label, value string, icon func() *core.SVG, t
 			core.Text{Content: value, Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Text)},
 		},
 	})
+}
+
+// propTapField shows an element's tap as what it does, in words, with the attribute as written in its tooltip; a tap that does not parse shows as written.
+func propTapField(cx *core.Scope, tr locales.Messages, tap string) core.Node {
+	colors := ui.ColorsOf(cx)
+	t, err := flowfile.ParseTap(tap)
+	if err != nil {
+		return propIconField(cx, tr.PropTap(), tap, lucide.MousePointerClick, colors.Muted, "prop-tap")
+	}
+	return propCell(cx, tr.PropTap(), "prop-tap", ui.Tooltip{Text: tap, Placement: core.PlaceBottom, Trigger: core.View{
+		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinWidth: core.Pt(0)},
+		Children: []core.Node{
+			core.View{Style: core.Style{FlexShrink: core.Shrink(0)}, Children: []core.Node{ui.Icon(lucide.MousePointerClick, 14, colors.Muted)}},
+			core.Text{Content: tapLabel(tr, t), TestID: "prop-tap-text", Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Text)},
+		},
+	}})
+}
+
+// tapLabel says what the tap t does.
+func tapLabel(tr locales.Messages, t flowfile.Tap) string {
+	switch t.Action {
+	case flowfile.TapOpen:
+		return tr.TapOpens(t.Target)
+	case flowfile.TapClose:
+		switch t.Target {
+		case "":
+			return tr.TapCloses()
+		case flowfile.Window:
+			return tr.TapClosesWindow()
+		}
+		return tr.TapClosesDesign(t.Target)
+	}
+	return tr.TapShows(t.Target)
+}
+
+// deviceName is the name of a design's device, as the sidebar's tabs give it; one Scenra does not know shows as written.
+func deviceName(tr locales.Messages, device string) string {
+	switch device {
+	case "", "phone":
+		return tr.PhoneScreens()
+	case "tablet":
+		return tr.TabletScreens()
+	case "desktop":
+		return tr.DesktopScreens()
+	}
+	return device
 }
 
 // propCell wraps a read-only inspector value box under its caption label.
@@ -943,7 +1018,7 @@ func elementProperties(cx *core.Scope, f flowfile.File, pics assets, key string,
 
 	var style []core.Node
 	if tap := el.Attr("tap"); tap != "" {
-		style = append(style, propIconField(cx, tr.PropTap(), tap, lucide.MousePointerClick, colors.Muted, "prop-tap"))
+		style = append(style, propTapField(cx, tr, tap))
 	}
 	if class := el.Attr("class"); class != "" {
 		style = append(style, propField(cx, tr.PropClass(), class, true, "prop-class"))
@@ -973,11 +1048,7 @@ func screenProperties(cx *core.Scope, f flowfile.File, idx int, tr locales.Messa
 		short = append(short, propField(cx, tr.PropID(), s.ID, true, "prop-id"))
 	}
 	if f.Kind == flowfile.Design {
-		dev := s.Device
-		if dev == "" {
-			dev = "phone"
-		}
-		short = append(short, propField(cx, tr.PropDevice(), dev, false, "prop-device"))
+		short = append(short, propField(cx, tr.PropDevice(), deviceName(tr, s.Device), false, "prop-device"))
 	}
 	if w, h := f.Size(idx); w > 0 || h > 0 {
 		short = append(short, propField(cx, tr.PropSize(), fmt.Sprintf("%d × %d", w, h), true, "prop-size"))

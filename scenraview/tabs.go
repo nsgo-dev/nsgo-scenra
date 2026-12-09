@@ -173,7 +173,7 @@ func (e *Editor) showTab(key string) bool {
 		return false
 	}
 	e.keepShown()
-	e.trail = nil
+	e.setTrail(nil)
 	var last *document
 	e.cx.Batch(func() {
 		e.active.Set(nil)
