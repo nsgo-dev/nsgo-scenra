@@ -1,15 +1,16 @@
 // Draws the English and Chinese social cards from the site's own pieces.
 // Run `bun run og` after changing the look or the screenshots; the files in
 // public/ are committed, so a build does not need Chrome.
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chrome, devtools } from './chrome.mjs';
 
 const scripts = path.dirname(fileURLToPath(import.meta.url));
 const website = path.resolve(scripts, '..');
 const scratch = path.join(website, '.screenshots');
-const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const mark = readFileSync(path.join(website, 'public', 'favicon.svg'), 'utf8');
 // The app in a language's words, from `bun run screenshots`.
 const shot = (lang) =>
@@ -35,23 +36,46 @@ function page(name, width, height, body, style = '') {
   return file;
 }
 
-function render(name, width, height, file) {
-  execFileSync(
+// render screenshots the page through the DevTools Protocol and then stops Chrome: its own --screenshot writes the file, then fails to close on macOS, exiting with status 2 and leaving its helpers running.
+async function render(name, width, height, file) {
+  const profile = mkdtempSync(path.join(os.tmpdir(), 'scenra-og-'));
+  const port = 9300 + Math.floor(Math.random() * 600);
+  const browser = spawn(
     chrome,
     [
       '--headless=new',
-      '--disable-gpu',
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profile}`,
       '--hide-scrollbars',
       '--force-device-scale-factor=1',
       `--window-size=${width},${height}`,
-      `--screenshot=${path.join(website, 'public', name)}`,
       `file://${file}`,
     ],
     { stdio: 'ignore' },
   );
+  const exited = new Promise((resolve) => browser.once('exit', resolve));
+  try {
+    const cdp = await devtools(port);
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    const ready = `(async () => {
+      while (document.readyState !== 'complete') await new Promise((r) => setTimeout(r, 50));
+      await Promise.all([...document.images].map((img) => img.decode()));
+      await document.fonts.ready;
+      return true;
+    })()`;
+    const loaded = await cdp.send('Runtime.evaluate', { expression: ready, awaitPromise: true });
+    if (loaded.exceptionDetails) throw new Error(loaded.exceptionDetails.exception?.description ?? 'The page failed to load.');
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(path.join(website, 'public', name), Buffer.from(data, 'base64'));
+    cdp.close();
+  } finally {
+    browser.kill('SIGTERM');
+    await exited;
+    rmSync(profile, { recursive: true, force: true });
+  }
 }
 
-function socialCard({ name, lang, title, lede, titleStyle }) {
+async function socialCard({ name, lang, title, lede, titleStyle }) {
   const file = page(
     name,
     1200,
@@ -82,10 +106,10 @@ function socialCard({ name, lang, title, lede, titleStyle }) {
     .foot { position: absolute; left: 64px; bottom: 46px; color: #7f8794; font-family: ${mono}; font-size: 12px; }
     `,
   );
-  render(`${name}.png`, 1200, 630, file);
+  return render(`${name}.png`, 1200, 630, file);
 }
 
-socialCard({
+await socialCard({
   name: 'og',
   lang: 'en',
   title: 'Design apps.<br>By talking.',
@@ -93,7 +117,7 @@ socialCard({
   titleStyle: '',
 });
 
-socialCard({
+await socialCard({
   name: 'og-zh',
   lang: 'zh',
   title: '把应用设计，<br>说出来。',

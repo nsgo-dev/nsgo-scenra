@@ -9,12 +9,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chrome, devtools } from './chrome.mjs';
 import { music } from './music.mjs';
 
 const scripts = path.dirname(fileURLToPath(import.meta.url));
 const website = path.resolve(scripts, '..');
 const out = path.join(website, 'video');
-const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const mark = readFileSync(path.join(website, 'public', 'favicon.svg'), 'utf8');
 const shot = (lang, name) => `file://${path.join(website, 'src', 'assets', 'screens', lang, `${name}.png`)}`;
 
@@ -560,41 +560,6 @@ function client({ times, prompt, scenra, embed }) {
       $('outroCta').style.boxShadow = `0 0 ${30 + glow * 40}px rgb(139 142 240 / ${0.4 + glow * 0.3})`;
     }
   };
-}
-
-// A small client for the Chrome DevTools Protocol.
-async function devtools(port) {
-  let url = '';
-  for (let attempt = 0; attempt < 100 && !url; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-      url = list.find((target) => target.type === 'page')?.webSocketDebuggerUrl ?? '';
-    } catch {}
-  }
-  if (!url) throw new Error('Chrome did not open a page.');
-  const ws = new WebSocket(url);
-  await new Promise((resolve, reject) => {
-    ws.onopen = resolve;
-    ws.onerror = reject;
-  });
-  let next = 0;
-  const pending = new Map();
-  ws.onmessage = (event) => {
-    const message = JSON.parse(event.data);
-    const call = pending.get(message.id);
-    if (!call) return;
-    pending.delete(message.id);
-    if (message.error) call.reject(new Error(message.error.message));
-    else call.resolve(message.result);
-  };
-  const send = (method, params = {}) =>
-    new Promise((resolve, reject) => {
-      const id = ++next;
-      pending.set(id, { resolve, reject });
-      ws.send(JSON.stringify({ id, method, params }));
-    });
-  return { send, close: () => ws.close() };
 }
 
 async function render(scratch, stills) {
