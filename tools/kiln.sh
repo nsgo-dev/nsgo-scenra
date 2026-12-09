@@ -27,9 +27,14 @@ exe=kiln
 [ "$goos" = windows ] && exe=kiln.exe
 
 src=${KILN_SRC:-${TMPDIR:-/tmp}/kiln-app}
+# A checkout at another commit is moved, never removed, so a kiln-app clone of the user's keeps its work, and checkout refuses to overwrite its changes.
 if [ "$(git -C "$src" rev-parse HEAD 2>/dev/null || true)" != "$KILN_COMMIT" ]; then
-	rm -rf "$src"
-	git init -q "$src"
+	if [ ! -e "$src" ]; then
+		git init -q "$src"
+	elif [ "$(git -C "$src" rev-parse --show-toplevel 2>/dev/null || true)" != "$(cd "$src" && pwd -P)" ]; then
+		echo "$0: $src is not a git checkout to fetch kiln-app into" >&2
+		exit 1
+	fi
 	git -C "$src" fetch -q --depth 1 "$KILN_REPO" "$KILN_COMMIT"
 	git -C "$src" checkout -q --detach FETCH_HEAD
 fi
@@ -46,10 +51,11 @@ cd "$src/apps/kiln"
 go build -trimpath -buildvcs=false -ldflags='-s -w' -o "$out/$exe" ./cmd/kiln
 cp "$src/LICENSE" "$out/kiln-LICENSE.txt"
 
-# The notices of every module linked into this target's Kiln, and Go's own, each license file under its module's path.
+# The notices of every module linked into this target's Kiln, and Go's own, each license file under its module's path; listed first, as a pipeline would hide go list failing.
+modules=$(go list -deps -f '{{with .Module}}{{.Path}} {{.Version}} {{.Dir}}{{end}}' ./cmd/kiln)
 {
 	echo "Kiln ($KILN_REPO at $KILN_COMMIT) is licensed under the Apache License 2.0, in kiln-LICENSE.txt. It includes the following software."
-	go list -deps -f '{{with .Module}}{{.Path}} {{.Version}} {{.Dir}}{{end}}' ./cmd/kiln | sort -u |
+	echo "$modules" | sort -u |
 		while read -r path version dir; do
 			[ "$path" = github.com/nsgo-dev/kiln-app/apps/kiln ] && continue
 			found=
