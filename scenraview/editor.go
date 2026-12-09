@@ -1010,7 +1010,7 @@ type paneCamera struct {
 	size    func() core.Size
 	room    func() (top, bottom core.Points)
 	content func() core.Size
-	// fitted is where fitting last put the camera, and holds says it moved it there; the camera stays fitted while it is still there. part is the part of the content fitted, the whole when whole.
+	// fitted is where fitting last put the camera, from the pane's middle, which the camera keeps as the pane resizes, and holds says it moved it there; the camera stays fitted while it is still there. part is the part of the content fitted, the whole when whole.
 	fitted [3]float64
 	holds  bool
 	part   core.Bounds
@@ -1051,17 +1051,36 @@ func (c *paneCamera) fitBounds(b core.Bounds) {
 		}
 	}
 	c.state.FitBounds(b)
+	c.fitted, c.holds, c.part, c.whole = c.placed(), true, part, false
+}
+
+// placed is where the camera is from the pane's middle, and its zoom.
+func (c *paneCamera) placed() [3]float64 {
+	size := c.size()
 	x, y, zoom := c.state.Camera()
-	c.fitted, c.holds, c.part, c.whole = [3]float64{x, y, zoom}, true, part, false
+	return [3]float64{x - float64(size.Width)/2, y - float64(size.Height)/2, zoom}
+}
+
+// stays says the camera is still where fitting put it.
+func (c *paneCamera) stays() bool {
+	if !c.holds {
+		return false
+	}
+	at := c.placed()
+	for i := range at {
+		if math.Abs(at[i]-c.fitted[i]) > 1e-6 {
+			return false
+		}
+	}
+	return true
 }
 
 // refit fits the content again while the camera stays fitted, as the pane, the content or the room change size, which NSGo's camera does on its own only for its own fit.
 func (c *paneCamera) refit() {
-	x, y, zoom := c.state.Camera()
 	switch {
-	case !c.state.Moved(), c.holds && c.whole && c.fitted == [3]float64{x, y, zoom}:
+	case !c.state.Moved(), c.whole && c.stays():
 		c.fit()
-	case c.holds && c.fitted == [3]float64{x, y, zoom}:
+	case c.stays():
 		c.fitBounds(c.part)
 	}
 }

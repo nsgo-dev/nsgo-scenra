@@ -220,3 +220,20 @@ func TestABrokenVariablesFileOffersAFix(t *testing.T) {
 		t.Fatal("the problem does not name the file")
 	}
 }
+
+func TestTheFitFollowsTheWindowsSize(t *testing.T) {
+	app, e := startEditor(t)
+	openPath(t, app, e, writeFlow(t, "home.scenra", "design height=1600\ntext \"Tall\"\n"))
+	app.WaitFor("design >> text:Tall", time.Second)
+	waitComposer(app)
+	app.Settle()
+	app.Post(e.Fit)
+	app.Settle()
+	_, _, before := e.designCanvas.state.Camera()
+	app.Resize(1280, 1100)
+	app.Settle()
+	_, _, after := e.designCanvas.state.Camera()
+	if after <= before {
+		t.Fatalf("the design keeps the zoom %v as the window grows, fitted at %v", after, before)
+	}
+}
