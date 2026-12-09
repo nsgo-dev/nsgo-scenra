@@ -52,6 +52,12 @@ var Parameters = map[string][]string{
 	"TapClosesDesign":  {"design"},
 	"TapShows":         {"panel"},
 	"VariablesBroken":  {"error_"},
+	"RemoveAttachment": {"name"},
+	"AttachFolder":     {"name"},
+	"AttachTooLarge":   {"limit", "name"},
+	"AttachTooMany":    {"count"},
+	"AttachFailed":     {"name"},
+	"PickFailed":       {"error_"},
 	"AgentFailed":      {"agent", "error_"},
 	"SignInExpired":    {"account"},
 	"RemoveChatDetail": {"title"},
@@ -97,6 +103,12 @@ type Translation struct {
 	TapClosesDesign  func(design string) string
 	TapShows         func(panel string) string
 	VariablesBroken  func(error_ string) string
+	RemoveAttachment func(name string) string
+	AttachFolder     func(name string) string
+	AttachTooLarge   func(limit int, name string) string
+	AttachTooMany    func(count int) string
+	AttachFailed     func(name string) string
+	PickFailed       func(error_ string) string
 	AgentFailed      func(agent string, error_ string) string
 	SignInExpired    func(account string) string
 	RemoveChatDetail func(title string) string
@@ -196,6 +208,9 @@ const (
 	textSend
 	textStop
 	textJumpLatest
+	textAttachFiles
+	textAttach
+	textAttachedOnly
 	textReplyPlaceholder
 	textNewPlaceholder
 	textInterruptPlaceholder
@@ -354,6 +369,9 @@ var keyOfText = [numTexts]string{
 	"send",
 	"stop",
 	"jumpLatest",
+	"attachFiles",
+	"attach",
+	"attachedOnly",
 	"replyPlaceholder",
 	"newPlaceholder",
 	"interruptPlaceholder",
@@ -442,33 +460,33 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("EditedOpen Folder…SaveExport PNG…Export Selected Layer as PNG…Export Design as PNG…Open a folder to design an app in its Scenra files, a design or a flow chart each.Choose a file in the sidebar, or ask the assistant to design an app or draw a flow.FilesThe designs and flows of this folder appear here.ExpandSettings…Actual SizeZoom InZoom OutFit to WindowLeft to RightHide Side PanelsHide Component OutlinesWireframe ModeDesign LanguageDesign ThemeFollow appLightDarkSavedAssistantNew ChatConversationsDelete ConversationLet's design an app togetherDescribe an app or a process, and the assistant asks what it needs and draws its designs and flows in this folder.To doIn progressDoneBlockedSkippedThis flow has no steps yet. Ask the assistant to draw them.This design is empty. Ask the assistant to draw it.This file could not be openedAsk the Assistant to Fix ItNoteCloses this screenCloses the windowShow What Can Be Tapped and NotesFlowsViewsProjectsScreensNo flows yet.No views yet.No components yet.DesktopPhoneTabletComponentsThe components of this folder's components folder show here together.DefaultVariablesThe variables of this folder's variables.yaml show here.NameLightDarkMessageSendStopJump to latestReply…Describe an app or a process to design…Interrupt and redirect…Looking for coding agents…No coding agent found. Install a supported one, such as Claude Code, Codex or Grok Build, then look again.Look againThe coding agents are turned off. Turn one on in the agents' settings.Agent SettingsThe assistant replied.The assistant ran into a problem.Show the ConversationDesign a sign-in screen for a mobile appDraw the onboarding flow for new usersDesign a checkout with its payment stepsDelete this conversation?CancelDeletenowStarting the agent…Loading the conversation…ThinkingThinkingMinimalLowMediumHighExtra highMaxUltraStandardFastChoose a modelSearch modelsNo matching results.Looking for models…No models are enabled. Enable them in Settings › Agents.Context windowThinkRunReadEditSearchListToolThoughtWorkedLayersPropertiesNo layersNo selectionKindIDNamePathTextLabelDeviceSizeDirectionStatusClassKeySourceInOutletPanelGlassModeTapBackdropVariantsComponentIconSlotTop to BottomResize sidebarResize inspectorResize layersBackRestoreAsk the AssistantReveal in FinderShow in ExplorerShow in File ManagerCopy Path",
+var textsEn = i18n.NewTexts("EditedOpen Folder…SaveExport PNG…Export Selected Layer as PNG…Export Design as PNG…Open a folder to design an app in its Scenra files, a design or a flow chart each.Choose a file in the sidebar, or ask the assistant to design an app or draw a flow.FilesThe designs and flows of this folder appear here.ExpandSettings…Actual SizeZoom InZoom OutFit to WindowLeft to RightHide Side PanelsHide Component OutlinesWireframe ModeDesign LanguageDesign ThemeFollow appLightDarkSavedAssistantNew ChatConversationsDelete ConversationLet's design an app togetherDescribe an app or a process, and the assistant asks what it needs and draws its designs and flows in this folder.To doIn progressDoneBlockedSkippedThis flow has no steps yet. Ask the assistant to draw them.This design is empty. Ask the assistant to draw it.This file could not be openedAsk the Assistant to Fix ItNoteCloses this screenCloses the windowShow What Can Be Tapped and NotesFlowsViewsProjectsScreensNo flows yet.No views yet.No components yet.DesktopPhoneTabletComponentsThe components of this folder's components folder show here together.DefaultVariablesThe variables of this folder's variables.yaml show here.NameLightDarkMessageSendStopJump to latestAttach filesAttachSee the attached files.Reply…Describe an app or a process to design…Interrupt and redirect…Looking for coding agents…No coding agent found. Install a supported one, such as Claude Code, Codex or Grok Build, then look again.Look againThe coding agents are turned off. Turn one on in the agents' settings.Agent SettingsThe assistant replied.The assistant ran into a problem.Show the ConversationDesign a sign-in screen for a mobile appDraw the onboarding flow for new usersDesign a checkout with its payment stepsDelete this conversation?CancelDeletenowStarting the agent…Loading the conversation…ThinkingThinkingMinimalLowMediumHighExtra highMaxUltraStandardFastChoose a modelSearch modelsNo matching results.Looking for models…No models are enabled. Enable them in Settings › Agents.Context windowThinkRunReadEditSearchListToolThoughtWorkedLayersPropertiesNo layersNo selectionKindIDNamePathTextLabelDeviceSizeDirectionStatusClassKeySourceInOutletPanelGlassModeTapBackdropVariantsComponentIconSlotTop to BottomResize sidebarResize inspectorResize layersBackRestoreAsk the AssistantReveal in FinderShow in ExplorerShow in File ManagerCopy Path",
 	[]uint16{
 		6, 14, 4, 13, 31, 23, 82, 83, 5, 49, 6, 11, 11, 7, 8, 13,
 		13, 16, 23, 14, 15, 12, 10, 5, 4, 5, 9, 8, 13, 19, 28, 114,
 		5, 11, 4, 7, 7, 59, 51, 29, 27, 4, 18, 17, 33, 5, 5, 8,
 		7, 13, 13, 18, 7, 5, 6, 10, 69, 7, 9, 56, 4, 5, 4, 7,
-		4, 4, 14, 8, 41, 25, 28, 106, 10, 70, 14, 22, 33, 21, 40, 38,
-		40, 25, 6, 6, 3, 21, 27, 8, 8, 7, 3, 6, 4, 10, 3, 5,
-		8, 4, 14, 13, 20, 21, 58, 14, 5, 3, 4, 4, 6, 4, 4, 7,
-		6, 6, 10, 9, 12, 4, 2, 4, 4, 4, 5, 6, 4, 9, 6, 5,
-		3, 6, 2, 6, 5, 5, 4, 3, 8, 8, 9, 4, 4, 13, 14, 16,
-		13, 4, 7, 17, 16, 16, 20, 9,
+		4, 4, 14, 12, 6, 23, 8, 41, 25, 28, 106, 10, 70, 14, 22, 33,
+		21, 40, 38, 40, 25, 6, 6, 3, 21, 27, 8, 8, 7, 3, 6, 4,
+		10, 3, 5, 8, 4, 14, 13, 20, 21, 58, 14, 5, 3, 4, 4, 6,
+		4, 4, 7, 6, 6, 10, 9, 12, 4, 2, 4, 4, 4, 5, 6, 4,
+		9, 6, 5, 3, 6, 2, 6, 5, 5, 4, 3, 8, 8, 9, 4, 4,
+		13, 14, 16, 13, 4, 7, 17, 16, 16, 20, 9,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("已编辑打开文件夹…保存导出 PNG…导出选中图层为 PNG…导出设计图为 PNG…打开一个文件夹，在其中的 Scenra 文件里设计应用，每个文件是一张设计图或一张流程图。在侧边栏选择一个文件，或让助手设计应用、绘制流程。文件这个文件夹中的设计和流程会出现在这里。展开设置…实际大小放大缩小适合窗口从左到右隐藏两侧面板隐藏组件虚线边框线框模式设计稿语言设计稿主题跟随应用浅色深色已保存助手新对话对话删除对话一起来设计应用描述一个应用或流程，助手会询问所需的细节，并在这个文件夹中画出它的设计和流程。待办进行中已完成受阻已跳过这个流程还没有步骤，让助手画出来吧。这张设计还是空的，让助手画出来吧。无法打开这个文件让助手修复备注关闭这个界面关闭窗口显示可点击的区域和备注流程子视图项目界面还没有流程。还没有子视图。还没有组件。桌面手机平板组件此文件夹 components 中的组件会在这里一起展示。默认变量此文件夹 variables.yaml 中的变量会在这里展示。名称浅色深色消息发送停止跳到最新回复…描述要设计的应用或流程…中断并重新引导…正在查找编程智能体…没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Grok Build，然后重新查找。重新查找编程智能体都已关闭。请在智能体设置中至少开启一个。智能体设置助手已回复。助手遇到了问题。查看对话为移动应用设计一个登录界面画出新用户的引导流程设计一个结账页面及其支付步骤删除这个对话？取消删除刚刚正在启动智能体…正在加载对话…思考思考中…最低低中高超高最高极致标准快速选择模型搜索模型没有匹配结果。正在查找模型…没有已启用的模型。请在“设置 › 智能体”中启用。上下文窗口思考运行读取编辑搜索列出工具已思考已完成图层属性暂无图层未选中图层类型ID名称路径文本标签设备尺寸方向状态样式键来源嵌入插槽口面板玻璃模式点击背景变体组件图标插槽从上到下调整侧边栏宽度调整检查器宽度调整图层区域高度返回恢复询问助手在访达中显示在资源管理器中显示在文件管理器中显示复制路径",
+var textsZhHans = i18n.NewTexts("已编辑打开文件夹…保存导出 PNG…导出选中图层为 PNG…导出设计图为 PNG…打开一个文件夹，在其中的 Scenra 文件里设计应用，每个文件是一张设计图或一张流程图。在侧边栏选择一个文件，或让助手设计应用、绘制流程。文件这个文件夹中的设计和流程会出现在这里。展开设置…实际大小放大缩小适合窗口从左到右隐藏两侧面板隐藏组件虚线边框线框模式设计稿语言设计稿主题跟随应用浅色深色已保存助手新对话对话删除对话一起来设计应用描述一个应用或流程，助手会询问所需的细节，并在这个文件夹中画出它的设计和流程。待办进行中已完成受阻已跳过这个流程还没有步骤，让助手画出来吧。这张设计还是空的，让助手画出来吧。无法打开这个文件让助手修复备注关闭这个界面关闭窗口显示可点击的区域和备注流程子视图项目界面还没有流程。还没有子视图。还没有组件。桌面手机平板组件此文件夹 components 中的组件会在这里一起展示。默认变量此文件夹 variables.yaml 中的变量会在这里展示。名称浅色深色消息发送停止跳到最新添加附件添加请查看附件。回复…描述要设计的应用或流程…中断并重新引导…正在查找编程智能体…没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Grok Build，然后重新查找。重新查找编程智能体都已关闭。请在智能体设置中至少开启一个。智能体设置助手已回复。助手遇到了问题。查看对话为移动应用设计一个登录界面画出新用户的引导流程设计一个结账页面及其支付步骤删除这个对话？取消删除刚刚正在启动智能体…正在加载对话…思考思考中…最低低中高超高最高极致标准快速选择模型搜索模型没有匹配结果。正在查找模型…没有已启用的模型。请在“设置 › 智能体”中启用。上下文窗口思考运行读取编辑搜索列出工具已思考已完成图层属性暂无图层未选中图层类型ID名称路径文本标签设备尺寸方向状态样式键来源嵌入插槽口面板玻璃模式点击背景变体组件图标插槽从上到下调整侧边栏宽度调整检查器宽度调整图层区域高度返回恢复询问助手在访达中显示在资源管理器中显示在文件管理器中显示复制路径",
 	[]uint16{
 		9, 18, 6, 13, 28, 25, 119, 75, 6, 57, 6, 9, 12, 6, 6, 12,
 		12, 18, 24, 12, 15, 15, 12, 6, 6, 9, 6, 9, 6, 12, 21, 117,
 		6, 9, 9, 6, 9, 54, 51, 24, 15, 6, 18, 12, 33, 6, 9, 6,
 		6, 18, 21, 18, 6, 6, 6, 6, 63, 6, 6, 61, 6, 6, 6, 6,
-		6, 6, 12, 9, 36, 24, 30, 125, 12, 75, 15, 18, 24, 12, 39, 30,
-		42, 21, 6, 6, 6, 24, 21, 6, 12, 6, 3, 3, 3, 6, 6, 6,
-		6, 6, 12, 12, 21, 21, 71, 15, 6, 6, 6, 6, 6, 6, 6, 9,
-		9, 6, 6, 12, 15, 6, 2, 6, 6, 6, 6, 6, 6, 6, 6, 6,
-		3, 6, 6, 9, 6, 6, 6, 6, 6, 6, 6, 6, 6, 12, 21, 21,
-		24, 6, 6, 12, 18, 27, 27, 12,
+		6, 6, 12, 12, 6, 18, 9, 36, 24, 30, 125, 12, 75, 15, 18, 24,
+		12, 39, 30, 42, 21, 6, 6, 6, 24, 21, 6, 12, 6, 3, 3, 3,
+		6, 6, 6, 6, 6, 12, 12, 21, 21, 71, 15, 6, 6, 6, 6, 6,
+		6, 6, 9, 9, 6, 6, 12, 15, 6, 2, 6, 6, 6, 6, 6, 6,
+		6, 6, 6, 3, 6, 6, 9, 6, 6, 6, 6, 6, 6, 6, 6, 6,
+		12, 21, 21, 24, 6, 6, 12, 18, 27, 27, 12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -567,6 +585,24 @@ func Supply(lang string, t Translation) {
 	}
 	if t.VariablesBroken != nil {
 		s.VariablesBroken = t.VariablesBroken
+	}
+	if t.RemoveAttachment != nil {
+		s.RemoveAttachment = t.RemoveAttachment
+	}
+	if t.AttachFolder != nil {
+		s.AttachFolder = t.AttachFolder
+	}
+	if t.AttachTooLarge != nil {
+		s.AttachTooLarge = t.AttachTooLarge
+	}
+	if t.AttachTooMany != nil {
+		s.AttachTooMany = t.AttachTooMany
+	}
+	if t.AttachFailed != nil {
+		s.AttachFailed = t.AttachFailed
+	}
+	if t.PickFailed != nil {
+		s.PickFailed = t.PickFailed
 	}
 	if t.AgentFailed != nil {
 		s.AgentFailed = t.AgentFailed
@@ -1395,6 +1431,165 @@ func JumpLatest(cx *core.Scope) string { return textFor(cx, textJumpLatest) }
 
 // JumpLatest is the package's JumpLatest in the language of msgs.
 func (msgs Messages) JumpLatest() string { return msgs.text(textJumpLatest) }
+
+// AttachFiles says "Attach files"
+// in the language the app shows under cx.
+func AttachFiles(cx *core.Scope) string { return textFor(cx, textAttachFiles) }
+
+// AttachFiles is the package's AttachFiles in the language of msgs.
+func (msgs Messages) AttachFiles() string { return msgs.text(textAttachFiles) }
+
+// Attach says "Attach"
+// in the language the app shows under cx.
+//
+// The button of the file picker that attaches the files chosen.
+func Attach(cx *core.Scope) string { return textFor(cx, textAttach) }
+
+// Attach is the package's Attach in the language of msgs.
+func (msgs Messages) Attach() string { return msgs.text(textAttach) }
+
+// RemoveAttachment says "Remove {name}"
+// in the language the app shows under cx.
+func RemoveAttachment(cx *core.Scope, name string) string { return For(cx).RemoveAttachment(name) }
+
+// RemoveAttachment is the package's RemoveAttachment in the language of msgs.
+func (msgs Messages) RemoveAttachment(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveAttachment(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].RemoveAttachment; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(name)
+		case "zh-Hans":
+			return "移除 " + name
+		}
+	}
+}
+
+// AttachedOnly says "See the attached files."
+// in the language the app shows under cx.
+//
+// The text sent with attachments when the user wrote none.
+func AttachedOnly(cx *core.Scope) string { return textFor(cx, textAttachedOnly) }
+
+// AttachedOnly is the package's AttachedOnly in the language of msgs.
+func (msgs Messages) AttachedOnly() string { return msgs.text(textAttachedOnly) }
+
+// AttachFolder says "{name} is a folder. Attach the files in it instead."
+// in the language the app shows under cx.
+func AttachFolder(cx *core.Scope, name string) string { return For(cx).AttachFolder(name) }
+
+// AttachFolder is the package's AttachFolder in the language of msgs.
+func (msgs Messages) AttachFolder(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AttachFolder(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].AttachFolder; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + " is a folder. Attach the files in it instead."
+		case "zh-Hans":
+			return "“" + name + "”是文件夹，请改为添加其中的文件。"
+		}
+	}
+}
+
+// AttachTooLarge says "{name} is larger than {limit} MB, the most a file can be."
+// in the language the app shows under cx.
+func AttachTooLarge(cx *core.Scope, limit int, name string) string {
+	return For(cx).AttachTooLarge(limit, name)
+}
+
+// AttachTooLarge is the package's AttachTooLarge in the language of msgs.
+func (msgs Messages) AttachTooLarge(limit int, name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AttachTooLarge(limit, name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].AttachTooLarge; f != nil {
+			return f(limit, name)
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + " is larger than " + msgs.arg(i18n.FormatNumber("en", float64(limit))) + " MB, the most a file can be."
+		case "zh-Hans":
+			return "“" + name + "”超过 " + i18n.FormatNumber("zh-Hans", float64(limit)) + " MB，无法添加。"
+		}
+	}
+}
+
+// AttachTooMany says "A message can have at most {count} files."
+// in the language the app shows under cx.
+func AttachTooMany(cx *core.Scope, count int) string { return For(cx).AttachTooMany(count) }
+
+// AttachTooMany is the package's AttachTooMany in the language of msgs.
+func (msgs Messages) AttachTooMany(count int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AttachTooMany(count))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].AttachTooMany; f != nil {
+			return f(count)
+		}
+		switch lang {
+		case "", "en":
+			return "A message can have at most " + msgs.arg(i18n.FormatNumber("en", float64(count))) + " files."
+		case "zh-Hans":
+			return "每条消息最多添加 " + i18n.FormatNumber("zh-Hans", float64(count)) + " 个文件。"
+		}
+	}
+}
+
+// AttachFailed says "Could not attach {name}."
+// in the language the app shows under cx.
+func AttachFailed(cx *core.Scope, name string) string { return For(cx).AttachFailed(name) }
+
+// AttachFailed is the package's AttachFailed in the language of msgs.
+func (msgs Messages) AttachFailed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AttachFailed(name))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].AttachFailed; f != nil {
+			return f(name)
+		}
+		switch lang {
+		case "", "en":
+			return "Could not attach " + msgs.arg(name) + "."
+		case "zh-Hans":
+			return "无法添加“" + name + "”。"
+		}
+	}
+}
+
+// PickFailed says "Could not choose files: {error}"
+// in the language the app shows under cx.
+func PickFailed(cx *core.Scope, error_ string) string { return For(cx).PickFailed(error_) }
+
+// PickFailed is the package's PickFailed in the language of msgs.
+func (msgs Messages) PickFailed(error_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PickFailed(error_))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].PickFailed; f != nil {
+			return f(error_)
+		}
+		switch lang {
+		case "", "en":
+			return "Could not choose files: " + msgs.arg(error_)
+		case "zh-Hans":
+			return "无法选择文件：" + error_
+		}
+	}
+}
 
 // ReplyPlaceholder says "Reply…"
 // in the language the app shows under cx.

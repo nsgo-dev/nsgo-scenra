@@ -78,6 +78,25 @@ messageInput:
 send: Send
 stop: Stop
 jumpLatest: Jump to latest
+attachFiles: Attach files
+attach:
+  message: Attach
+  description: The button of the file picker that attaches the files chosen.
+removeAttachment: "Remove {name}"
+attachedOnly:
+  message: See the attached files.
+  description: The text sent with attachments when the user wrote none.
+attachFolder: "{name} is a folder. Attach the files in it instead."
+attachTooLarge:
+  message: "{name} is larger than {limit} MB, the most a file can be."
+  placeholders:
+    limit: {type: int}
+attachTooMany:
+  message: "A message can have at most {count} files."
+  placeholders:
+    count: {type: int}
+attachFailed: "Could not attach {name}."
+pickFailed: "Could not choose files: {error}"
 replyPlaceholder: Reply…
 newPlaceholder: Describe an app or a process to design…
 interruptPlaceholder: Interrupt and redirect…

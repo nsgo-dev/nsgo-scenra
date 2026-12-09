@@ -76,6 +76,15 @@ messageInput: 消息
 send: 发送
 stop: 停止
 jumpLatest: 跳到最新
+attachFiles: 添加附件
+attach: 添加
+removeAttachment: "移除 {name}"
+attachedOnly: 请查看附件。
+attachFolder: "“{name}”是文件夹，请改为添加其中的文件。"
+attachTooLarge: "“{name}”超过 {limit} MB，无法添加。"
+attachTooMany: "每条消息最多添加 {count} 个文件。"
+attachFailed: "无法添加“{name}”。"
+pickFailed: "无法选择文件：{error}"
 replyPlaceholder: 回复…
 newPlaceholder: 描述要设计的应用或流程…
 interruptPlaceholder: 中断并重新引导…

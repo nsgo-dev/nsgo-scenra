@@ -57,6 +57,9 @@ type assistant struct {
 	composer *core.Ref
 	focused  *core.Signal[bool]
 	popups   []*core.Signal[bool]
+	// drop attaches the files dropped on the assistant's card to the composer's message, which dragging says are being dragged over it; the composer sets both.
+	drop     func(uris []string)
+	dragging *core.Signal[bool]
 	// clock ticks each second while the conversation shown runs, for
 	// its timer.
 	clock *core.Signal[time.Time]
@@ -695,10 +698,14 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar, docked bool) core.Nod
 	if !docked {
 		editor := composer(cx, a, a.composer, nil, func() bool { return true })
 		bottom := core.Show{When: func() bool { return e.folder.Get() != "" }, Then: func(*core.Scope) core.Node {
-			return core.View{Style: core.Style{FlexShrink: core.NoShrink, Margin: core.Edges{Right: 12, Bottom: 12, Left: 12}, Padding: core.Edges{Top: 12, Right: 12, Bottom: 12, Left: 16},
+			card := core.View{Style: core.Style{FlexShrink: core.NoShrink, Margin: core.Edges{Right: 12, Bottom: 12, Left: 12}, Padding: core.Edges{Top: 12, Right: 12, Bottom: 12, Left: 16},
 				CornerRadius: 24, BorderWidth: 1},
-				StyleFunc: func() core.Style { return core.Style{Background: colors.Surface(), BorderColor: colors.Border()} },
-				Children:  []core.Node{editor}}
+				StyleFunc: func() core.Style {
+					return a.dropLit(cx, core.Style{Background: colors.Surface(), BorderColor: colors.Border()})
+				},
+				Children: []core.Node{editor}}
+			a.droppable(&card)
+			return card
 		}}
 		return core.View{Style: ui.FillRest, StyleFunc: ui.Filled(colors.Background), Children: []core.Node{header, body, bottom}}
 	}
@@ -715,14 +722,14 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar, docked bool) core.Nod
 			}
 			return st
 		}}
-	return core.View{TestID: "assistant", Style: core.Style{Width: core.Pct(100), MaxHeight: core.Pct(100), MinHeight: core.Pt(0), CornerRadius: 24, OutlineWidth: 1},
+	card := core.View{TestID: "assistant", Style: core.Style{Width: core.Pct(100), MaxHeight: core.Pct(100), MinHeight: core.Pt(0), CornerRadius: 24, OutlineWidth: 1},
 		StyleFunc: func() core.Style {
 			st := core.Style{Background: colors.Background(), OutlineColor: colors.Line(), MaxWidth: core.Pt(restWidth),
 				Shadows: []core.BoxShadow{ui.Shadow(0, 1, 2, 0, ui.Black(0.05)), ui.Shadow(0, 4, 16, 0, ui.Black(0.08))}}
 			if a.expanded() {
 				st.MaxWidth = core.Pt(chatWidth)
 			}
-			return st
+			return a.dropLit(cx, st)
 		},
 		OnFocusIn: func() { a.setFocused(true) }, OnFocusOut: func() { a.setFocused(false) },
 		OnMouseDown: func(core.MouseButtonEvent) { a.setFocused(true) },
@@ -731,6 +738,8 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar, docked bool) core.Nod
 			core.View{Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Edges{Top: 12, Right: 12, Bottom: 12, Left: 16}}, Children: []core.Node{editor}},
 		}}},
 	}
+	a.droppable(&card)
+	return card
 }
 
 // chatPicker names the conversation shown and, from a menu, shows or

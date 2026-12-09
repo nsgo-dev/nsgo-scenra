@@ -186,7 +186,7 @@ func turnActions(cx *core.Scope, a *assistant, id string, state *chat.Conversati
 const composerLine core.Points = 20
 
 // composer is the editor of the conversation shown, unframed, which
-// stays as another shows, keeping each one's draft. While open says, it grows to
+// stays as another shows, keeping each one's draft and attachments. While open says, it grows to
 // its lines and shows the conversation's choices under them and, above
 // it, what keeps it from working; else it is one line beside Send.
 func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open func() bool) core.Node {
@@ -195,29 +195,40 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 	colors := ui.ColorsOf(cx)
 	drafts := map[string]string{}
 	draft := core.NewSignal(cx, "")
+	attached := map[string][]attachment{}
+	files := newPending(cx, a.e.toasts)
 	shown := a.agent.GetUntracked()
 	cx.Effect(func() {
 		id := a.agent.Get()
 		cx.Untrack(func() {
-			// What was typed before a conversation showed, as the folder's
-			// first one starts, is the first one's.
-			if shown == "" && drafts[id] == "" {
+			// What was typed or attached before a conversation showed, as the
+			// folder's first one starts, is the first one's.
+			if shown == "" && drafts[id] == "" && len(attached[id]) == 0 {
 				shown = id
 				return
 			}
-			drafts[shown] = draft.Get()
+			drafts[shown], attached[shown] = draft.Get(), files.files.Get()
 			shown = id
 			draft.Set(drafts[id])
+			files.files.Set(attached[id])
 		})
 	})
 	a.draft = draft
+	// Pasted files never sent go with the editor.
 	cx.Cleanup(func() {
 		if a.draft == draft {
 			a.draft = nil
 		}
+		discard(files.files.GetUntracked())
+		for id, f := range attached {
+			if id != shown {
+				discard(f)
+			}
+		}
 	})
+	a.drop, a.dragging = files.addURIs, core.NewSignal(cx, false)
 	conv := func() *agio.Conversation { return m.Conversation(a.agent.Get()) }
-	empty := func() bool { return strings.TrimSpace(draft.Get()) == "" }
+	empty := func() bool { return strings.TrimSpace(draft.Get()) == "" && len(files.files.Get()) == 0 }
 	running := func() bool { c := conv(); return c.Running || c.Starting }
 	canSend := func() bool {
 		s := m.State()
@@ -226,19 +237,45 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 	send := func() {
 		id := a.agent.GetUntracked()
 		text := strings.TrimSpace(draft.GetUntracked())
+		sent := files.files.GetUntracked()
 		if !core.Untracked(cx, canSend) {
 			return
 		}
 		draft.Set("")
+		files.files.Set(nil)
 		if s := a.state; s != nil {
 			s.JumpToLatest()
 		}
 		a.sent()
-		m.Do(func(b agio.Backend) error { return b.Send(id, agio.Message{Text: text}) }, func(err error) {
-			// A message that was not sent returns to an empty composer.
-			if err != nil && a.agent.GetUntracked() == id && draft.GetUntracked() == "" {
-				draft.Set(text)
+		msg := agio.Message{Text: text, Files: paths(sent)}
+		if text == "" {
+			// Agio sends no message without text.
+			msg.Text = tr.AttachedOnly()
+		}
+		m.Do(func(b agio.Backend) error { return b.Send(id, msg) }, func(err error) {
+			if err == nil {
+				return
 			}
+			// A message that was not sent returns to its conversation's composer: its text unless the user wrote another since, its files before those added since.
+			restore := func(d string, f []attachment) (string, []attachment) {
+				if d == "" {
+					d = text
+				}
+				out := slices.Clone(sent)
+				for _, x := range f {
+					if !slices.ContainsFunc(out, func(y attachment) bool { return y.path == x.path }) {
+						out = append(out, x)
+					}
+				}
+				return d, out
+			}
+			if a.agent.GetUntracked() == id {
+				d, f := restore(draft.GetUntracked(), files.files.GetUntracked())
+				draft.Set(d)
+				files.files.Set(f)
+				return
+			}
+			drafts[id], attached[id] = restore(drafts[id], attached[id])
 		})
 	}
 	stop := func() {
@@ -265,6 +302,7 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 			return tr.ReplyPlaceholder()
 		},
 		OnSubmit: func(string) { send() },
+		OnPaste:  files.paste,
 		OnFocus: func() {
 			if onFocus != nil {
 				onFocus()
@@ -286,7 +324,9 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 			}
 			return st
 		}}
+	picking := a.popup(cx)
 	tools := core.View{Children: []core.Node{
+		ui.IconButton{Icon: lucide.Paperclip, Label: tr.AttachFiles(), Size: 26, Tint: colors.Muted, OnPress: func() { files.pick(picking) }, TestID: "attach-files"},
 		core.Dynamic(func(cx *core.Scope) core.Node { return choices(cx, a, a.agent.Get()) }),
 		core.View{Style: core.Style{FlexGrow: 1}},
 		contextMeter(cx, a),
@@ -316,7 +356,7 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 		}}
 	return column(8, core.Show{When: open, Then: func(cx *core.Scope) core.Node { return banner(cx, a) }},
 		core.Show{When: func() bool { return !open() && a.unseen.Get() != "" }, Then: func(cx *core.Scope) core.Node { return ended(cx, a) }},
-		row)
+		files.chips(cx), row)
 }
 
 // ended says, while the conversation hides, how the run that ended unseen
