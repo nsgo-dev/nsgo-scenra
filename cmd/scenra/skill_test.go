@@ -68,7 +68,7 @@ func TestTheAppSkillTeachesTheServer(t *testing.T) {
 		t.Fatal("the skill does not name itself scenra-app")
 	}
 	for _, w := range []string{"`" + scenraview.ServerName + "`", "`" + scenraview.ToolView + "`", "`" + scenraview.ToolLayout + "`", "`" + scenraview.ToolImage + "`", "`tab`",
-		`notes="` + scenraview.NotesOpen + `"`, `notes="` + scenraview.NotesNone + `"`, "`element=`", "`depth=`", "`" + kilnServer + "`", "`kiln://spec/<format>`"} {
+		`notes="` + scenraview.NotesOpen + `"`, `notes="` + scenraview.NotesNone + `"`, "`element=`", "`depth=`"} {
 		if !strings.Contains(skill, w) {
 			t.Errorf("the skill does not mention %s", w)
 		}
@@ -77,6 +77,19 @@ func TestTheAppSkillTeachesTheServer(t *testing.T) {
 	format, _ := os.ReadFile("resources/skills/scenra/SKILL.md")
 	if strings.Contains(string(format), scenraview.ToolView) {
 		t.Error("the format's skill names the app's tools")
+	}
+}
+
+// The format's skill teaches Kiln's command line wherever the shell has it, as the app puts it on the agents' PATH.
+func TestTheSkillTeachesKiln(t *testing.T) {
+	data, err := os.ReadFile("resources/skills/scenra/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"`command -v kiln`", "`-json`", "`kiln spec <format>`", "`kiln init -template cad`", "`kiln check -json <file>`", "`assets/models/<name>/`", "-transparent", "`kiln turntable", "`kiln sprite", "`kiln assets key`"} {
+		if !strings.Contains(string(data), w) {
+			t.Errorf("the skill does not mention %s", w)
+		}
 	}
 }
 

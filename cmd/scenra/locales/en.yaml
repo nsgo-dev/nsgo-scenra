@@ -162,9 +162,6 @@ kilnLooking: Looking for Kiln…
 kilnReady:
   message: "Using {path}"
   description: The Kiln executable the assistant makes 3D models with; path is where it is.
-kilnOutdated:
-  message: "The Kiln at {path} is too old to serve the assistant"
-  description: A Kiln was found but predates `kiln mcp`, which the assistant needs; path is where it is.
 kilnMissing: Kiln is not installed
 kilnRefresh: Look for Kiln again
 kilnInstall: Install with Go

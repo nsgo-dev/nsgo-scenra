@@ -58,7 +58,6 @@ var Parameters = map[string][]string{
 	"RevealFailed":         {"error_"},
 	"StopTabTitle":         {"folder"},
 	"KilnReady":            {"path"},
-	"KilnOutdated":         {"path"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -80,7 +79,6 @@ type Translation struct {
 	RevealFailed         func(error_ string) string
 	StopTabTitle         func(folder string) string
 	KilnReady            func(path string) string
-	KilnOutdated         func(path string) string
 }
 
 var supplied = map[string]Translation{}
@@ -425,9 +423,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.KilnReady != nil {
 		s.KilnReady = t.KilnReady
-	}
-	if t.KilnOutdated != nil {
-		s.KilnOutdated = t.KilnOutdated
 	}
 	supplied[lang] = s
 	Catalog.Add(lang)
@@ -1461,30 +1456,6 @@ func (msgs Messages) KilnReady(path string) string {
 			return "Using " + msgs.arg(path)
 		case "zh-Hans":
 			return "正在使用 " + path
-		}
-	}
-}
-
-// KilnOutdated says "The Kiln at {path} is too old to serve the assistant"
-// in the language the app shows under cx.
-//
-// A Kiln was found but predates `kiln mcp`, which the assistant needs; path is where it is.
-func KilnOutdated(cx *core.Scope, path string) string { return For(cx).KilnOutdated(path) }
-
-// KilnOutdated is the package's KilnOutdated in the language of msgs.
-func (msgs Messages) KilnOutdated(path string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.KilnOutdated(path))
-	}
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if f := supplied[lang].KilnOutdated; f != nil {
-			return f(path)
-		}
-		switch lang {
-		case "", "en":
-			return "The Kiln at " + msgs.arg(path) + " is too old to serve the assistant"
-		case "zh-Hans":
-			return path + " 处的 Kiln 版本过旧，无法供助手使用"
 		}
 	}
 }

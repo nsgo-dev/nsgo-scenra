@@ -127,6 +127,17 @@ Keep every picture a design shows in `assets/` at the top of the open folder, as
 
 Elements are named by their paths: an element's index among its siblings at each level from 0, joined by dots, so 1.0 is the first element the second top-level element holds of its design, which it names by its ID in a file of several.
 
+## 3D pictures
+
+When `command -v kiln` finds Kiln in your shell, make the 3D pictures a design needs with it, such as a product shot, a game character or prop, an icon-like render, a turntable or a sprite sheet, rather than leaving a placeholder. Run it from the open folder with `-json` on every command but `spec` and `help`: it prints one JSON document, also on failure, whose diagnostics name the file and line to fix. `kiln help <command>` lists a command's flags.
+
+1. Keep each model's sources and what kiln builds from them in `assets/models/<name>/`, such as `assets/models/mug/mug.cad.yaml`.
+2. Before writing a `*.cad.yaml`, `*.sculpt.yaml`, `*.assembly.yaml` or `*.scene.yaml`, read its reference with `kiln spec <format>`, such as `kiln spec cad`. A kiln without `spec` is older: scaffold an example with `kiln init -template cad` (or `sculpt`) into the model's folder and follow it.
+3. Check a source with `kiln check -json <file>` and fix what it reports; an older kiln checks only scenes, so there the build's diagnostics are the check.
+4. Build the model to a `.glb` with `kiln cad`, `kiln sculpt` or `kiln assemble` and `-o assets/models/<name>/<name>.glb`, make it a scene with `kiln import -json -floor=false -o assets/models/<name>/<name>.scene.yaml <the .glb>`, and render the scene into `assets/` as a transparent PNG: `kiln render -json -transparent -studio -size 1024x1024 -o assets/<name>.png <the scene>`. From the same scene, `kiln turntable -json -gif -o assets/<name>-turntable` writes `anim.gif` there, and `kiln sprite -json -o assets/<name>-sprite.png` a sprite sheet with its `.json` atlas.
+5. Read the PNG before showing it, and fix the model, `-view` or `-size` when it is cut off, too dark or not what the design needs. Show it as Pictures says, naming only files kiln reported writing.
+6. Never run `kiln assets key`, which manages the user's API keys.
+
 ## Languages
 
 By default, keep every design's interface words as messages in `locales/` at the top of the open folder, a YAML file per language named by its BCP 47 tag as NSGo's catalogs are: include the user's language and English (such as `locales/zh-Hans.yaml` and `locales/en.yaml`), or keep `locales/en.yaml` alone when the user writes in English. Each file maps keys, a letter then letters, digits and `_`, to messages, and each text names the key of its message instead of its words: `text key=signIn class="font-semibold text-primary-foreground"`. The editor shows texts in the language of its own interface, from the catalog that suits it best, else English's, as an NSGo app matches its catalogs, so an app built from the designs takes the catalogs as they are.

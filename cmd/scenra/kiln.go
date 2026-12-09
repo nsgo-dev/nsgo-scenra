@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"os"
 	"os/exec"
@@ -23,12 +22,11 @@ import (
 	"github.com/oneo-me/nsgo-scenra/cmd/scenra/locales"
 )
 
-// Kiln models and renders 3D objects without a window, and `kiln mcp` serves it to agents, so the assistant makes pictures of 3D models for designs. Only kilns serving mcp count; older ones answer `kiln help mcp` with an unknown command.
+// Kiln models and renders 3D objects without a window, a command line agents run as they run any other, so the assistant makes pictures of 3D models for designs. Any kiln that runs counts: the scenra skill teaches the commands every build has and a fallback for `kiln spec`, which older ones lack.
 const (
 	kilnURL     = "https://github.com/nsgo-dev/kiln-app"
 	kilnInstall = "go install github.com/nsgo-dev/kiln-app/apps/kiln/cmd/kiln@latest"
-	kilnServer  = "kiln"
-	// kilnProbe bounds `kiln help mcp`, which answers at once, so a kiln that hangs counts as none.
+	// kilnProbe bounds `kiln help`, which answers at once, so a kiln that hangs counts as none.
 	kilnProbe = 5 * time.Second
 )
 
@@ -44,7 +42,6 @@ type kilnStatus int
 const (
 	kilnLooking kilnStatus = iota
 	kilnReady
-	kilnOutdated
 	kilnMissing
 )
 
@@ -54,13 +51,13 @@ type kilnFound struct {
 	path   string
 }
 
-// kiln looks for a kiln serving mcp, off the UI thread, and offers it to the conversations created while the settings leave it on. Its signals change on the UI thread; offer is read on any.
+// kiln looks for a kiln that runs, off the UI thread, and offers it to the conversations created while the settings leave it on. Its signals change on the UI thread; offer, the PATH of the conversations offered it, is read on any.
 type kiln struct {
 	cx      *core.Scope
 	found   *core.Signal[kilnFound]
 	looking *core.Signal[bool]
 	on      *core.Signal[bool]
-	offer   atomic.Pointer[kilnFound]
+	offer   atomic.Pointer[string]
 	// env is the login environment whose PATH is searched, read from the login shell when nil; home holds ~/go/bin; bundled is the app's own kiln's folder.
 	env           []string
 	home, bundled string
@@ -123,13 +120,23 @@ func (k *kiln) setOn(on bool) {
 	k.publish()
 }
 
-// publish offers the kiln found while it serves mcp and the settings leave it on.
+// publish offers the kiln found while the settings leave it on.
 func (k *kiln) publish() {
 	if f := k.found.GetUntracked(); f.status == kilnReady && k.on.GetUntracked() {
-		k.offer.Store(&f)
+		path := kilnPath(filepath.Dir(f.path), k.bundled)
+		k.offer.Store(&path)
 	} else {
 		k.offer.Store(nil)
 	}
+}
+
+// kilnPath is the PATH putting dir, the found kiln's folder, where looking for kiln searched it: the app's own folder, which holds kiln alone, before the agent's PATH so it wins over a kiln of the user's as it did when looking, and the user's folders after it, so their order and what else they hold stay as the user set them.
+func kilnPath(dir, bundled string) string {
+	sep := string(filepath.ListSeparator)
+	if bundled != "" && filepath.Clean(dir) == filepath.Clean(bundled) {
+		return dir + sep + agent.InheritedPath
+	}
+	return agent.InheritedPath + sep + dir
 }
 
 // key changes when what the settings say of kiln does, so its page is built again.
@@ -159,9 +166,8 @@ func kilnDirs(bundled string, env []string, home string) []string {
 	return slices.DeleteFunc(dirs, func(d string) bool { return d == "" })
 }
 
-// findKiln is the first kiln in dirs serving mcp, else the first older one, else none.
+// findKiln is the first kiln in dirs that runs, else none.
 func findKiln(ctx context.Context, dirs, env []string) kilnFound {
-	outdated := ""
 	seen := map[string]bool{}
 	for _, dir := range dirs {
 		path := agent.LookPath("kiln", []string{"PATH=" + dir, "PATHEXT=" + agent.EnvValue(env, "PATHEXT")})
@@ -169,56 +175,44 @@ func findKiln(ctx context.Context, dirs, env []string) kilnFound {
 			continue
 		}
 		seen[path] = true
-		switch serves, ran := probeKiln(ctx, path, env); {
-		case serves:
+		if probeKiln(ctx, path, env) {
 			return kilnFound{status: kilnReady, path: path}
-		case ran && outdated == "":
-			outdated = path
 		}
-	}
-	if outdated != "" {
-		return kilnFound{status: kilnOutdated, path: outdated}
 	}
 	return kilnFound{status: kilnMissing}
 }
 
-// probeKiln runs `kiln help mcp`: serves when it succeeds, ran when kiln answered at all, as an older one does with an error.
-func probeKiln(ctx context.Context, path string, env []string) (serves, ran bool) {
+// probeKiln tells whether `kiln help`, which every kiln answers with its commands, succeeds.
+func probeKiln(ctx context.Context, path string, env []string) bool {
 	ctx, cancel := context.WithTimeout(ctx, kilnProbe)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, path, "help", "mcp")
+	cmd := exec.CommandContext(ctx, path, "help")
 	cmd.Env = env
 	cmd.WaitDelay = time.Second
-	err := cmd.Run()
-	if ctx.Err() != nil {
-		return false, false
-	}
-	var exit *exec.ExitError
-	return err == nil, err == nil || errors.As(err, &exit)
+	return cmd.Run() == nil && ctx.Err() == nil
 }
 
-// kilnBackend is the host offering kiln to each conversation created while kiln.offer has it, with kiln's folder on its PATH for the commands the server has no tool for. Agio fixes a host's servers when it starts, before kiln is found, and a conversation's when it is created, so a change applies to the conversations created after it.
+// kilnBackend is the host putting kiln's folder on the PATH of each conversation created while kiln.offer has it, so its agent runs kiln as any command. Agio reads the agents' environment once, when the host starts, before kiln is found, and fixes a conversation's when it is created, so a change applies to the conversations created after it.
 type kilnBackend struct {
 	*host.Host
 	k *kiln
 }
 
-// Create implements agio.Backend.
+// Create implements agio.Backend, leaving a PATH the conversation sets its own.
 func (b kilnBackend) Create(c agio.Create) (string, error) {
-	if f := b.k.offer.Load(); f != nil {
-		c.MCPServers = append(slices.Clone(c.MCPServers), agent.MCPServer{Name: kilnServer, Command: f.path, Args: []string{"mcp"}})
+	if path := b.k.offer.Load(); path != nil {
 		if _, ok := c.Env["PATH"]; !ok {
 			c.Env = maps.Clone(c.Env)
 			if c.Env == nil {
 				c.Env = map[string]string{}
 			}
-			c.Env["PATH"] = agent.InheritedPath + string(filepath.ListSeparator) + filepath.Dir(f.path)
+			c.Env["PATH"] = *path
 		}
 	}
 	return b.Host.Create(c)
 }
 
-// kilnSettings turns making 3D models with kiln on or off, says which kiln is used, and how to install one when none serves.
+// kilnSettings turns making 3D models with kiln on or off, says which kiln is used, and how to install one when none runs.
 func kilnSettings(cx *core.Scope, k *kiln) ui.SettingsCategory {
 	tr := locales.For(cx)
 	f := k.found.GetUntracked()
@@ -229,8 +223,6 @@ func kilnSettings(cx *core.Scope, k *kiln) ui.SettingsCategory {
 		status = tr.KilnLooking()
 	case kilnReady:
 		status = tr.KilnReady(homeRelative(f.path))
-	case kilnOutdated:
-		status = tr.KilnOutdated(homeRelative(f.path))
 	case kilnMissing:
 		status = tr.KilnMissing()
 	}
@@ -242,7 +234,7 @@ func kilnSettings(cx *core.Scope, k *kiln) ui.SettingsCategory {
 			return ui.Switch{Checked: k.on.Get, OnChange: k.setOn, Label: tr.KilnUse(), TestID: "kiln-switch"}
 		}),
 	}}}}
-	if f.status == kilnOutdated || f.status == kilnMissing {
+	if f.status == kilnMissing {
 		groups = append(groups, ui.SettingsGroup{ID: "kiln-install", Items: []ui.SettingsItem{{
 			ID: "kiln-install", Title: tr.KilnInstall(), Keywords: keywords, Stacked: true, Control: kilnCommand(cx),
 		}, {

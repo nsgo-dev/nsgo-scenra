@@ -17,10 +17,10 @@ import (
 	"github.com/oneo-me/nsgo-agio/host"
 )
 
-// Fake kilns: one serving mcp, as `kiln help mcp` succeeds, and one from before it, which answers as an unknown command.
+// Fake kilns: one that runs, as `kiln help` succeeds, one failing whatever it runs, and a file that is no program.
 const (
-	kilnServing  = "#!/bin/sh\n[ \"$1 $2\" = \"help mcp\" ] && exit 0\nexit 2\n"
-	kilnOlder    = "#!/bin/sh\necho 'kiln help: unknown command \"mcp\"' >&2\nexit 2\n"
+	kilnRuns     = "#!/bin/sh\n[ \"$1\" = help ] && exit 0\nexit 2\n"
+	kilnFails    = "#!/bin/sh\necho 'kiln: broken' >&2\nexit 1\n"
 	kilnNotAKiln = "not a program"
 )
 
@@ -55,21 +55,33 @@ func TestKilnDirsFollowTheBundleThePathAndGo(t *testing.T) {
 }
 
 func TestFindKiln(t *testing.T) {
-	serving, older, broken, empty := fakeKiln(t, kilnServing), fakeKiln(t, kilnOlder), fakeKiln(t, kilnNotAKiln), t.TempDir()
+	runs, fails, broken, empty := fakeKiln(t, kilnRuns), fakeKiln(t, kilnFails), fakeKiln(t, kilnNotAKiln), t.TempDir()
 	path := func(dir string) string { return filepath.Join(dir, "kiln") }
 	for _, c := range []struct {
 		name string
 		dirs []string
 		want kilnFound
 	}{
-		{"the bundled kiln first", []string{serving, fakeKiln(t, kilnServing)}, kilnFound{kilnReady, path(serving)}},
-		{"a serving kiln after an older one", []string{older, empty, serving}, kilnFound{kilnReady, path(serving)}},
-		{"an older kiln alone", []string{empty, older, broken}, kilnFound{kilnOutdated, path(older)}},
-		{"none", []string{empty, broken}, kilnFound{status: kilnMissing}},
+		{"the bundled kiln first", []string{runs, fakeKiln(t, kilnRuns)}, kilnFound{kilnReady, path(runs)}},
+		{"a kiln that runs after others", []string{fails, empty, broken, runs}, kilnFound{kilnReady, path(runs)}},
+		{"none", []string{empty, fails, broken}, kilnFound{status: kilnMissing}},
 	} {
 		if got := findKiln(context.Background(), c.dirs, nil); got != c.want {
 			t.Errorf("%s: found %+v, want %+v", c.name, got, c.want)
 		}
+	}
+}
+
+func TestKilnPathFollowsWhereKilnWasFound(t *testing.T) {
+	sep := string(filepath.ListSeparator)
+	if got, want := kilnPath("/app/bin", "/app/bin"), "/app/bin"+sep+agent.InheritedPath; got != want {
+		t.Errorf("the bundled kiln's PATH = %q, want %q", got, want)
+	}
+	if got, want := kilnPath("/home/go/bin", "/app/bin"), agent.InheritedPath+sep+"/home/go/bin"; got != want {
+		t.Errorf("the user's kiln's PATH = %q, want %q", got, want)
+	}
+	if got, want := kilnPath("/home/go/bin", ""), agent.InheritedPath+sep+"/home/go/bin"; got != want {
+		t.Errorf("PATH without a bundle = %q, want %q", got, want)
 	}
 }
 
@@ -111,58 +123,47 @@ func kept(t *testing.T, app *nsgotest.App, path string) {
 	app.WaitUntil(10*time.Second, func() bool { v, _ := app.Storage().GetItem(keyKilnPath); return v == path })
 }
 
-// offeredKiln sends a message in a new folder's conversation and returns the kiln server its agent was offered, and its PATH.
-func offeredKiln(t *testing.T, app *nsgotest.App, d *recording) (*agent.MCPServer, string) {
+// offeredPath sends a message in a new folder's conversation and returns the PATH its agent was given, "" for its own.
+func offeredPath(t *testing.T, app *nsgotest.App, d *recording) string {
 	t.Helper()
 	shown.openFolder(folder(t, "alpha"))
 	send(app, "Draw a 3D mug")
 	var o agent.StartOptions
 	app.WaitUntil(5*time.Second, func() bool { var ok bool; o, ok = d.started(); return ok })
-	i := slices.IndexFunc(o.MCPServers, func(m agent.MCPServer) bool { return m.Name == kilnServer })
-	if i < 0 {
-		return nil, o.Env["PATH"]
-	}
-	return &o.MCPServers[i], o.Env["PATH"]
+	return o.Env["PATH"]
 }
 
 func TestTheAssistantIsOfferedTheKilnFound(t *testing.T) {
-	dir := fakeKiln(t, kilnServing)
+	dir := fakeKiln(t, kilnRuns)
 	d := &recording{scripted: &scripted{}}
 	app := kilnApp(t, dir, d)
 	kept(t, app, filepath.Join(dir, "kiln"))
-	server, path := offeredKiln(t, app, d)
-	if server == nil {
-		t.Fatal("the agent was not offered kiln")
-	}
-	if server.Command != filepath.Join(dir, "kiln") || !slices.Equal(server.Args, []string{"mcp"}) {
-		t.Fatalf("kiln server = %+v", *server)
-	}
-	if path != agent.InheritedPath+string(filepath.ListSeparator)+dir {
+	if path := offeredPath(t, app, d); path != agent.InheritedPath+string(filepath.ListSeparator)+dir {
 		t.Fatalf("PATH = %q, want kiln's folder after the agent's", path)
 	}
 }
 
 func TestTheAssistantIsNotOfferedKilnTurnedOff(t *testing.T) {
 	d := &recording{scripted: &scripted{}}
-	dir := fakeKiln(t, kilnServing)
+	dir := fakeKiln(t, kilnRuns)
 	app := kilnApp(t, dir, d, nsgotest.Storage(map[string]string{keyKiln: "off"}))
 	kept(t, app, filepath.Join(dir, "kiln"))
-	if server, path := offeredKiln(t, app, d); server != nil || path != "" {
-		t.Fatalf("kiln turned off was offered: %+v, PATH %q", server, path)
+	if path := offeredPath(t, app, d); path != "" {
+		t.Fatalf("kiln turned off was offered: PATH %q", path)
 	}
 }
 
-func TestTheAssistantIsNotOfferedAnOlderKiln(t *testing.T) {
+func TestTheAssistantIsNotOfferedAKilnThatFails(t *testing.T) {
 	d := &recording{scripted: &scripted{}}
-	app := kilnApp(t, fakeKiln(t, kilnOlder), d, nsgotest.Storage(map[string]string{keyKilnPath: "/gone/kiln"}))
+	app := kilnApp(t, fakeKiln(t, kilnFails), d, nsgotest.Storage(map[string]string{keyKilnPath: "/gone/kiln"}))
 	kept(t, app, "")
-	if server, _ := offeredKiln(t, app, d); server != nil {
-		t.Fatalf("an older kiln was offered: %+v", server)
+	if path := offeredPath(t, app, d); path != "" {
+		t.Fatalf("a failing kiln was offered: PATH %q", path)
 	}
 }
 
 func TestSettingsTurnKilnOff(t *testing.T) {
-	dir := fakeKiln(t, kilnServing)
+	dir := fakeKiln(t, kilnRuns)
 	d := &recording{scripted: &scripted{}}
 	app := kilnApp(t, dir, d)
 	app.Press("id:open-settings")
@@ -183,34 +184,36 @@ func TestSettingsTurnKilnOff(t *testing.T) {
 	app.Press("id:kiln-switch")
 	app.Key("escape")
 	app.WaitUntil(time.Second, func() bool { return len(app.Query("id:settings")) == 0 })
-	if server, _ := offeredKiln(t, app, d); server != nil {
-		t.Fatalf("kiln turned off was offered: %+v", server)
+	if path := offeredPath(t, app, d); path != "" {
+		t.Fatalf("kiln turned off was offered: PATH %q", path)
 	}
 }
 
 func TestSettingsTellHowToInstallKiln(t *testing.T) {
-	for _, c := range []struct{ language, older, missing string }{
-		{"en", "The Kiln at %s is too old to serve the assistant", "Kiln is not installed"},
-		{"zh-Hans", "%s 处的 Kiln 版本过旧，无法供助手使用", "未安装 Kiln"},
+	for _, c := range []struct{ language, missing, using string }{
+		{"en", "Kiln is not installed", "Using %s"},
+		{"zh-Hans", "未安装 Kiln", "正在使用 %s"},
 	} {
 		t.Run(c.language, func(t *testing.T) {
-			older := fakeKiln(t, kilnOlder)
-			app := kilnApp(t, older, &recording{scripted: &scripted{}}, nsgotest.Storage(map[string]string{keyLanguage: c.language}))
+			dir := fakeKiln(t, kilnFails)
+			app := kilnApp(t, dir, &recording{scripted: &scripted{}}, nsgotest.Storage(map[string]string{keyLanguage: c.language}))
 			app.Press("id:open-settings")
 			app.WaitFor("id:settings", time.Second)
 			app.Press("id:settings-nav-models")
-			app.WaitFor(`id:settings-models-kiln >> text:"`+strings.Replace(c.older, "%s", homeRelative(filepath.Join(older, "kiln")), 1)+`"`, 10*time.Second)
+			app.WaitFor("id:settings-models-kiln >> text:"+c.missing, 10*time.Second)
 			app.WaitFor("id:settings-models-kiln-install >> text:"+kilnInstall, time.Second)
 			app.WaitFor("id:settings-models-kiln-source >> id:kiln-source", time.Second)
 			app.Press("id:kiln-copy")
 			if app.Clipboard != kilnInstall {
 				t.Fatalf("clipboard = %q", app.Clipboard)
 			}
-			// Looking again after the old kiln went finds none.
-			os.Remove(filepath.Join(older, "kiln"))
+			// Looking again after installing one finds it.
+			if err := os.WriteFile(filepath.Join(dir, "kiln"), []byte(kilnRuns), 0o755); err != nil {
+				t.Fatal(err)
+			}
 			app.Press("id:kiln-refresh")
-			app.WaitFor("id:settings-models-kiln >> text:"+c.missing, 5*time.Second)
-			app.WaitFor("id:settings-models-kiln-install", time.Second)
+			app.WaitFor(`id:settings-models-kiln >> text:"`+strings.Replace(c.using, "%s", homeRelative(filepath.Join(dir, "kiln")), 1)+`"`, 5*time.Second)
+			app.WaitUntil(time.Second, func() bool { return len(app.Query("id:settings-models-kiln-install")) == 0 })
 		})
 	}
 }

@@ -16,7 +16,7 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 | `scenraview/showcase.go`, `cover.go`, `preview.go`, `thumbnail.go` | Read-only drawings: components together, a project drawn small, previews and thumbnails. |
 | `scenraview/locales/` | The views' messages. |
 | `cmd/scenra/` | The app: window, tabs, Home tab, menu, settings, agents and the Kiln offered to them, statistics, the website's demo build, QuickLook extensions and its own `locales/`. |
-| `cmd/scenra/resources/skills/` | `scenra`, teaching agents the format anywhere, and `scenra-app`, teaching them the app's server and Kiln's. |
+| `cmd/scenra/resources/skills/` | `scenra`, teaching agents the format and Kiln's command line anywhere, and `scenra-app`, teaching them the app's server. |
 | `tools/kiln.sh` | Builds the Kiln a release bundles for one target, at the kiln-app commit it pins, with Kiln's license and notices. |
 | `tools/iconsgen/` | Generates the Lucide icon names `flowfile` accepts and the map `scenraview` draws them from. |
 | `website/` | The official static site in English and Simplified Chinese, deployed to GitHub Pages at scenra.nsgo.dev. |
@@ -35,7 +35,7 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 - The skills ship as resources, not embedded, so agents read them from the app's package. The format's skill names no tool, so it serves agents editing files anywhere.
 - User-visible words live in `locales/`, in both languages.
 - Statistics never carry document content, messages or paths, and `nsgo dev` builds and test binaries send none.
-- 3D models come from [Kiln](https://github.com/nsgo-dev/kiln-app)'s own MCP server, which the app finds and offers to agents, never from `scenraview`, so pictures stay files of `assets/` whatever made them.
+- 3D models come from [Kiln](https://github.com/nsgo-dev/kiln-app)'s command line, which agents run as any command once the app puts it on their PATH, never from `scenraview`, so pictures stay files of `assets/` whatever made them.
 
 ## Core flows
 

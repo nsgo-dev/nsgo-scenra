@@ -108,7 +108,6 @@ kilnSection: 3D 模型
 kilnUse: 允许助手制作 3D 模型
 kilnLooking: 正在查找 Kiln…
 kilnReady: "正在使用 {path}"
-kilnOutdated: "{path} 处的 Kiln 版本过旧，无法供助手使用"
 kilnMissing: 未安装 Kiln
 kilnRefresh: 重新查找 Kiln
 kilnInstall: 用 Go 安装
