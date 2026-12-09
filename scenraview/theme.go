@@ -1,6 +1,7 @@
 package scenraview
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -78,11 +79,24 @@ func themeOf(vars *flowfile.Variables, modes []string) *core.Theme {
 			t.Radius = core.Points(px)
 		}
 	}
-	if s, ok := t.Tokens["font-sans"]; ok {
+	fonts := map[string]string{}
+	if s, ok := t.Tokens["font-sans"]; ok && s != "" {
 		t.Sans = s
+		fonts["sans"] = s
 	}
-	if m, ok := t.Tokens["font-mono"]; ok {
+	if s, ok := t.Tokens["font-serif"]; ok && s != "" {
+		fonts["serif"] = s
+	}
+	if m, ok := t.Tokens["font-mono"]; ok && m != "" {
 		t.Mono = m
+		fonts["mono"] = m
+	}
+	if len(fonts) > 0 {
+		if data, err := json.Marshal(map[string]any{"fontFamily": fonts}); err == nil {
+			if tw, err := core.ParseTailwind(data); err == nil {
+				t.Tailwind = tw
+			}
+		}
 	}
 	themes.m[key] = t
 	return t

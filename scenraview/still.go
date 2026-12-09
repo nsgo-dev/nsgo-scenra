@@ -83,7 +83,10 @@ func (s Still) Render(cx *core.Scope) core.Node {
 		}
 		go func() {
 			_, parts, pics, _, docs, _ := t.scan(root, nil)
-			cx.Post(func() { read.Set(project{parts, pics, docs, true}) })
+			cx.Post(func() {
+				registerFonts(cx, pics)
+				read.Set(project{parts, pics, docs, true})
+			})
 		}()
 	}
 	// measured are the sizes the designs as large as they lay out laid

@@ -1,6 +1,7 @@
 package scenraview
 
 import (
+	"crypto/sha256"
 	"io/fs"
 	"maps"
 	"os"
@@ -99,6 +100,7 @@ type scanned struct {
 	part   flowfile.Part
 	file   *flowfile.File
 	data   []byte
+	hash   [32]byte
 	width  int
 	height int
 	msgs   flowfile.Messages
@@ -139,6 +141,7 @@ type asset struct {
 	stamp  stamp
 	lent   []stamp
 	data   []byte
+	hash   [32]byte
 	width  int
 	height int
 	msgs   flowfile.Messages
@@ -371,9 +374,9 @@ func (s scanner) read(p string, parse func(c *scanned)) scanned {
 }
 
 // asset reads the file at p, at rel in its project, when it is one
-// designs draw from, and says whether the project has it: a picture of
-// its assets folder, too large for none, a catalog of its locales
-// folder or its variables.
+// designs draw from, and says whether the project has it: a picture or
+// font of its assets folder, too large for none, a catalog of its
+// locales folder or its variables.
 func (s scanner) asset(p, rel string) (asset, bool) {
 	switch {
 	case flowfile.IsAsset(rel):
@@ -384,6 +387,16 @@ func (s scanner) asset(p, rel string) (asset, bool) {
 			}
 		})
 		return asset{stamp: c.stamp, data: c.data, width: c.width, height: c.height}, len(c.data) > 0
+	case flowfile.IsFont(rel):
+		c := s.read(p, func(c *scanned) {
+			if c.stamp.size > 0 && c.stamp.size <= assetLimit {
+				c.data, _ = s.readFile(p)
+				if len(c.data) > 0 {
+					c.hash = sha256.Sum256(c.data)
+				}
+			}
+		})
+		return asset{stamp: c.stamp, data: c.data, hash: c.hash}, len(c.data) > 0
 	case flowfile.IsLocale(rel):
 		c := s.read(p, func(c *scanned) {
 			if data, err := s.readFile(p); err != nil {
@@ -627,7 +640,7 @@ func (s scanner) inheritAssets(dir string, pics assets) {
 			return nil
 		}
 		rel, ok := s.rel(dir, p)
-		if !ok || !flowfile.IsAsset(rel) {
+		if !ok || (!flowfile.IsAsset(rel) && !flowfile.IsFont(rel)) {
 			return nil
 		}
 		if _, taken := pics[rel]; taken {
@@ -666,6 +679,7 @@ func (e *Editor) scannedFiles(dir, sub, root string, files []entry, nested []str
 	// files.
 	first = first || root != e.root.GetUntracked()
 	before := e.files.GetUntracked()
+	registerFonts(e.cx, pics)
 	e.cx.Batch(func() {
 		e.root.Set(root)
 		e.files.Set(files)

@@ -29,7 +29,7 @@ func TestTheSkillTeachesTheWholeFormat(t *testing.T) {
 			words = append(words, a+`="…"`)
 		}
 	}
-	words = append(words, "`"+string(flowfile.Component)+"`", "`"+flowfile.ComponentsDir+"/`", "`flows/`", "`views/`", "`"+flowfile.AssetsDir+"/`")
+	words = append(words, "`"+string(flowfile.Component)+"`", "`"+flowfile.ComponentsDir+"/`", "`flows/`", "`views/`", "`"+flowfile.AssetsDir+"/`", "`"+flowfile.FontsDir+"/`")
 	words = append(words, "name=", "<a>/<b>=", "`width=fill`", "`preview=`", `backdrop="…"`, "`>`", "`variant <id>`", "`variant=`", "`state=`", "`in=\"<file>#<outlet>\"`", "`design device=desktop class=", `\"`)
 	words = append(words, "`"+flowfile.VariablesFile+"`", "`modes:`", "`design mode=tea`", "`shades(color)`", "`color-mix()`", "`calc()`", "`var(--name)`", "`light`", "`dark`", "`default`")
 	words = append(words, flowfile.States...)

@@ -424,9 +424,30 @@ func TestImagesNameThePicturesOfTheAssetsFolder(t *testing.T) {
 			t.Errorf("AssetPath(%q) = %q, want %q", src, got, want)
 		}
 	}
-	for p, want := range map[string]bool{"assets/a.png": true, "assets/b/c.JPG": true, "assets/a.mp4": false, "a/assets/a.png": false, "assets/../a.png": false} {
+	for p, want := range map[string]bool{
+		"assets/a.png":           true,
+		"assets/b/c.JPG":         true,
+		"assets/a.mp4":           false,
+		"assets/fonts/serif.ttf": false,
+		"a/assets/a.png":         false,
+		"assets/../a.png":        false,
+	} {
 		if IsAsset(p) != want {
 			t.Errorf("IsAsset(%q) is %v", p, !want)
+		}
+	}
+	for p, want := range map[string]bool{
+		"assets/fonts/serif.ttf":     true,
+		"assets/fonts/Gothic.OTF":    true,
+		"assets/fonts/sub/serif.otf": true,
+		"assets/serif.ttf":           false,
+		"assets/fonts/readme.txt":    false,
+		"assets/fonts/icon.png":      false,
+		"assets/fonts/../serif.ttf":  false,
+		"a/assets/fonts/serif.ttf":   false,
+	} {
+		if IsFont(p) != want {
+			t.Errorf("IsFont(%q) is %v", p, !want)
 		}
 	}
 	els, _ := ParseUI("image \"a\" src=assets/a.png\nbox\n  use card pic.src=assets/b.png\n  image \"a\" src=assets/a.png\nend\n")

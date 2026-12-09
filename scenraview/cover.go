@@ -40,7 +40,10 @@ func (c Cover) Render(cx *core.Scope) core.Node {
 		}
 		entries, parts, pics, _, _, _ := tree{bound: c.Folder}.scan(root, nil)
 		if f, ok := coverFile(root, c.File, entries); ok {
-			cx.Post(func() { read.Set(project{f, parts, pics}) })
+			cx.Post(func() {
+				registerFonts(cx, pics)
+				read.Set(project{f, parts, pics})
+			})
 		}
 	}()
 	same := func(a, b core.Size) bool { return a == b }
