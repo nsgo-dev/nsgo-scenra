@@ -22,7 +22,7 @@ hideOutlines: 隐藏组件虚线边框
 wireframe: 线框模式
 designLanguage: 设计稿语言
 designTheme: 设计稿主题
-followApp: 跟随软件
+followApp: 跟随应用
 themeLight: 浅色
 themeDark: 深色
 diagramLabel: "包含 {nodes, number} 个节点和 {edges, number} 条连线的流程图。"

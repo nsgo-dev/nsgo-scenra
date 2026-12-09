@@ -137,6 +137,45 @@ func TestSettingsAbout(t *testing.T) {
 	}
 }
 
+// TestSettingsAutomaticUpdates turns the automatic checks off and on, saying when the last one ran, and shows no such switch where the app does not update itself.
+func TestSettingsAutomaticUpdates(t *testing.T) {
+	checked := time.Date(2026, 1, 5, 13, 7, 0, 0, time.Local)
+	app := startApp(t, nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterSelf, AutomaticChecks: true, LastCheck: checked}))
+	app.Press("id:open-settings")
+	app.WaitFor("id:settings", time.Second)
+	app.Press("id:settings-nav-about")
+	app.WaitFor("id:auto-check-updates", time.Second)
+	app.WaitFor("id:settings >> text:Last checked Jan 5, 2026, 1:07 PM", time.Second)
+	if !app.Find("id:auto-check-updates").Props.Checked {
+		t.Fatal("automatic checks show off")
+	}
+	app.Press("id:auto-check-updates")
+	app.WaitUntil(time.Second, func() bool { return !app.Find("id:auto-check-updates").Props.Checked })
+	app.Press("id:auto-check-updates")
+	app.WaitUntil(time.Second, func() bool { return app.Find("id:auto-check-updates").Props.Checked })
+
+	dev := startApp(t, nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterDevelopment}))
+	dev.Press("id:open-settings")
+	dev.WaitFor("id:settings", time.Second)
+	dev.Press("id:settings-nav-about")
+	dev.WaitFor("id:about-version", time.Second)
+	if len(dev.Query("id:auto-check-updates")) > 0 {
+		t.Fatal("a development build offers automatic checks")
+	}
+}
+
+// TestSettingsSearchInChinese finds the settings by Chinese words their titles do not hold.
+func TestSettingsSearchInChinese(t *testing.T) {
+	app := startApp(t, nsgotest.Storage(map[string]string{keyLanguage: "zh-Hans"}))
+	app.Press("id:open-settings")
+	app.WaitFor("id:settings", time.Second)
+	for word, row := range map[string]string{"外观": "settings-general-theme", "隐私": "settings-stats-send", "密钥": "settings-naming-apiKey", "升级": "settings-about-version"} {
+		app.Clear("id:settings-search")
+		app.Type("id:settings-search", word)
+		app.WaitFor("id:"+row, time.Second)
+	}
+}
+
 func TestSettingsTurnOffTheStatistics(t *testing.T) {
 	app := startApp(t)
 	app.Press("id:open-settings")

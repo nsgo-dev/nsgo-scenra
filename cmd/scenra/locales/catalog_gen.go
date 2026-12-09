@@ -51,6 +51,9 @@ var Parameters = map[string][]string{
 	"NamingFailed":       {"error_"},
 	"VersionDevelopment": {"version"},
 	"VersionValue":       {"version"},
+	"NamingKeyUnsafe":    {"error_"},
+	"NamingTested":       {"title"},
+	"LastChecked":        {"time_"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -65,6 +68,9 @@ type Translation struct {
 	NamingFailed       func(error_ string) string
 	VersionDevelopment func(version string) string
 	VersionValue       func(version string) string
+	NamingKeyUnsafe    func(error_ string) string
+	NamingTested       func(title string) string
+	LastChecked        func(time_ string) string
 }
 
 var supplied = map[string]Translation{}
@@ -130,6 +136,23 @@ const (
 	textAccountsSection
 	textUsageLimits
 	textAccountsEmpty
+	textNamingTestTitle
+	textNamingTestDetail
+	textNamingTest
+	textNamingTesting
+	textAutoCheckUpdates
+	textAutoDownloadUpdates
+	textNeverChecked
+	textLanguageKeywords
+	textThemeKeywords
+	textStatsKeywords
+	textNamingKeywords
+	textUpdateKeywords
+	textWebsiteKeywords
+	textReleaseKeywords
+	textSourceKeywords
+	textIssueKeywords
+	textLicenseKeywords
 	numTexts
 )
 
@@ -195,24 +218,43 @@ var keyOfText = [numTexts]string{
 	"accountsSection",
 	"usageLimits",
 	"accountsEmpty",
+	"namingTestTitle",
+	"namingTestDetail",
+	"namingTest",
+	"namingTesting",
+	"autoCheckUpdates",
+	"autoDownloadUpdates",
+	"neverChecked",
+	"languageKeywords",
+	"themeKeywords",
+	"statsKeywords",
+	"namingKeywords",
+	"updateKeywords",
+	"websiteKeywords",
+	"releaseKeywords",
+	"sourceKeywords",
+	"issueKeywords",
+	"licenseKeywords",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("ScenraFileEditViewUndo ChangeRedo ChangeHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsNo usage limits have been read yet. They show here once an agent you are signed in to reports them.",
+var textsEn = i18n.NewTexts("ScenraFileEditViewUndo ChangeRedo ChangeHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsNo usage limits have been read yet. They show here once an agent you are signed in to reports them.Test the modelAsks the model to title a sample message.TestTesting…Check for updates automaticallyDownload updates automaticallyNot checked yetlocalecolor modeusage analytics telemetry datarename key endpointupgrade automatic downloadhomepage sitewhat's new historycode repositoryreport problem supportopen source legal",
 	[]uint16{
 		6, 4, 4, 4, 11, 11, 4, 6, 71, 18, 12, 14, 14, 9, 12, 25,
 		41, 20, 9, 4, 8, 7, 8, 13, 5, 13, 5, 4, 7, 19, 131, 8,
 		7, 26, 5, 14, 16, 13, 3, 3, 6, 4, 3, 10, 21, 112, 5, 7,
-		7, 11, 15, 11, 15, 23, 13, 20, 8, 12, 99,
+		7, 11, 15, 11, 15, 23, 13, 20, 8, 12, 99, 14, 41, 4, 10, 31,
+		30, 15, 6, 10, 30, 19, 26, 13, 18, 15, 22, 17,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Scenra文件编辑显示撤销更改重做更改首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制尚未读取到用量限制。登录智能体的账户后，会显示在这里。",
+var textsZhHans = i18n.NewTexts("Scenra文件编辑显示撤销更改重做更改首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制尚未读取到用量限制。登录智能体的账户后，会显示在这里。测试模型让模型为一条示例消息命名。测试正在测试…自动检查更新自动下载更新尚未检查语言 界面语言 中文 英文 区域主题 外观 深色 浅色 暗色 亮色 夜间 模式 颜色统计 隐私 数据 使用情况 遥测 分析对话 标题 命名 重命名 模型 密钥 接口版本 更新 升级 自动 下载 检查更新官网 网站 主页更新日志 发布 版本说明 新功能源代码 源码 代码 仓库 开源反馈 问题 错误 报告 建议 支持许可证 许可 协议 开源 版权",
 	[]uint16{
 		6, 6, 6, 6, 12, 12, 6, 6, 82, 18, 18, 18, 21, 12, 15, 21,
 		36, 15, 15, 9, 6, 6, 6, 12, 6, 12, 6, 6, 12, 12, 113, 8,
 		7, 21, 6, 18, 12, 12, 6, 3, 3, 3, 6, 6, 18, 103, 6, 6,
-		6, 9, 12, 13, 18, 30, 12, 12, 6, 12, 81,
+		6, 9, 12, 13, 18, 30, 12, 12, 6, 12, 81, 12, 39, 6, 15, 18,
+		18, 12, 40, 62, 47, 51, 47, 20, 42, 37, 41, 37,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -296,6 +338,15 @@ func Supply(lang string, t Translation) {
 	}
 	if t.VersionValue != nil {
 		s.VersionValue = t.VersionValue
+	}
+	if t.NamingKeyUnsafe != nil {
+		s.NamingKeyUnsafe = t.NamingKeyUnsafe
+	}
+	if t.NamingTested != nil {
+		s.NamingTested = t.NamingTested
+	}
+	if t.LastChecked != nil {
+		s.LastChecked = t.LastChecked
 	}
 	supplied[lang] = s
 	Catalog.Add(lang)
@@ -876,3 +927,214 @@ func AccountsEmpty(cx *core.Scope) string { return textFor(cx, textAccountsEmpty
 
 // AccountsEmpty is the package's AccountsEmpty in the language of msgs.
 func (msgs Messages) AccountsEmpty() string { return msgs.text(textAccountsEmpty) }
+
+// NamingKeyUnsafe says "Can't keep the API key in the system's secure store: {error}"
+// in the language the app shows under cx.
+//
+// Why the API key could not be saved in the keychain or the platform's secure store; error is the store's message.
+func NamingKeyUnsafe(cx *core.Scope, error_ string) string { return For(cx).NamingKeyUnsafe(error_) }
+
+// NamingKeyUnsafe is the package's NamingKeyUnsafe in the language of msgs.
+func (msgs Messages) NamingKeyUnsafe(error_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NamingKeyUnsafe(error_))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].NamingKeyUnsafe; f != nil {
+			return f(error_)
+		}
+		switch lang {
+		case "", "en":
+			return "Can't keep the API key in the system's secure store: " + msgs.arg(error_)
+		case "zh-Hans":
+			return "无法将 API Key 存入系统的安全存储：" + error_
+		}
+	}
+}
+
+// NamingTestTitle says "Test the model"
+// in the language the app shows under cx.
+func NamingTestTitle(cx *core.Scope) string { return textFor(cx, textNamingTestTitle) }
+
+// NamingTestTitle is the package's NamingTestTitle in the language of msgs.
+func (msgs Messages) NamingTestTitle() string { return msgs.text(textNamingTestTitle) }
+
+// NamingTestDetail says "Asks the model to title a sample message."
+// in the language the app shows under cx.
+func NamingTestDetail(cx *core.Scope) string { return textFor(cx, textNamingTestDetail) }
+
+// NamingTestDetail is the package's NamingTestDetail in the language of msgs.
+func (msgs Messages) NamingTestDetail() string { return msgs.text(textNamingTestDetail) }
+
+// NamingTest says "Test"
+// in the language the app shows under cx.
+func NamingTest(cx *core.Scope) string { return textFor(cx, textNamingTest) }
+
+// NamingTest is the package's NamingTest in the language of msgs.
+func (msgs Messages) NamingTest() string { return msgs.text(textNamingTest) }
+
+// NamingTesting says "Testing…"
+// in the language the app shows under cx.
+func NamingTesting(cx *core.Scope) string { return textFor(cx, textNamingTesting) }
+
+// NamingTesting is the package's NamingTesting in the language of msgs.
+func (msgs Messages) NamingTesting() string { return msgs.text(textNamingTesting) }
+
+// NamingTested says "Works: “{title}”"
+// in the language the app shows under cx.
+//
+// The test of the naming model succeeded; title is the title it gave a sample message.
+func NamingTested(cx *core.Scope, title string) string { return For(cx).NamingTested(title) }
+
+// NamingTested is the package's NamingTested in the language of msgs.
+func (msgs Messages) NamingTested(title string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NamingTested(title))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].NamingTested; f != nil {
+			return f(title)
+		}
+		switch lang {
+		case "", "en":
+			return "Works: “" + msgs.arg(title) + "”"
+		case "zh-Hans":
+			return "可用：“" + title + "”"
+		}
+	}
+}
+
+// AutoCheckUpdates says "Check for updates automatically"
+// in the language the app shows under cx.
+func AutoCheckUpdates(cx *core.Scope) string { return textFor(cx, textAutoCheckUpdates) }
+
+// AutoCheckUpdates is the package's AutoCheckUpdates in the language of msgs.
+func (msgs Messages) AutoCheckUpdates() string { return msgs.text(textAutoCheckUpdates) }
+
+// AutoDownloadUpdates says "Download updates automatically"
+// in the language the app shows under cx.
+func AutoDownloadUpdates(cx *core.Scope) string { return textFor(cx, textAutoDownloadUpdates) }
+
+// AutoDownloadUpdates is the package's AutoDownloadUpdates in the language of msgs.
+func (msgs Messages) AutoDownloadUpdates() string { return msgs.text(textAutoDownloadUpdates) }
+
+// LastChecked says "Last checked {time}"
+// in the language the app shows under cx.
+//
+// When the app last checked for updates; time is a date and time.
+func LastChecked(cx *core.Scope, time_ string) string { return For(cx).LastChecked(time_) }
+
+// LastChecked is the package's LastChecked in the language of msgs.
+func (msgs Messages) LastChecked(time_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LastChecked(time_))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].LastChecked; f != nil {
+			return f(time_)
+		}
+		switch lang {
+		case "", "en":
+			return "Last checked " + msgs.arg(time_)
+		case "zh-Hans":
+			return "上次检查：" + time_
+		}
+	}
+}
+
+// NeverChecked says "Not checked yet"
+// in the language the app shows under cx.
+func NeverChecked(cx *core.Scope) string { return textFor(cx, textNeverChecked) }
+
+// NeverChecked is the package's NeverChecked in the language of msgs.
+func (msgs Messages) NeverChecked() string { return msgs.text(textNeverChecked) }
+
+// LanguageKeywords says "locale"
+// in the language the app shows under cx.
+//
+// Words, separated by spaces, that also find the language setting when searching the settings.
+func LanguageKeywords(cx *core.Scope) string { return textFor(cx, textLanguageKeywords) }
+
+// LanguageKeywords is the package's LanguageKeywords in the language of msgs.
+func (msgs Messages) LanguageKeywords() string { return msgs.text(textLanguageKeywords) }
+
+// ThemeKeywords says "color mode"
+// in the language the app shows under cx.
+//
+// Words, separated by spaces, that also find the theme setting when searching the settings.
+func ThemeKeywords(cx *core.Scope) string { return textFor(cx, textThemeKeywords) }
+
+// ThemeKeywords is the package's ThemeKeywords in the language of msgs.
+func (msgs Messages) ThemeKeywords() string { return msgs.text(textThemeKeywords) }
+
+// StatsKeywords says "usage analytics telemetry data"
+// in the language the app shows under cx.
+//
+// Words, separated by spaces, that also find the statistics setting when searching the settings.
+func StatsKeywords(cx *core.Scope) string { return textFor(cx, textStatsKeywords) }
+
+// StatsKeywords is the package's StatsKeywords in the language of msgs.
+func (msgs Messages) StatsKeywords() string { return msgs.text(textStatsKeywords) }
+
+// NamingKeywords says "rename key endpoint"
+// in the language the app shows under cx.
+//
+// Words, separated by spaces, that also find the conversation title settings when searching the settings.
+func NamingKeywords(cx *core.Scope) string { return textFor(cx, textNamingKeywords) }
+
+// NamingKeywords is the package's NamingKeywords in the language of msgs.
+func (msgs Messages) NamingKeywords() string { return msgs.text(textNamingKeywords) }
+
+// UpdateKeywords says "upgrade automatic download"
+// in the language the app shows under cx.
+//
+// Words, separated by spaces, that also find the version and update settings when searching the settings.
+func UpdateKeywords(cx *core.Scope) string { return textFor(cx, textUpdateKeywords) }
+
+// UpdateKeywords is the package's UpdateKeywords in the language of msgs.
+func (msgs Messages) UpdateKeywords() string { return msgs.text(textUpdateKeywords) }
+
+// WebsiteKeywords says "homepage site"
+// in the language the app shows under cx.
+//
+// Words, separated by spaces, that also find the website link when searching the settings.
+func WebsiteKeywords(cx *core.Scope) string { return textFor(cx, textWebsiteKeywords) }
+
+// WebsiteKeywords is the package's WebsiteKeywords in the language of msgs.
+func (msgs Messages) WebsiteKeywords() string { return msgs.text(textWebsiteKeywords) }
+
+// ReleaseKeywords says "what's new history"
+// in the language the app shows under cx.
+//
+// Words, separated by spaces, that also find the release notes link when searching the settings.
+func ReleaseKeywords(cx *core.Scope) string { return textFor(cx, textReleaseKeywords) }
+
+// ReleaseKeywords is the package's ReleaseKeywords in the language of msgs.
+func (msgs Messages) ReleaseKeywords() string { return msgs.text(textReleaseKeywords) }
+
+// SourceKeywords says "code repository"
+// in the language the app shows under cx.
+//
+// Words, separated by spaces, that also find the source code link when searching the settings.
+func SourceKeywords(cx *core.Scope) string { return textFor(cx, textSourceKeywords) }
+
+// SourceKeywords is the package's SourceKeywords in the language of msgs.
+func (msgs Messages) SourceKeywords() string { return msgs.text(textSourceKeywords) }
+
+// IssueKeywords says "report problem support"
+// in the language the app shows under cx.
+//
+// Words, separated by spaces, that also find the report an issue link when searching the settings.
+func IssueKeywords(cx *core.Scope) string { return textFor(cx, textIssueKeywords) }
+
+// IssueKeywords is the package's IssueKeywords in the language of msgs.
+func (msgs Messages) IssueKeywords() string { return msgs.text(textIssueKeywords) }
+
+// LicenseKeywords says "open source legal"
+// in the language the app shows under cx.
+//
+// Words, separated by spaces, that also find the license when searching the settings.
+func LicenseKeywords(cx *core.Scope) string { return textFor(cx, textLicenseKeywords) }
+
+// LicenseKeywords is the package's LicenseKeywords in the language of msgs.
+func (msgs Messages) LicenseKeywords() string { return msgs.text(textLicenseKeywords) }

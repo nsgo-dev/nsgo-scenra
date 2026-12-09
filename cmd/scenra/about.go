@@ -2,8 +2,10 @@ package main
 
 import (
 	_ "embed"
+	"strconv"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/nsgo-dev/nsgo/updater"
@@ -46,23 +48,71 @@ func aboutSettings(cx *core.Scope) ui.SettingsCategory {
 		return ui.SettingsItem{ID: id, Title: title, Keywords: keywords, Leading: aboutIconTile(cx, icon),
 			Control: aboutLink(cx, "about-"+id, text, href)}
 	}
-	return ui.SettingsCategory{ID: "about", Title: tr.AboutSection(), Icon: lucide.Info, Groups: []ui.SettingsGroup{{
+	updates := searchWords(tr.UpdateKeywords(), "version", "update", tr.CheckForUpdates())
+	groups := []ui.SettingsGroup{{
 		ID: "app", Items: []ui.SettingsItem{{
-			ID: "version", Title: tr.Version(), Description: appVersion(tr), Keywords: []string{"version", "update", tr.CheckForUpdates()},
-			Content: aboutHeader(cx),
+			ID: "version", Title: tr.Version(), Description: appVersion(tr), Keywords: updates, Content: aboutHeader(cx),
 		}},
-	}, {
+	}}
+	if items := updateItems(cx, updates); len(items) > 0 {
+		groups = append(groups, ui.SettingsGroup{ID: "updates", Items: items})
+	}
+	groups = append(groups, ui.SettingsGroup{
 		ID: "links", Items: []ui.SettingsItem{
-			link("website", tr.Website(), lucide.Globe, "scenra.nsgo.dev", websiteURL, "website"),
-			link("releases", tr.ReleaseNotes(), lucide.ScrollText, "GitHub Releases", releasesURL, "changelog", "release"),
-			link("source", tr.SourceCode(), lucide.CodeXml, "GitHub", sourceURL, "github", "source"),
-			link("issues", tr.ReportIssue(), lucide.Bug, "GitHub Issues", issuesURL, "feedback", "bug", "issue"),
+			link("website", tr.Website(), lucide.Globe, "scenra.nsgo.dev", websiteURL, searchWords(tr.WebsiteKeywords(), "website")...),
+			link("releases", tr.ReleaseNotes(), lucide.ScrollText, "GitHub Releases", releasesURL, searchWords(tr.ReleaseKeywords(), "changelog", "release")...),
+			link("source", tr.SourceCode(), lucide.CodeXml, "GitHub", sourceURL, searchWords(tr.SourceKeywords(), "github", "source")...),
+			link("issues", tr.ReportIssue(), lucide.Bug, "GitHub Issues", issuesURL, searchWords(tr.IssueKeywords(), "feedback", "bug", "issue")...),
 		},
-	}, {
+	}, ui.SettingsGroup{
 		ID: "legal", Items: []ui.SettingsItem{{
-			ID: "license", Title: tr.License(), Keywords: []string{"license", "MIT", "NSGo"}, Content: aboutFooter(cx),
+			ID: "license", Title: tr.License(), Keywords: searchWords(tr.LicenseKeywords(), "license", "MIT", "NSGo"), Content: aboutFooter(cx),
 		}},
-	}}}
+	})
+	return ui.SettingsCategory{ID: "about", Title: tr.AboutSection(), Icon: lucide.Info, Groups: groups}
+}
+
+// updateItems turn checking for updates, and on macOS downloading them, on or off, saying when the last check ran. A copy its developer, a store or nothing updates has none, as the updater ignores the choice there.
+func updateItems(cx *core.Scope, keywords []string) []ui.SettingsItem {
+	tr := locales.For(cx)
+	status := updater.Status(cx)
+	if m := status.Capability.Managed; m != updater.ManagedSelf && m != updater.ManagedPage {
+		return nil
+	}
+	items := []ui.SettingsItem{{
+		ID: "auto-check", Title: tr.AutoCheckUpdates(), Description: lastChecked(cx, status), Keywords: keywords,
+		Control: core.Func(func(cx *core.Scope) core.Node {
+			return ui.Switch{Checked: func() bool { return updater.Status(cx).AutomaticChecks },
+				OnChange: func(on bool) { updater.SetAutomaticChecks(cx, on) }, Label: tr.AutoCheckUpdates(), TestID: "auto-check-updates"}
+		}),
+	}}
+	// Only Sparkle downloads on its own, and only while it checks on its own.
+	if cx.Env().OS() == core.OSMacOS && core.UpdaterStatus(cx).NativePreferences {
+		items = append(items, ui.SettingsItem{ID: "auto-download", Title: tr.AutoDownloadUpdates(), Keywords: keywords,
+			Control: core.Func(func(cx *core.Scope) core.Node {
+				return ui.Switch{Checked: func() bool { return updater.Status(cx).AutomaticDownloads },
+					Disabled: func() bool { return !updater.Status(cx).AutomaticChecks },
+					OnChange: func(on bool) { updater.SetAutomaticDownloads(cx, on) }, Label: tr.AutoDownloadUpdates(), TestID: "auto-download-updates"}
+			}),
+		})
+	}
+	return items
+}
+
+// lastChecked says when the updater last checked, in the user's language and hour cycle.
+func lastChecked(cx *core.Scope, status updater.State) string {
+	tr := locales.For(cx)
+	if status.LastCheck.IsZero() {
+		return tr.NeverChecked()
+	}
+	lang := i18n.WithHourCycle(cx, i18n.Language(cx))
+	return tr.LastChecked(i18n.FormatDate(lang, status.LastCheck.Local(), i18n.DateOptions{Date: i18n.MediumStyle, Time: i18n.ShortStyle}))
+}
+
+// updatesKey changes when what the updates' rows say does, so the settings page is built again with it.
+func updatesKey(cx *core.Scope) string {
+	s := updater.Status(cx)
+	return strconv.Itoa(int(s.Capability.Managed)) + " " + strconv.FormatInt(s.LastCheck.Unix(), 10)
 }
 
 // aboutHeader is the app's icon, name and tagline over its version and the check for updates.

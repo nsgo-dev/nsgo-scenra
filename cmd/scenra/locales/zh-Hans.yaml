@@ -63,3 +63,23 @@ freeAndOpenSource: 免费开源
 accountsSection: 账户
 usageLimits: 用量限制
 accountsEmpty: 尚未读取到用量限制。登录智能体的账户后，会显示在这里。
+namingKeyUnsafe: "无法将 API Key 存入系统的安全存储：{error}"
+namingTestTitle: 测试模型
+namingTestDetail: 让模型为一条示例消息命名。
+namingTest: 测试
+namingTesting: 正在测试…
+namingTested: "可用：“{title}”"
+autoCheckUpdates: 自动检查更新
+autoDownloadUpdates: 自动下载更新
+lastChecked: "上次检查：{time}"
+neverChecked: 尚未检查
+languageKeywords: 语言 界面语言 中文 英文 区域
+themeKeywords: 主题 外观 深色 浅色 暗色 亮色 夜间 模式 颜色
+statsKeywords: 统计 隐私 数据 使用情况 遥测 分析
+namingKeywords: 对话 标题 命名 重命名 模型 密钥 接口
+updateKeywords: 版本 更新 升级 自动 下载 检查更新
+websiteKeywords: 官网 网站 主页
+releaseKeywords: 更新日志 发布 版本说明 新功能
+sourceKeywords: 源代码 源码 代码 仓库 开源
+issueKeywords: 反馈 问题 错误 报告 建议 支持
+licenseKeywords: 许可证 许可 协议 开源 版权

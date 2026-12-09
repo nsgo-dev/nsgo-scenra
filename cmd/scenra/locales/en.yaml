@@ -83,3 +83,49 @@ freeAndOpenSource: Free and open source
 accountsSection: Accounts
 usageLimits: Usage limits
 accountsEmpty: No usage limits have been read yet. They show here once an agent you are signed in to reports them.
+namingKeyUnsafe:
+  message: "Can't keep the API key in the system's secure store: {error}"
+  description: Why the API key could not be saved in the keychain or the platform's secure store; error is the store's message.
+namingTestTitle: Test the model
+namingTestDetail: Asks the model to title a sample message.
+namingTest: Test
+namingTesting: Testing…
+namingTested:
+  message: "Works: “{title}”"
+  description: The test of the naming model succeeded; title is the title it gave a sample message.
+autoCheckUpdates: Check for updates automatically
+autoDownloadUpdates: Download updates automatically
+lastChecked:
+  message: "Last checked {time}"
+  description: When the app last checked for updates; time is a date and time.
+neverChecked: Not checked yet
+languageKeywords:
+  message: locale
+  description: Words, separated by spaces, that also find the language setting when searching the settings.
+themeKeywords:
+  message: color mode
+  description: Words, separated by spaces, that also find the theme setting when searching the settings.
+statsKeywords:
+  message: usage analytics telemetry data
+  description: Words, separated by spaces, that also find the statistics setting when searching the settings.
+namingKeywords:
+  message: rename key endpoint
+  description: Words, separated by spaces, that also find the conversation title settings when searching the settings.
+updateKeywords:
+  message: upgrade automatic download
+  description: Words, separated by spaces, that also find the version and update settings when searching the settings.
+websiteKeywords:
+  message: homepage site
+  description: Words, separated by spaces, that also find the website link when searching the settings.
+releaseKeywords:
+  message: what's new history
+  description: Words, separated by spaces, that also find the release notes link when searching the settings.
+sourceKeywords:
+  message: code repository
+  description: Words, separated by spaces, that also find the source code link when searching the settings.
+issueKeywords:
+  message: report problem support
+  description: Words, separated by spaces, that also find the report an issue link when searching the settings.
+licenseKeywords:
+  message: open source legal
+  description: Words, separated by spaces, that also find the license when searching the settings.

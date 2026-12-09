@@ -1,6 +1,8 @@
 package main
 
 import (
+	"strings"
+
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -22,8 +24,13 @@ func statsSwitch(cx *core.Scope) core.Node {
 // app's version and links. open and category live outside the views a new
 // language builds again, so the dialog stays on its page.
 func settingsDialog(cx *core.Scope, m *chatview.Model, n *namer, open *core.Signal[bool], category *core.Signal[string]) core.Node {
-	return chatview.SettingsDialog{Model: m, Open: open, Category: category,
+	return chatview.SettingsDialog{Model: m, Open: open, Category: category, Key: func() string { return updatesKey(cx) },
 		Settings: func(agents []ui.SettingsCategory) []ui.SettingsCategory { return settingsCategories(cx, m, n, agents) }}
+}
+
+// searchWords are what a settings row is also found by: words in English, whatever the language shown, and the localized ones, separated by spaces.
+func searchWords(localized string, english ...string) []string {
+	return append(english, strings.Fields(localized)...)
 }
 
 // settingsCategories are Scenra's own categories around the agents'. The
@@ -33,14 +40,14 @@ func settingsCategories(cx *core.Scope, m *chatview.Model, n *namer, agents []ui
 	tr := locales.For(cx)
 	general := ui.SettingsCategory{ID: "general", Title: tr.SettingsGeneral(), Icon: lucide.Settings, Groups: []ui.SettingsGroup{{
 		ID: "general", Items: []ui.SettingsItem{{
-			ID: "language", Title: tr.LanguageSection(), Keywords: append([]string{"language"}, languageNames()...), Control: core.Func(languageSelect),
+			ID: "language", Title: tr.LanguageSection(), Keywords: append(searchWords(tr.LanguageKeywords(), "language"), languageNames()...), Control: core.Func(languageSelect),
 		}, {
-			ID: "theme", Title: tr.Theme(), Keywords: []string{"theme", "appearance", "dark", "light", tr.ThemeLight(), tr.ThemeDark()},
+			ID: "theme", Title: tr.Theme(), Keywords: searchWords(tr.ThemeKeywords(), "theme", "appearance", "dark", "light", tr.ThemeLight(), tr.ThemeDark()),
 			Control: core.Func(themeSelect),
 		}}}}}
 	stats := ui.SettingsCategory{ID: "stats", Title: tr.StatsSection(), Icon: lucide.ChartColumn, Groups: []ui.SettingsGroup{{
 		ID: "stats", Items: []ui.SettingsItem{{
-			ID: "send", Title: tr.StatsSend(), Description: tr.StatsDetail(), Keywords: []string{"statistics", "privacy"}, Control: core.Func(statsSwitch),
+			ID: "send", Title: tr.StatsSend(), Description: tr.StatsDetail(), Keywords: searchWords(tr.StatsKeywords(), "statistics", "privacy"), Control: core.Func(statsSwitch),
 		}}}}}
 	out := append([]ui.SettingsCategory{general}, agents...)
 	return append(out, accountsSettings(cx, m), namingSettings(cx, n), stats, aboutSettings(cx))

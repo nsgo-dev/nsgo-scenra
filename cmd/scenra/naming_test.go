@@ -40,6 +40,10 @@ func TestFirstMessageTitlesTheConversation(t *testing.T) {
 	app.Type("id:settings >> label:Base URL", service.URL+"/v1")
 	app.Type("id:settings >> label:API key", "secret")
 	app.Type("id:settings >> label:Model", " small ")
+	app.WaitUntil(time.Second, func() bool { return namingSecret(app) == "secret" })
+	if _, ok := app.Storage().GetItem(keyNamingKey); ok {
+		t.Fatal("the API key is in plain storage")
+	}
 	if v, _ := app.Storage().GetItem(keyNamingModel); v != "small" {
 		t.Fatalf("model = %q, want small", v)
 	}
@@ -78,4 +82,80 @@ func TestNoNamingModelKeepsTheFirstLine(t *testing.T) {
 	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("role:button Send") })
 	app.Press("role:button Send")
 	app.WaitUntil(5*time.Second, func() bool { return app.Find("id:chat-title").Text == "Design the screens" })
+}
+
+// namingSecret is the API key the app keeps in its secure store.
+func namingSecret(app *nsgotest.App) string {
+	for item, v := range app.Secrets.Items() {
+		if item.Account == keyNamingKey {
+			return v
+		}
+	}
+	return ""
+}
+
+// titleService answers the title requests for the model small with title, checking the API key is key, and fails for other models.
+func titleService(t *testing.T, key, title string) *httptest.Server {
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+key {
+			t.Errorf("authorization %q", r.Header.Get("Authorization"))
+		}
+		var req struct{ Model string }
+		json.NewDecoder(r.Body).Decode(&req)
+		if req.Model != "small" {
+			http.Error(w, "model not found", http.StatusNotFound)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"content": `{"title": "` + title + `"}`}}}})
+	}))
+	t.Cleanup(service.Close)
+	return service
+}
+
+// openNaming opens the conversation titles' settings.
+func openNaming(app *nsgotest.App) {
+	app.Press("id:open-settings")
+	app.WaitFor("id:settings", time.Second)
+	app.Press("id:settings-nav-naming")
+}
+
+func TestPlainNamingKeyMovesToTheSecureStore(t *testing.T) {
+	service := titleService(t, "old", "Coffee ordering app")
+	app := startApp(t, nsgotest.Storage(map[string]string{keyNamingURL: service.URL + "/v1", keyNamingKey: "old", keyNamingModel: "small"}))
+	app.WaitUntil(time.Second, func() bool { return namingSecret(app) == "old" })
+	app.WaitUntil(time.Second, func() bool { _, ok := app.Storage().GetItem(keyNamingKey); return !ok })
+	openNaming(app)
+	app.Press("id:naming-test")
+	app.WaitUntil(5*time.Second, func() bool { return len(app.Query("id:naming-tested")) > 0 })
+}
+
+func TestNamingTestSaysWhatTheModelAnswers(t *testing.T) {
+	service := titleService(t, "kept", "Coffee ordering app")
+	app := startApp(t, nsgotest.Secrets(map[string]string{keyNamingKey: "kept"}),
+		nsgotest.Storage(map[string]string{keyNamingURL: service.URL + "/v1", keyNamingModel: "small"}))
+	openNaming(app)
+	app.WaitUntil(time.Second, func() bool { return !app.Find("id:naming-test").Props.Disabled })
+	app.Press("id:naming-test")
+	app.WaitUntil(5*time.Second, func() bool {
+		v := app.Query("id:naming-tested")
+		return len(v) > 0 && strings.Contains(v[0].Text, "Coffee ordering app")
+	})
+
+	// A wrong model fails the test, and any change forgets the outcome.
+	app.Type("id:settings >> label:Model", "missing")
+	app.WaitUntil(time.Second, func() bool { return len(app.Query("id:naming-tested")) == 0 })
+	app.Press("id:naming-test")
+	app.WaitUntil(5*time.Second, func() bool { return len(app.Query("id:naming-failure")) > 0 })
+	app.Clear("id:settings >> label:API key")
+	app.WaitUntil(time.Second, func() bool { return len(app.Query("id:naming-failure")) == 0 })
+	app.WaitUntil(time.Second, func() bool { return len(app.Secrets.Items()) == 0 })
+}
+
+func TestNamingTestNeedsAModel(t *testing.T) {
+	app := startApp(t)
+	openNaming(app)
+	app.WaitFor("id:naming-test", time.Second)
+	if !app.Find("id:naming-test").Props.Disabled {
+		t.Fatal("the test is enabled without a model")
+	}
 }
