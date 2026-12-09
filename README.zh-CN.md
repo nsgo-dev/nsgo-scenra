@@ -41,14 +41,14 @@ Scenra 是一个自造词：*scene*（场景）指构成应用的一个个界面
 
 ## 安装
 
-从[最新版本](https://github.com/oneo-me/nsgo-scenra/releases/latest)下载 macOS、Windows 或 Linux 的安装包，或在终端中安装：
+从[最新版本](https://github.com/nsgo-dev/nsgo-scenra/releases/latest)下载 macOS、Windows 或 Linux 的安装包，或在终端中安装：
 
 ```sh
-curl -fsSL https://github.com/oneo-me/nsgo-scenra/releases/latest/download/install.sh | sh    # macOS and Linux
+curl -fsSL https://github.com/nsgo-dev/nsgo-scenra/releases/latest/download/install.sh | sh    # macOS and Linux
 ```
 
 ```powershell
-irm https://github.com/oneo-me/nsgo-scenra/releases/latest/download/install.ps1 | iex         # Windows
+irm https://github.com/nsgo-dev/nsgo-scenra/releases/latest/download/install.ps1 | iex         # Windows
 ```
 
 Scenra 每天检查一次更新（可在**设置 › 关于**中关闭），也可从菜单中的**检查更新…**手动检查；在 Linux 上会更新 Debian 包。
@@ -114,7 +114,7 @@ go tool nsgo test           # tests, headless against a scripted agent
 
 设计见 [ARCHITECTURE.md](ARCHITECTURE.md)，贡献规则见 [AGENTS.md](AGENTS.md)。
 
-变更记录见 [GitHub Releases](https://github.com/oneo-me/nsgo-scenra/releases)。
+变更记录见 [GitHub Releases](https://github.com/nsgo-dev/nsgo-scenra/releases)。
 
 ## 许可证
 

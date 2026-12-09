@@ -64,7 +64,7 @@ function socialCard({ name, lang, title, lede, titleStyle }) {
       <div class="platforms">macOS · Windows · Linux</div>
     </div>
     <div class="shot"><img src="data:image/png;base64,${shot(lang)}" alt=""></div>
-    <div class="foot">oneo-me/nsgo-scenra · MIT</div>`,
+    <div class="foot">nsgo-dev/nsgo-scenra · MIT</div>`,
     `
     .glow { position: absolute; left: 340px; top: -260px; width: 1000px; height: 900px;
       background: radial-gradient(closest-side, rgb(91 94 224 / 26%), transparent 70%); }

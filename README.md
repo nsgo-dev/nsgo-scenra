@@ -41,14 +41,14 @@ Scenra is a coined word: *scene*, the screens an app is made of, joined by *-ra*
 
 ## Install
 
-Download the macOS, Windows or Linux installer from the [latest release](https://github.com/oneo-me/nsgo-scenra/releases/latest), or install from a terminal:
+Download the macOS, Windows or Linux installer from the [latest release](https://github.com/nsgo-dev/nsgo-scenra/releases/latest), or install from a terminal:
 
 ```sh
-curl -fsSL https://github.com/oneo-me/nsgo-scenra/releases/latest/download/install.sh | sh    # macOS and Linux
+curl -fsSL https://github.com/nsgo-dev/nsgo-scenra/releases/latest/download/install.sh | sh    # macOS and Linux
 ```
 
 ```powershell
-irm https://github.com/oneo-me/nsgo-scenra/releases/latest/download/install.ps1 | iex         # Windows
+irm https://github.com/nsgo-dev/nsgo-scenra/releases/latest/download/install.ps1 | iex         # Windows
 ```
 
 Scenra checks for updates daily, unless turned off under **Settings › About**, and from **Check for Updates…** in its menu; on Linux it updates the Debian package.
@@ -114,7 +114,7 @@ go tool nsgo test           # tests, headless against a scripted agent
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [AGENTS.md](AGENTS.md) for the rules contributors follow.
 
-See [GitHub Releases](https://github.com/oneo-me/nsgo-scenra/releases) for changes.
+See [GitHub Releases](https://github.com/nsgo-dev/nsgo-scenra/releases) for changes.
 
 ## License
 

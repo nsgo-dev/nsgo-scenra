@@ -264,7 +264,7 @@ function page() {
 <div class="scene" id="open">
   ${head('open', 110)}
   <div class="card open" id="open0" style="top:340px">
-    <div class="label">${github} oneo-me/nsgo-scenra<small>MIT</small></div>
+    <div class="label">${github} nsgo-dev/nsgo-scenra<small>MIT</small></div>
     <div id="stars"><span class="tag">★ Star</span><span class="tag">Issues</span><span class="tag">PRs welcome · 欢迎贡献</span></div>
   </div>
   <div class="card open" id="open1" style="top:570px">
@@ -284,7 +284,7 @@ function page() {
   <div id="outroZh">把应用设计，说出来。</div>
   <div id="outroCta">Download free · 免费下载</div>
   <div id="outroFine">Open source · macOS · Windows · Linux</div>
-  <div id="outroUrl">github.com/oneo-me/nsgo-scenra</div>
+  <div id="outroUrl">github.com/nsgo-dev/nsgo-scenra</div>
 </div>
 
 <script>(${client.toString()})(${JSON.stringify({ times, prompt, scenra: esc(scenra), embed: esc(embed) })});</script>

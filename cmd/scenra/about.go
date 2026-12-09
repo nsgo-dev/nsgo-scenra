@@ -16,7 +16,7 @@ import (
 // Where the about page's links go.
 const (
 	websiteURL  = "https://scenra.nsgo.dev"
-	sourceURL   = "https://github.com/oneo-me/nsgo-scenra"
+	sourceURL   = "https://github.com/nsgo-dev/nsgo-scenra"
 	releasesURL = sourceURL + "/releases"
 	issuesURL   = sourceURL + "/issues/new"
 	licenseURL  = sourceURL + "/blob/main/LICENSE"

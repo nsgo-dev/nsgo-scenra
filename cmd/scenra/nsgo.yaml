@@ -20,7 +20,7 @@ build:
   targets: [macos_arm64, windows_x64, linux_x64]
 
 release:
-  github: oneo-me/nsgo-scenra
+  github: nsgo-dev/nsgo-scenra
 
 updates:
   key: fZ1TA1LDqgVzLIAf8+9AMfiJ1T8xaHa3YbtxCF2VySc=

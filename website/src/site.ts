@@ -8,7 +8,7 @@ export const langs: Lang[] = ['en', 'zh'];
 
 export const langTag = (lang: Lang): string => (lang === 'zh' ? 'zh-CN' : 'en');
 
-const repo = 'https://github.com/oneo-me/nsgo-scenra';
+const repo = 'https://github.com/nsgo-dev/nsgo-scenra';
 
 export const site = {
   name: 'Scenra',
