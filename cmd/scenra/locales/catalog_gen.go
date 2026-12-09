@@ -280,25 +280,25 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("ScenraFileEditViewHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsNo usage limits have been read yet. They show here once an agent you are signed in to reports them.Test the modelTestTesting…Check for updates automaticallyDownload updates automaticallyNot checked yetlocalecolor modeusage analytics telemetry datarename key endpointupgrade automatic downloadhomepage sitewhat's new historycode repositoryreport problem supportopen source legalWindowHelpOpen RecentClear MenuReopen Closed TabClose WindowShow Next TabShow Previous TabClose Other TabsReveal in FinderShow in ExplorerShow in File ManagerAsk AssistantFind in ConversationStop AgentAgent workingCancelStop and CloseStop and QuitStop the agents still working?Closing stops what they are doing, and their unfinished changes can no longer be undone.",
+var textsEn = i18n.NewTexts("ScenraFileEditViewHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsNo usage limits have been read yet. They show here once an agent you are signed in to reports them.Test the modelTestTesting…Check for updates automaticallyDownload updates automaticallyNot checked yetlocalecolor modeusage analytics telemetry datarename key endpointupgrade automatic downloadhomepage sitewhat's new historycode repositoryreport problem supportopen source legalWindowHelpOpen RecentClear MenuReopen Closed TabClose WindowShow Next TabShow Previous TabClose Other TabsReveal in FinderShow in ExplorerShow in File ManagerAsk AssistantFind in ConversationStop AgentAgent workingCancelStop and CloseStop and QuitStop the agents still working?Changes made so far stay, but can no longer be undone.",
 	[]uint16{
 		6, 4, 4, 4, 4, 6, 71, 18, 12, 14, 14, 9, 12, 25, 41, 20,
 		9, 4, 8, 7, 8, 13, 5, 13, 5, 4, 7, 19, 131, 8, 7, 26,
 		5, 14, 16, 13, 3, 3, 6, 4, 3, 10, 21, 112, 5, 7, 7, 11,
 		15, 11, 15, 23, 13, 20, 8, 12, 99, 14, 4, 10, 31, 30, 15, 6,
 		10, 30, 19, 26, 13, 18, 15, 22, 17, 6, 4, 11, 10, 17, 12, 13,
-		17, 16, 16, 16, 20, 13, 20, 10, 13, 6, 14, 13, 30, 88,
+		17, 16, 16, 16, 20, 13, 20, 10, 13, 6, 14, 13, 30, 54,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Scenra文件编辑显示首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制尚未读取到用量限制。登录智能体的账户后，会显示在这里。测试模型测试正在测试…自动检查更新自动下载更新尚未检查语言 界面语言 中文 英文 区域主题 外观 深色 浅色 暗色 亮色 夜间 模式 颜色统计 隐私 数据 使用情况 遥测 分析对话 标题 命名 重命名 模型 密钥 接口版本 更新 升级 自动 下载 检查更新官网 网站 主页更新日志 发布 版本说明 新功能源代码 源码 代码 仓库 开源反馈 问题 错误 报告 建议 支持许可证 许可 协议 开源 版权窗口帮助最近打开清除菜单重新打开关闭的标签页关闭窗口显示下一个标签页显示上一个标签页关闭其他标签页在访达中显示在资源管理器中显示在文件管理器中显示询问助手在对话中查找停止智能体智能体工作中取消停止并关闭停止并退出要停止仍在工作的智能体吗？关闭会中止它们正在做的事，未完成的更改也将无法撤销。",
+var textsZhHans = i18n.NewTexts("Scenra文件编辑显示首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制尚未读取到用量限制。登录智能体的账户后，会显示在这里。测试模型测试正在测试…自动检查更新自动下载更新尚未检查语言 界面语言 中文 英文 区域主题 外观 深色 浅色 暗色 亮色 夜间 模式 颜色统计 隐私 数据 使用情况 遥测 分析对话 标题 命名 重命名 模型 密钥 接口版本 更新 升级 自动 下载 检查更新官网 网站 主页更新日志 发布 版本说明 新功能源代码 源码 代码 仓库 开源反馈 问题 错误 报告 建议 支持许可证 许可 协议 开源 版权窗口帮助最近打开清除菜单重新打开关闭的标签页关闭窗口显示下一个标签页显示上一个标签页关闭其他标签页在访达中显示在资源管理器中显示在文件管理器中显示询问助手在对话中查找停止智能体智能体工作中取消停止并关闭停止并退出要停止仍在工作的智能体吗？已做的更改会保留，但无法再撤销。",
 	[]uint16{
 		6, 6, 6, 6, 6, 6, 82, 18, 18, 18, 21, 12, 15, 21, 36, 15,
 		15, 9, 6, 6, 6, 12, 6, 12, 6, 6, 12, 12, 113, 8, 7, 21,
 		6, 18, 12, 12, 6, 3, 3, 3, 6, 6, 18, 103, 6, 6, 6, 9,
 		12, 13, 18, 30, 12, 12, 6, 12, 81, 12, 6, 15, 18, 18, 12, 40,
 		62, 47, 51, 47, 20, 42, 37, 41, 37, 6, 6, 12, 12, 30, 12, 24,
-		24, 21, 18, 27, 27, 12, 18, 15, 18, 6, 15, 15, 39, 78,
+		24, 21, 18, 27, 27, 12, 18, 15, 18, 6, 15, 15, 39, 48,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1385,7 +1385,7 @@ func StopWindowTitle(cx *core.Scope) string { return textFor(cx, textStopWindowT
 // StopWindowTitle is the package's StopWindowTitle in the language of msgs.
 func (msgs Messages) StopWindowTitle() string { return msgs.text(textStopWindowTitle) }
 
-// StopDetail says "Closing stops what they are doing, and their unfinished changes can no longer be undone."
+// StopDetail says "Changes made so far stay, but can no longer be undone."
 // in the language the app shows under cx.
 func StopDetail(cx *core.Scope) string { return textFor(cx, textStopDetail) }
 

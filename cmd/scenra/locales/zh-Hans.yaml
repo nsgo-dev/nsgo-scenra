@@ -103,4 +103,4 @@ stopAndClose: 停止并关闭
 stopAndQuit: 停止并退出
 stopTabTitle: "要停止在“{folder}”中工作的智能体吗？"
 stopWindowTitle: 要停止仍在工作的智能体吗？
-stopDetail: 关闭会中止它们正在做的事，未完成的更改也将无法撤销。
+stopDetail: 已做的更改会保留，但无法再撤销。

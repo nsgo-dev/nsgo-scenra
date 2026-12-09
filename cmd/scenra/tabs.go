@@ -64,6 +64,8 @@ type tabs struct {
 	recent *recents
 	// closed are the tabs closed in this run, the latest last, which Reopen Closed Tab opens again.
 	closed *core.Signal[[]savedTab]
+	// asking is set while the user is asked whether to stop agents at work, so another close or quit meanwhile asks no second time.
+	asking bool
 	// stopping is set once the user agreed to stop the agents at work as the window closes or the app quits, so the close or quit that follows asks no more.
 	stopping bool
 }
@@ -276,12 +278,10 @@ func (t *tabs) close(tb *tab) {
 
 // closeNow closes tb as close does, without asking.
 func (t *tabs) closeNow(tb *tab) {
-	if !tb.e.SaveChanges() {
-		return
-	}
 	open := t.open.GetUntracked()
 	i := slices.Index(open, tb)
-	if i < 0 {
+	// A tab closed while the user was asked about it is gone already.
+	if i < 0 || !tb.e.SaveChanges() {
 		return
 	}
 	rest := slices.Delete(slices.Clone(open), i, i+1)
@@ -307,13 +307,24 @@ func (t *tabs) closeNow(tb *tab) {
 	t.cx.Post(tb.cx.Dispose)
 }
 
-// closeOthers closes every tab but tb.
+// closeOthers closes every tab but tb, asking once first while an agent of theirs works.
 func (t *tabs) closeOthers(tb *tab) {
-	for _, o := range t.open.GetUntracked() {
-		if o != tb {
-			t.close(o)
+	others := slices.DeleteFunc(slices.Clone(t.open.GetUntracked()), func(o *tab) bool { return o == tb })
+	closeAll := func() {
+		for _, o := range others {
+			t.closeNow(o)
 		}
 	}
+	if !slices.ContainsFunc(others, func(o *tab) bool { return core.Untracked(t.cx, o.e.Working) }) {
+		closeAll()
+		return
+	}
+	tr := locales.For(t.cx)
+	t.confirmStop(tr.StopWindowTitle(), tr.StopAndClose(), func(stop bool) {
+		if stop {
+			closeAll()
+		}
+	})
 }
 
 // canReopen says a tab closed in this run can open again; a caller reading it follows.
@@ -349,13 +360,21 @@ func (t *tabs) working() bool {
 	return false
 }
 
-// confirmStop asks the user whether to stop agents at work, titled title, with the action stopping them named action, and tells done the answer.
+// confirmStop asks the user whether to stop agents at work, titled title, with the action stopping them named action, and tells done the answer; while the user is asked already, done hears no at once.
 func (t *tabs) confirmStop(title, action string, done func(stop bool)) {
+	if t.asking {
+		done(false)
+		return
+	}
+	t.asking = true
 	tr := locales.For(t.cx)
 	base.ShowAlertDialog(t.cx, base.AlertDialog{Title: title, Description: tr.StopDetail(), Actions: []core.AlertAction{
 		{Label: tr.Cancel(), Role: core.AlertCancel},
 		{Label: action, Role: core.AlertDestructive},
-	}}, func(label string) { done(label == action) })
+	}}, func(label string) {
+		t.asking = false
+		done(label == action)
+	})
 }
 
 // closeShown closes the tab shown, and the window on the home page.

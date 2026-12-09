@@ -155,4 +155,4 @@ stopTabTitle:
   message: "Stop the agent working in {folder}?"
   description: Asked before closing a tab whose agent is still working; folder is the tab's folder name.
 stopWindowTitle: Stop the agents still working?
-stopDetail: Closing stops what they are doing, and their unfinished changes can no longer be undone.
+stopDetail: Changes made so far stay, but can no longer be undone.

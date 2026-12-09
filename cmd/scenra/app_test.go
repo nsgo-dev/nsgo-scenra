@@ -700,8 +700,33 @@ func TestTheMenuMovesBetweenTabsAndOpensThemAgain(t *testing.T) {
 
 // TestUndoGoesToTheDocumentFromTheEditMenu undoes what an agent wrote with the Edit menu's Undo and its key.
 func TestUndoGoesToTheDocumentFromTheEditMenu(t *testing.T) {
+	app := agentWroteWelcomeBack(t, macOS)
+	app.ChooseMenu("Edit", "Undo")
+	app.WaitFor("design >> text:Welcome to alpha", time.Second)
+	app.Key("mod+shift+z")
+	app.WaitFor("design >> text:Welcome back", time.Second)
+}
+
+// TestUndoKeysGoToTheDocumentOnWindows undoes and redoes by keys where the menu leaves an editing role's keys to the focused field, and keeps Ctrl+Y for wireframes.
+func TestUndoKeysGoToTheDocumentOnWindows(t *testing.T) {
+	app := agentWroteWelcomeBack(t, nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop}))
+	app.Key("ctrl+z")
+	app.WaitFor("design >> text:Welcome to alpha", time.Second)
+	app.Key("ctrl+shift+z")
+	app.WaitFor("design >> text:Welcome back", time.Second)
+	if menuItem(t, app, "Edit", "Redo").Shortcut != "mod+shift+z" {
+		t.Fatal("Redo shows Ctrl+Y, which draws wireframes")
+	}
+	app.Key("ctrl+y")
+	if !shown.editorShown().Wireframe() {
+		t.Fatal("Ctrl+Y does not draw wireframes")
+	}
+}
+
+// agentWroteWelcomeBack starts the app in env with an agent that has rewritten a design, and the focus off the composer, whose field would take Undo first.
+func agentWroteWelcomeBack(t *testing.T, env nsgotest.Option) *nsgotest.App {
 	d := &scripted{}
-	app := nsgotest.Start(t, testRootWith(t, d), nsgotest.Size(1280, 800), macOS)
+	app := nsgotest.Start(t, testRootWith(t, d), nsgotest.Size(1280, 800), env)
 	a := folder(t, "alpha")
 	path := filepath.Join(a, "home.scenra")
 	shown.openFolder(a)
@@ -716,10 +741,7 @@ func TestUndoGoesToTheDocumentFromTheEditMenu(t *testing.T) {
 	// A press on the workspace takes the focus from the composer, whose field would take Undo first.
 	app.MouseDownAt("id:workspace", core.Point{X: 300, Y: 60}, core.MouseButtonLeft)
 	app.MouseUpAt("id:workspace", core.Point{X: 300, Y: 60}, core.MouseButtonLeft)
-	app.ChooseMenu("Edit", "Undo")
-	app.WaitFor("design >> text:Welcome to alpha", time.Second)
-	app.Key("mod+shift+z")
-	app.WaitFor("design >> text:Welcome back", time.Second)
+	return app
 }
 
 // TestClosingAsksBeforeStoppingAnAgent marks a tab whose agent works, and asks before a tab, the window or the app closing stops it.
@@ -734,6 +756,8 @@ func TestClosingAsksBeforeStoppingAnAgent(t *testing.T) {
 		t.Fatal("Stop Agent is not offered while the agent works")
 	}
 	// The tab stays open until the user agrees.
+	// A second close while the first asks asks no more.
+	app.Press("id:close-tab")
 	app.Press("id:close-tab")
 	if alerts := app.Alerts(); len(alerts) != 1 || alerts[0].Title != "Stop the agent working in alpha?" {
 		t.Fatalf("alerts = %+v", alerts)
@@ -784,6 +808,9 @@ func TestFolderTabsContextMenu(t *testing.T) {
 	shown.openFolder(a)
 	shown.openFolder(b)
 	app.WaitFor("id:files >> label:home", 5*time.Second)
+	if tab, home := app.Find("id:tab >> nth=0").Frame.Size.Height, app.Find("id:tab-home").Frame.Size.Height; tab != home {
+		t.Fatalf("a folder tab is %v tall, the home tab %v", tab, home)
+	}
 	app.RightClick("id:tab >> nth=0")
 	app.Press("role:menuitem Copy Path")
 	if app.Clipboard != a {
@@ -812,5 +839,23 @@ func TestTheWebDemoBindsTheMenusKeys(t *testing.T) {
 	app.Key("mod+w")
 	app.WaitFor("id:home", time.Second)
 	app.Key("mod+shift+t")
+	app.WaitUntil(time.Second, func() bool { return slices.Equal(tabNames(app), []string{"alpha"}) })
+}
+
+// TestCloseOtherTabsAsksOnce closes the other tabs, one of whose agents works, after asking once.
+func TestCloseOtherTabsAsksOnce(t *testing.T) {
+	d := &scripted{turns: []turn{{hold: true}}}
+	app := nsgotest.Start(t, testRootWith(t, d), nsgotest.Size(1280, 800), macOS)
+	shown.openFolder(folder(t, "alpha"))
+	shown.openFolder(folder(t, "beta"))
+	app.WaitFor("id:files >> label:home", 5*time.Second)
+	send(app, "Draw a sign-in screen")
+	app.WaitFor("id:tab-working", 5*time.Second)
+	app.RightClick("id:tab >> nth=0")
+	app.Press("role:menuitem Close Other Tabs")
+	if alerts := app.Alerts(); len(alerts) != 1 || alerts[0].Title != "Stop the agents still working?" {
+		t.Fatalf("alerts = %+v", alerts)
+	}
+	app.Answer(1)
 	app.WaitUntil(time.Second, func() bool { return slices.Equal(tabNames(app), []string{"alpha"}) })
 }

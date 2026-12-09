@@ -167,6 +167,20 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 		})
 		cx.Effect(func() { desktop.SetApplicationMenu(cx, menu(cx, t, settings)) })
 		cx.Effect(func() { desktop.SetDockMenu(cx, dockMenu(cx, t)) })
+		// Windows and Linux leave an editing role's keys to the focused field alone, so Undo and Redo reach the document by keys of their own.
+		if cx.Env().OS() != core.OSMacOS {
+			bindMenuKeys(cx, func() []desktop.MenuItem {
+				var history []desktop.MenuItem
+				for _, m := range menu(cx, t, settings) {
+					for _, it := range m.Items {
+						if it.Role == desktop.MenuUndo || it.Role == desktop.MenuRedo {
+							history = append(history, it)
+						}
+					}
+				}
+				return history
+			})
+		}
 	} else {
 		bindMenuKeys(cx, func() []desktop.MenuItem { return menu(cx, t, settings) })
 	}
@@ -323,6 +337,11 @@ func menu(cx *core.Scope, t *tabs, settings func()) []desktop.MenuItem {
 		closeLabel = tr.CloseWindow()
 	}
 	tabbed := len(t.open.Get()) > 0
+	// Redo takes Ctrl+Shift+Z beside Windows and Linux's Ctrl+Y, which draws wireframes.
+	redoKey := ""
+	if cx.Env().OS() != core.OSMacOS {
+		redoKey = "mod+shift+z"
+	}
 	return []desktop.MenuItem{
 		{Label: tr.AppName(), Items: []desktop.MenuItem{
 			{Role: desktop.MenuAbout},
@@ -345,7 +364,7 @@ func menu(cx *core.Scope, t *tabs, settings func()) []desktop.MenuItem {
 		// Undo and Redo go to the focused field first, else to the document shown.
 		{Label: tr.EditMenu(), Items: []desktop.MenuItem{
 			{Role: desktop.MenuUndo, OnSelect: when((*scenraview.Editor).CanUndo, (*scenraview.Editor).Undo)},
-			{Role: desktop.MenuRedo, OnSelect: when((*scenraview.Editor).CanRedo, (*scenraview.Editor).Redo)},
+			{Role: desktop.MenuRedo, Shortcut: redoKey, OnSelect: when((*scenraview.Editor).CanRedo, (*scenraview.Editor).Redo)},
 			{Separator: true},
 			{Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll},
 			{Separator: true},
@@ -480,7 +499,8 @@ func tabMenu(cx *core.Scope, t *tabs, tb *tab, face core.Node) core.Node {
 	case core.OSWindows:
 		reveal = tr.ShowInExplorer()
 	}
-	return ui.ContextMenu{Trigger: face, TestID: "tab-menu", Children: []core.Node{
+	// The trigger grows as the face did in its place, so the tab keeps the bar's height.
+	return ui.ContextMenu{Trigger: face, TestID: "tab-menu", Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}, Children: []core.Node{
 		ui.MenuItem{Text: reveal, Icon: lucide.FolderOpen, TestID: "tab-reveal", OnSelect: func() {
 			desktop.RevealFile(cx, tb.folder, func(err error) {
 				if err != nil {
