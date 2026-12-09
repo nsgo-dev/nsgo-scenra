@@ -369,7 +369,10 @@ func banner(cx *core.Scope, a *assistant) core.Node {
 			if n.muted {
 				tint = colors.Muted
 			}
-			children := []core.Node{ui.Icon(lucide.CircleAlert, 14, tint), wrapped(n.text, 13, tint)}
+			// The text takes the row's room so every notice's button sits at its end.
+			text := wrapped(n.text, 13, tint)
+			text.Style = text.Style.Merge(core.Style{FlexGrow: 1})
+			children := []core.Node{ui.Icon(lucide.CircleAlert, 14, tint), text}
 			if n.look {
 				children = append(children, ui.Button{Text: tr.LookAgain(), Size: ui.SizeSmall, Icon: lucide.RefreshCw, TestID: "look-again",
 					OnPress: func() { m.Do(func(b agio.Backend) error { b.Discover(); return nil }, nil) }})
