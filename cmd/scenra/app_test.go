@@ -227,10 +227,15 @@ func TestRecentCardMenu(t *testing.T) {
 // TestARecentFolderOpensOnItsLastDesign shows the file a recent folder showed last when it opens in a new tab.
 func TestARecentFolderOpensOnItsLastDesign(t *testing.T) {
 	a := folder(t, "alpha")
-	data, _ := json.Marshal([]recentFolder{{Folder: a, File: filepath.Join(a, "home.scenra")}})
+	// A second file, which the folder would not open on by itself.
+	last := filepath.Join(a, "zeta.scenra")
+	os.WriteFile(last, []byte("design\ntext \"Last seen\"\n"), 0o644)
+	data, _ := json.Marshal([]recentFolder{{Folder: a, File: last}})
 	app := startApp(t, nsgotest.Storage(map[string]string{keyRecent: string(data)}))
 	app.Press("id:recent-alpha")
-	app.WaitFor("design >> text:Welcome to alpha", 5*time.Second)
+	// The card's cover draws the same design, so the tab's own file is what tells.
+	app.WaitUntil(5*time.Second, func() bool { tb := shown.shown.GetUntracked(); return tb != nil && tb.e.Path() == last })
+	app.WaitFor("design >> text:Last seen", time.Second)
 	// The tab outlives the card it opened from.
 	app.Press("id:tab-home")
 	app.RightClick("id:recent-alpha")
@@ -240,8 +245,10 @@ func TestARecentFolderOpensOnItsLastDesign(t *testing.T) {
 		t.Fatal("the tab's scope went with the card it opened from")
 	}
 	app.Press("id:tab")
-	app.WaitFor("design >> text:Welcome to alpha", time.Second)
-	app.WaitFor("id:files >> label:home", time.Second)
+	app.WaitFor("design >> text:Last seen", time.Second)
+	if tb := shown.shown.GetUntracked(); tb == nil || tb.e.Path() != last {
+		t.Fatal("the tab lost its file with the card it opened from")
+	}
 }
 
 // TestRestoredTabsKeepTheRecentOrder leaves the recent folders in the order the user opened them, whatever order the tabs open again in.

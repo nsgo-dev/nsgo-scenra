@@ -184,6 +184,10 @@ func (t *tabs) failed(path string, err error) {
 	name := filepath.Base(path)
 	c := ui.ToastContent{Type: ui.ToastError}
 	switch {
+	case errors.Is(err, errNotLocal):
+		c.Title = tr.NotLocalFile()
+	case path == "":
+		c.Title, c.Description = tr.OpenFolderFailed(), err.Error()
 	case errors.Is(err, fs.ErrNotExist):
 		c.Title = tr.PathGone(name)
 		if t.recent.has(path) {
@@ -191,10 +195,6 @@ func (t *tabs) failed(path string, err error) {
 		}
 	case errors.Is(err, errNotScenra):
 		c.Title = tr.NotScenraFile(name)
-	case errors.Is(err, errNotLocal):
-		c.Title = tr.NotLocalFile()
-	case path == "":
-		c.Title, c.Description = tr.OpenFolderFailed(), err.Error()
 	default:
 		c.Title, c.Description = tr.OpenPathFailed(name), err.Error()
 	}
