@@ -94,14 +94,16 @@ func (en entry) screen() flowfile.Screen {
 // same: a component's elements too, a picture's bytes, or a catalog's
 // messages or why they do not read.
 type scanned struct {
-	stamp stamp
-	entry entry
-	part  flowfile.Part
-	file  *flowfile.File
-	data  []byte
-	msgs  flowfile.Messages
-	vars  *flowfile.Variables
-	err   string
+	stamp  stamp
+	entry  entry
+	part   flowfile.Part
+	file   *flowfile.File
+	data   []byte
+	width  int
+	height int
+	msgs   flowfile.Messages
+	vars   *flowfile.Variables
+	err    string
 }
 
 // components are what the open folder's designs use, by name: its
@@ -134,12 +136,14 @@ type assets map[string]asset
 // which tells them apart without comparing them. The bytes stay the same
 // slice while the file does, so NSGo keeps the picture it decoded.
 type asset struct {
-	stamp stamp
-	lent  []stamp
-	data  []byte
-	msgs  flowfile.Messages
-	vars  *flowfile.Variables
-	err   string
+	stamp  stamp
+	lent   []stamp
+	data   []byte
+	width  int
+	height int
+	msgs   flowfile.Messages
+	vars   *flowfile.Variables
+	err    string
 }
 
 func sameAssets(a, b assets) bool {
@@ -376,9 +380,10 @@ func (s scanner) asset(p, rel string) (asset, bool) {
 		c := s.read(p, func(c *scanned) {
 			if c.stamp.size > 0 && c.stamp.size <= assetLimit {
 				c.data, _ = s.readFile(p)
+				c.width, c.height = decodeImageSize(c.data)
 			}
 		})
-		return asset{stamp: c.stamp, data: c.data}, len(c.data) > 0
+		return asset{stamp: c.stamp, data: c.data, width: c.width, height: c.height}, len(c.data) > 0
 	case flowfile.IsLocale(rel):
 		c := s.read(p, func(c *scanned) {
 			if data, err := s.readFile(p); err != nil {
