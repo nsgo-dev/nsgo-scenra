@@ -28,7 +28,7 @@ import (
 const demoBuild = true
 
 // SCENRA_DEMO_OPEN lists the files the demo opens, the last shown,
-// SCENRA_DEMO_APPEARANCE light or dark forces the appearance, and
+// SCENRA_DEMO_CHAT=1 then shows the conversation, SCENRA_DEMO_APPEARANCE light or dark forces the appearance, and
 // SCENRA_DEMO_LANG=zh writes the conversation in Chinese. They are read
 // once at start.
 var demoWords = demoEnglish
@@ -51,7 +51,8 @@ func demoOptions() []nsgo.Option {
 }
 
 // demoOpen opens the files SCENRA_DEMO_OPEN lists, a second apart, as
-// a flow chart opened first in its folder draws nothing.
+// a flow chart opened first in its folder draws nothing, then focuses the
+// composer when SCENRA_DEMO_CHAT asks, as only then the conversation shows.
 func demoOpen(t *tabs) {
 	paths := filepath.SplitList(os.Getenv("SCENRA_DEMO_OPEN"))
 	if len(paths) == 0 {
@@ -68,6 +69,15 @@ func demoOpen(t *tabs) {
 			time.Sleep(time.Second)
 			t.cx.Post(func() { open(path) })
 		}
+		if os.Getenv("SCENRA_DEMO_CHAT") != "1" {
+			return
+		}
+		time.Sleep(time.Second)
+		t.cx.Post(func() {
+			if tb := t.shown.GetUntracked(); tb != nil {
+				tb.e.FocusAssistant()
+			}
+		})
 	}()
 }
 

@@ -24,9 +24,10 @@ const scratch = mkdtempSync(path.join(os.tmpdir(), 'scenra-screenshots-'));
 const binary = path.join(scratch, 'scenra-demo');
 
 // The files each shot opens, in turn, from the project's folder: a flow
-// chart draws only once a design showed before it.
+// chart draws only once a design showed before it. Chat shows the
+// conversation over the canvas.
 const shots = {
-  app: { open: ['desktop-discover.scenra', 'desktop-now-playing.scenra'] },
+  app: { open: ['desktop-discover.scenra', 'desktop-now-playing.scenra'], chat: true },
   flow: { open: ['desktop-discover.scenra', 'flows/desktop-home-to-player.scenra'] },
   phone: { open: ['mobile-now-playing.scenra', 'mobile-discover.scenra'] },
 };
@@ -56,13 +57,14 @@ async function capture({ lang, appearance, shot }) {
   mkdirSync(home, { recursive: true });
   cpSync(path.join(scripts, 'music', lang), project, { recursive: true });
 
-  const { open } = shots[shot];
+  const { open, chat } = shots[shot];
   const env = {
     ...process.env,
     HOME: home,
     SCENRA_DEMO_OPEN: open.map((file) => path.join(project, file)).join(':'),
     SCENRA_DEMO_APPEARANCE: appearance,
     SCENRA_DEMO_LANG: lang,
+    SCENRA_DEMO_CHAT: chat ? '1' : '',
   };
   const [languages, locale] = locales[lang];
   const output = path.join(screens, lang, `${shot}-${appearance}.png`);
@@ -77,7 +79,7 @@ async function capture({ lang, appearance, shot }) {
     }
     if (!id) throw new Error('The demo window did not appear.');
     // The demo opens a file a second.
-    await sleep(1500 + open.length * 1000);
+    await sleep(1500 + (open.length + (chat ? 1 : 0)) * 1000);
 
     mkdirSync(path.dirname(output), { recursive: true });
     execFileSync('screencapture', ['-x', '-o', `-l${id}`, output], { stdio: 'inherit' });
