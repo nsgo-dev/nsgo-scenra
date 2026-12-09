@@ -139,3 +139,57 @@ func TestTheVariablesShowOnAPageOfTheirOwn(t *testing.T) {
 	app.Press("id:files >> label:home")
 	app.WaitForGone("id:variables", time.Second)
 }
+
+func TestDesignToolbarSwitchesDesignTheme(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"variables.yaml": `variables:
+  surface:
+    light: "#eeeeee"
+    dark: "#222222"
+`,
+		"home.scenra": "design a\nbox class=\"bg-surface\"\n  text \"Auto\"\nend\n\n" +
+			"design b mode=light\nbox class=\"bg-surface\"\n  text \"Pinned\"\nend\n",
+		"components/chip.scenra": "component\nbox class=\"bg-surface\"\n  text \"Chip\"\nend\n",
+	})
+	app, e := startEditor(t)
+	openPath(t, app, e, filepath.Join(dir, "home.scenra"))
+	app.WaitFor("design >> text:Auto", 5*time.Second)
+
+	// Defaults to following the app appearance (light in tests).
+	if got := e.DesignTheme(); got != core.AppearanceSystem {
+		t.Fatalf("default DesignTheme = %v, want AppearanceSystem", got)
+	}
+	bg := func(id string) core.Color { t.Helper(); return app.Find("id:" + id).Style.Background }
+	if got := bg("element-0/0"); got != core.RGB(0xeeeeee) {
+		t.Fatalf("default background = %v, want #eeeeee", got)
+	}
+
+	// Switch to dark from the design toolbar; an explicit mode=light design keeps light.
+	app.Press("id:design-theme")
+	app.WaitFor("id:design-theme-dark", time.Second)
+	app.Find("id:design-theme-app")
+	app.Press("id:design-theme-dark")
+	app.WaitUntil(5*time.Second, func() bool { return bg("element-0/0") == core.RGB(0x222222) })
+	if got := e.DesignTheme(); got != core.AppearanceDark {
+		t.Fatalf("DesignTheme after dark = %v, want AppearanceDark", got)
+	}
+	if got := bg("element-1/0"); got != core.RGB(0xeeeeee) {
+		t.Fatalf("explicit mode=light background = %v, want #eeeeee", got)
+	}
+
+	// Switch back to follow app from the showcase toolbar.
+	app.Post(e.ShowComponents)
+	app.WaitFor("id:showcase >> text:Chip", 5*time.Second)
+	if got := app.Find("id:showcase >> id:element-0/0").Style.Background; got != core.RGB(0x222222) {
+		t.Fatalf("showcase dark background = %v, want #222222", got)
+	}
+	app.Press("id:showcase-theme")
+	app.WaitFor("id:showcase-theme-app", time.Second)
+	app.Press("id:showcase-theme-app")
+	app.WaitUntil(5*time.Second, func() bool {
+		return app.Find("id:showcase >> id:element-0/0").Style.Background == core.RGB(0xeeeeee)
+	})
+	if got := e.DesignTheme(); got != core.AppearanceSystem {
+		t.Fatalf("DesignTheme after follow app = %v, want AppearanceSystem", got)
+	}
+}

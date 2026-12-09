@@ -6,9 +6,14 @@
 package scenraview
 
 import (
+	"slices"
+
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
+
+	"github.com/oneo-me/nsgo-scenra/scenraview/locales"
 )
 
 // The views show an Editor. An app composes them, or shows its Window;
@@ -106,6 +111,134 @@ func canvasToolbar(cx *core.Scope, tools ...core.Node) core.Node {
 				Children: tools,
 			},
 		},
+	}
+}
+
+// toolbarMenuFace draws a toolbar menu trigger with the same size and hover/selected
+// states as a ghost ui.IconButton.
+func toolbarMenuFace(cx *core.Scope, icon func() *core.SVG, label string, selected func() bool) core.Node {
+	colors := ui.ColorsOf(cx)
+	face := core.View{
+		Style: core.Style{
+			Width: core.Pt(28), Height: core.Pt(28),
+			AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+			CornerRadius: 8,
+		},
+		StyleFunc: func() core.Style {
+			var bg core.Color
+			var hover, press float32 = 0.08, 0.14
+			if selected != nil && selected() {
+				bg = ui.Alpha(colors.Text(), 0.1)
+				hover, press = 0.14, 0.18
+			}
+			return core.Style{
+				Background: bg,
+				Hover:      &core.Style{Background: ui.Alpha(colors.Text(), hover)},
+				Active:     &core.Style{Background: ui.Alpha(colors.Text(), press)},
+			}
+		},
+		Children: []core.Node{ui.IconOf(icon, 16.8, colors.Text)},
+	}
+	return ui.Tooltip{Text: label, Placement: core.PlaceBottom, Trigger: face}
+}
+
+// designLocaleTool is a toolbar menu button for quickly switching the language
+// designs render in (defaulting to following the app). It hides when the open
+// project has no locale catalogs.
+func designLocaleTool(cx *core.Scope, e *Editor, prefix string) core.Node {
+	tr := locales.For(cx)
+	langs := core.NewMemoFunc(cx, func() []string { return e.assets.Get().languages() }, slices.Equal[[]string])
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		list := langs.Get()
+		if len(list) == 0 {
+			return core.Group{}
+		}
+		open := core.NewSignal(cx, false)
+		active := func() bool {
+			lang := e.DesignLocale()
+			return lang != "" && slices.Contains(list, lang)
+		}
+		items := make([]core.Node, 0, len(list)+2)
+		items = append(items,
+			ui.MenuItem{
+				Text:     tr.FollowApp(),
+				Checked:  func() bool { return !active() },
+				OnSelect: func() { e.SetDesignLocale("") },
+				TestID:   prefix + "-locale-app",
+			},
+			ui.MenuSeparator{},
+		)
+		for _, lang := range list {
+			lang := lang
+			items = append(items, ui.MenuItem{
+				Text:     languageDisplayName(lang),
+				Checked:  func() bool { return e.DesignLocale() == lang },
+				OnSelect: func() { e.SetDesignLocale(lang) },
+				TestID:   prefix + "-locale-" + lang,
+			})
+		}
+		return ui.Menu{
+			Open:         open.Get,
+			OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) },
+			Face:         toolbarMenuFace(cx, lucide.Languages, tr.DesignLanguage(), active),
+			Label:        tr.DesignLanguage(),
+			Placement:    core.PlaceBottom,
+			Align:        core.AlignCenter,
+			MaxHeight:    320,
+			Children:     items,
+			TestID:       prefix + "-locale",
+		}
+	})
+}
+
+// designThemeTool is a toolbar menu button for quickly switching the light/dark
+// appearance designs render in (defaulting to following the app).
+func designThemeTool(cx *core.Scope, e *Editor, prefix string) core.Node {
+	tr := locales.For(cx)
+	open := core.NewSignal(cx, false)
+	icon := func() *core.SVG {
+		switch e.DesignTheme() {
+		case core.AppearanceLight:
+			return lucide.Sun()
+		case core.AppearanceDark:
+			return lucide.Moon()
+		default:
+			return lucide.SunMoon()
+		}
+	}
+	active := func() bool { return e.DesignTheme() != core.AppearanceSystem }
+	return ui.Menu{
+		Open:         open.Get,
+		OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) },
+		Face:         toolbarMenuFace(cx, icon, tr.DesignTheme(), active),
+		Label:        tr.DesignTheme(),
+		Placement:    core.PlaceBottom,
+		Align:        core.AlignCenter,
+		Children: []core.Node{
+			ui.MenuItem{
+				Text:     tr.FollowApp(),
+				Icon:     lucide.SunMoon,
+				Checked:  func() bool { return e.DesignTheme() == core.AppearanceSystem },
+				OnSelect: func() { e.SetDesignTheme(core.AppearanceSystem) },
+				TestID:   prefix + "-theme-app",
+			},
+			ui.MenuSeparator{},
+			ui.MenuItem{
+				Text:     tr.ThemeLight(),
+				Icon:     lucide.Sun,
+				Checked:  func() bool { return e.DesignTheme() == core.AppearanceLight },
+				OnSelect: func() { e.SetDesignTheme(core.AppearanceLight) },
+				TestID:   prefix + "-theme-light",
+			},
+			ui.MenuItem{
+				Text:     tr.ThemeDark(),
+				Icon:     lucide.Moon,
+				Checked:  func() bool { return e.DesignTheme() == core.AppearanceDark },
+				OnSelect: func() { e.SetDesignTheme(core.AppearanceDark) },
+				TestID:   prefix + "-theme-dark",
+			},
+		},
+		TestID: prefix + "-theme",
 	}
 }
 

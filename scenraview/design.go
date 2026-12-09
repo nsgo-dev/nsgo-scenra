@@ -8,7 +8,6 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base/camera"
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
@@ -349,6 +348,9 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 	picture := core.Dynamic(func(cx *core.Scope) core.Node {
 		sel.parts, sel.assets = look.Get().parts, look.Get().assets
 		sel.wireframe, sel.zoom = e.Wireframe(), c.Zoom
+		shownLocale := e.shownLocale(cx)
+		sel.locale = func() string { return e.shownLocale(cx) }
+		sel.appearance = e.DesignTheme()
 		sel.isView = isViewFile(e.rel(core.Untracked(cx, e.cur).path))
 		// What the outlets show draws again as it changes, and the
 		// designs filling outlets as their outlets lay out.
@@ -394,12 +396,14 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 			still.bare = sel.bare
 			still.wireframe = sel.wireframe
 			still.zoom = sel.zoom
+			still.locale = sel.locale
+			still.appearance = sel.appearance
 			screens = []core.Node{withVariants(cx, s, 0, framed(0, screenView(cx, s, 0, sel)), still)}
 		} else {
 			style.Width, style.Height = core.Pt(total.Width), core.Pt(total.Height)
 			for i, screen := range s.Screens {
 				w, _ := sizeOf(s, i, sel.hosted)
-				name := sel.assets.named(i18n.Language(cx), screen.Key, screen.Name)
+				name := sel.assets.named(shownLocale, screen.Key, screen.Name)
 				if name == "" {
 					name = screen.ID
 				}
@@ -422,6 +426,8 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 		tool(lucide.ZoomIn, tr.ZoomIn(), c.ZoomIn, "design-zoom-in"),
 		tool(lucide.Scan, tr.Fit(), c.Fit, "design-fit"),
 		ui.IconButton{Icon: lucide.Frame, Label: tr.Wireframe(), Selected: e.Wireframe, OnPress: e.ToggleWireframe, TestID: "design-wireframe"},
+		designLocaleTool(cx, e, "design"),
+		designThemeTool(cx, e, "design"),
 		core.Show{When: func() bool { return hasTaps() || len(e.cur().doc.Get().Notes()) > 0 }, Then: func(*core.Scope) core.Node {
 			return tool(lucide.MousePointerClick, tr.ShowTaps(), flash, "design-show-taps")
 		}},

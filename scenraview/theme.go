@@ -104,12 +104,12 @@ func themeColors(theme *core.Theme, dark bool) func(name string) (flowfile.Value
 	}
 }
 
-// modal shows node in the modes words shows over modes, those of what
-// holds it: the theme of the variables in them, and light or dark when
-// words names one. It returns node as it is where words shows nothing
-// new and there are no variables.
-func modal(node core.Node, vars *flowfile.Variables, modes []string, words string) core.Node {
-	appearance := core.AppearanceSystem
+// modal shows what build draws in the modes words shows over modes, those
+// of what holds it: the theme of the variables in them, and light or dark
+// when words or base names one (words wins over base). It calls build
+// directly where words and base show nothing new and there are no variables.
+func modal(cx *core.Scope, build func(*core.Scope) core.Node, vars *flowfile.Variables, modes []string, words string, base core.Appearance) core.Node {
+	appearance := base
 	for _, w := range strings.Fields(words) {
 		switch w {
 		case "light":
@@ -119,7 +119,7 @@ func modal(node core.Node, vars *flowfile.Variables, modes []string, words strin
 		}
 	}
 	if vars == nil && appearance == core.AppearanceSystem {
-		return node
+		return build(cx)
 	}
 	var theme *core.Theme
 	if vars != nil {
@@ -132,7 +132,7 @@ func modal(node core.Node, vars *flowfile.Variables, modes []string, words strin
 		if appearance != core.AppearanceSystem {
 			cx.SetSubtreeAppearance(appearance)
 		}
-		return node
+		return build(cx)
 	})
 }
 

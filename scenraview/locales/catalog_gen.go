@@ -128,6 +128,11 @@ const (
 	textHidePanels
 	textHideOutlines
 	textWireframe
+	textDesignLanguage
+	textDesignTheme
+	textFollowApp
+	textThemeLight
+	textThemeDark
 	textSaved
 	textAssistant
 	textNewChat
@@ -267,6 +272,11 @@ var keyOfText = [numTexts]string{
 	"hidePanels",
 	"hideOutlines",
 	"wireframe",
+	"designLanguage",
+	"designTheme",
+	"followApp",
+	"themeLight",
+	"themeDark",
 	"saved",
 	"assistant",
 	"newChat",
@@ -386,31 +396,31 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("EditedOpen Folder…SaveOpen a folder to design an app in its Scenra files, a design or a flow chart each.Choose a file in the sidebar, or ask the assistant to design an app or draw a flow.FilesThe designs and flows of this folder appear here.ExpandSettings…Actual SizeZoom InZoom OutFit to WindowLeft to RightHide Side PanelsHide Component OutlinesWireframe ModeSavedAssistantNew ChatConversationsDelete ConversationLet's design an app togetherDescribe an app or a process, and the assistant asks what it needs and draws its designs and flows in this folder.To doIn progressDoneBlockedSkippedThis flow has no steps yet. Ask the assistant to draw them.This design is empty. Ask the assistant to draw it.CommentWhat should change here?SaveRemove CommentAsk AssistantAsk the Assistant to Resolve CommentsThis file could not be openedAsk the Assistant to Fix ItNoteWhat should others know here?Remove NoteCloses this screenCloses the windowShow What Can Be Tapped and NotesFlowsViewsProjectsScreensNo flows yet.No views yet.No components yet.DesktopPhoneTabletComponentsThe components of this folder's components folder show here together.DefaultVariablesThe variables of this folder's variables.yaml show here.NameLightDarkMessageSendStopJump to latestReply…Describe an app or a process to design…Interrupt and redirect…Looking for coding agents…No coding agent found. Install a supported one, such as Claude Code, Codex or Cursor, then look again.Look againStarting the agent…Loading the conversation…ThinkingThinkingMinimalLowMediumHighExtra highMaxUltraStandardFastChoose a modelSearch modelsNo matching results.Looking for models…No models are enabled. Enable them in Settings › Agents.Context windowThinkRunReadEditSearchListToolThoughtWorkedLayersPropertiesNo layersNo selectionKindIDNamePathTextLabelDeviceSizeDirectionStatusClassKeySourceInOutletPanelGlassModeTapBackdropVariantsComponentIconSlotTop to BottomResize sidebarResize inspectorResize layers",
+var textsEn = i18n.NewTexts("EditedOpen Folder…SaveOpen a folder to design an app in its Scenra files, a design or a flow chart each.Choose a file in the sidebar, or ask the assistant to design an app or draw a flow.FilesThe designs and flows of this folder appear here.ExpandSettings…Actual SizeZoom InZoom OutFit to WindowLeft to RightHide Side PanelsHide Component OutlinesWireframe ModeDesign LanguageDesign ThemeFollow appLightDarkSavedAssistantNew ChatConversationsDelete ConversationLet's design an app togetherDescribe an app or a process, and the assistant asks what it needs and draws its designs and flows in this folder.To doIn progressDoneBlockedSkippedThis flow has no steps yet. Ask the assistant to draw them.This design is empty. Ask the assistant to draw it.CommentWhat should change here?SaveRemove CommentAsk AssistantAsk the Assistant to Resolve CommentsThis file could not be openedAsk the Assistant to Fix ItNoteWhat should others know here?Remove NoteCloses this screenCloses the windowShow What Can Be Tapped and NotesFlowsViewsProjectsScreensNo flows yet.No views yet.No components yet.DesktopPhoneTabletComponentsThe components of this folder's components folder show here together.DefaultVariablesThe variables of this folder's variables.yaml show here.NameLightDarkMessageSendStopJump to latestReply…Describe an app or a process to design…Interrupt and redirect…Looking for coding agents…No coding agent found. Install a supported one, such as Claude Code, Codex or Cursor, then look again.Look againStarting the agent…Loading the conversation…ThinkingThinkingMinimalLowMediumHighExtra highMaxUltraStandardFastChoose a modelSearch modelsNo matching results.Looking for models…No models are enabled. Enable them in Settings › Agents.Context windowThinkRunReadEditSearchListToolThoughtWorkedLayersPropertiesNo layersNo selectionKindIDNamePathTextLabelDeviceSizeDirectionStatusClassKeySourceInOutletPanelGlassModeTapBackdropVariantsComponentIconSlotTop to BottomResize sidebarResize inspectorResize layers",
 	[]uint16{
 		6, 14, 4, 82, 83, 5, 49, 6, 11, 11, 7, 8, 13, 13, 16, 23,
-		14, 5, 9, 8, 13, 19, 28, 114, 5, 11, 4, 7, 7, 59, 51, 7,
-		24, 4, 14, 13, 37, 29, 27, 4, 29, 11, 18, 17, 33, 5, 5, 8,
-		7, 13, 13, 18, 7, 5, 6, 10, 69, 7, 9, 56, 4, 5, 4, 7,
-		4, 4, 14, 8, 41, 25, 28, 102, 10, 21, 27, 8, 8, 7, 3, 6,
-		4, 10, 3, 5, 8, 4, 14, 13, 20, 21, 58, 14, 5, 3, 4, 4,
-		6, 4, 4, 7, 6, 6, 10, 9, 12, 4, 2, 4, 4, 4, 5, 6,
-		4, 9, 6, 5, 3, 6, 2, 6, 5, 5, 4, 3, 8, 8, 9, 4,
-		4, 13, 14, 16, 13,
+		14, 15, 12, 10, 5, 4, 5, 9, 8, 13, 19, 28, 114, 5, 11, 4,
+		7, 7, 59, 51, 7, 24, 4, 14, 13, 37, 29, 27, 4, 29, 11, 18,
+		17, 33, 5, 5, 8, 7, 13, 13, 18, 7, 5, 6, 10, 69, 7, 9,
+		56, 4, 5, 4, 7, 4, 4, 14, 8, 41, 25, 28, 102, 10, 21, 27,
+		8, 8, 7, 3, 6, 4, 10, 3, 5, 8, 4, 14, 13, 20, 21, 58,
+		14, 5, 3, 4, 4, 6, 4, 4, 7, 6, 6, 10, 9, 12, 4, 2,
+		4, 4, 4, 5, 6, 4, 9, 6, 5, 3, 6, 2, 6, 5, 5, 4,
+		3, 8, 8, 9, 4, 4, 13, 14, 16, 13,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("已编辑打开文件夹…保存打开一个文件夹，在其中的 Scenra 文件里设计应用，每个文件是一张设计图或一张流程图。在侧边栏选择一个文件，或让助手设计应用、绘制流程。文件这个文件夹中的设计和流程会出现在这里。展开设置…实际大小放大缩小适合窗口从左到右隐藏两侧面板隐藏组件虚线边框线框模式已保存助手新对话对话删除对话一起来设计应用描述一个应用或流程，助手会询问所需的细节，并在这个文件夹中画出它的设计和流程。待办进行中已完成受阻已跳过这个流程还没有步骤，让助手画出来吧。这张设计还是空的，让助手画出来吧。评论这里需要怎么改？保存删除评论问助手让助手处理评论无法打开这个文件让助手修复备注这里有什么需要说明的？删除备注关闭这个界面关闭窗口显示可点击的区域和备注流程子视图项目界面还没有流程。还没有子视图。还没有组件。桌面手机平板组件此文件夹 components 中的组件会在这里一起展示。默认变量此文件夹 variables.yaml 中的变量会在这里展示。名称浅色深色消息发送停止跳到最新回复…描述要设计的应用或流程…中断并重新引导…正在查找编程智能体…没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Cursor，然后重新查找。重新查找正在启动智能体…正在加载对话…思考思考中…最低低中高超高最高极致标准快速选择模型搜索模型没有匹配结果。正在查找模型…没有已启用的模型。请在“设置 › 智能体”中启用。上下文窗口思考运行读取编辑搜索列出工具已思考已完成图层属性暂无图层未选中图层类型ID名称路径文本标签设备尺寸方向状态样式键来源嵌入插槽口面板玻璃模式点击背景变体组件图标插槽从上到下调整侧边栏宽度调整检查器宽度调整图层区域高度",
+var textsZhHans = i18n.NewTexts("已编辑打开文件夹…保存打开一个文件夹，在其中的 Scenra 文件里设计应用，每个文件是一张设计图或一张流程图。在侧边栏选择一个文件，或让助手设计应用、绘制流程。文件这个文件夹中的设计和流程会出现在这里。展开设置…实际大小放大缩小适合窗口从左到右隐藏两侧面板隐藏组件虚线边框线框模式设计稿语言设计稿主题跟随软件浅色深色已保存助手新对话对话删除对话一起来设计应用描述一个应用或流程，助手会询问所需的细节，并在这个文件夹中画出它的设计和流程。待办进行中已完成受阻已跳过这个流程还没有步骤，让助手画出来吧。这张设计还是空的，让助手画出来吧。评论这里需要怎么改？保存删除评论问助手让助手处理评论无法打开这个文件让助手修复备注这里有什么需要说明的？删除备注关闭这个界面关闭窗口显示可点击的区域和备注流程子视图项目界面还没有流程。还没有子视图。还没有组件。桌面手机平板组件此文件夹 components 中的组件会在这里一起展示。默认变量此文件夹 variables.yaml 中的变量会在这里展示。名称浅色深色消息发送停止跳到最新回复…描述要设计的应用或流程…中断并重新引导…正在查找编程智能体…没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Cursor，然后重新查找。重新查找正在启动智能体…正在加载对话…思考思考中…最低低中高超高最高极致标准快速选择模型搜索模型没有匹配结果。正在查找模型…没有已启用的模型。请在“设置 › 智能体”中启用。上下文窗口思考运行读取编辑搜索列出工具已思考已完成图层属性暂无图层未选中图层类型ID名称路径文本标签设备尺寸方向状态样式键来源嵌入插槽口面板玻璃模式点击背景变体组件图标插槽从上到下调整侧边栏宽度调整检查器宽度调整图层区域高度",
 	[]uint16{
 		9, 18, 6, 119, 75, 6, 57, 6, 9, 12, 6, 6, 12, 12, 18, 24,
-		12, 9, 6, 9, 6, 12, 21, 117, 6, 9, 9, 6, 9, 54, 51, 6,
-		24, 6, 12, 9, 21, 24, 15, 6, 33, 12, 18, 12, 33, 6, 9, 6,
-		6, 18, 21, 18, 6, 6, 6, 6, 63, 6, 6, 61, 6, 6, 6, 6,
-		6, 6, 12, 9, 36, 24, 30, 121, 12, 24, 21, 6, 12, 6, 3, 3,
-		3, 6, 6, 6, 6, 6, 12, 12, 21, 21, 71, 15, 6, 6, 6, 6,
-		6, 6, 6, 9, 9, 6, 6, 12, 15, 6, 2, 6, 6, 6, 6, 6,
-		6, 6, 6, 6, 3, 6, 6, 9, 6, 6, 6, 6, 6, 6, 6, 6,
-		6, 12, 21, 21, 24,
+		12, 15, 15, 12, 6, 6, 9, 6, 9, 6, 12, 21, 117, 6, 9, 9,
+		6, 9, 54, 51, 6, 24, 6, 12, 9, 21, 24, 15, 6, 33, 12, 18,
+		12, 33, 6, 9, 6, 6, 18, 21, 18, 6, 6, 6, 6, 63, 6, 6,
+		61, 6, 6, 6, 6, 6, 6, 12, 9, 36, 24, 30, 121, 12, 24, 21,
+		6, 12, 6, 3, 3, 3, 6, 6, 6, 6, 6, 12, 12, 21, 21, 71,
+		15, 6, 6, 6, 6, 6, 6, 6, 9, 9, 6, 6, 12, 15, 6, 2,
+		6, 6, 6, 6, 6, 6, 6, 6, 6, 3, 6, 6, 9, 6, 6, 6,
+		6, 6, 6, 6, 6, 6, 12, 21, 21, 24,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -692,6 +702,41 @@ func Wireframe(cx *core.Scope) string { return textFor(cx, textWireframe) }
 
 // Wireframe is the package's Wireframe in the language of msgs.
 func (msgs Messages) Wireframe() string { return msgs.text(textWireframe) }
+
+// DesignLanguage says "Design Language"
+// in the language the app shows under cx.
+func DesignLanguage(cx *core.Scope) string { return textFor(cx, textDesignLanguage) }
+
+// DesignLanguage is the package's DesignLanguage in the language of msgs.
+func (msgs Messages) DesignLanguage() string { return msgs.text(textDesignLanguage) }
+
+// DesignTheme says "Design Theme"
+// in the language the app shows under cx.
+func DesignTheme(cx *core.Scope) string { return textFor(cx, textDesignTheme) }
+
+// DesignTheme is the package's DesignTheme in the language of msgs.
+func (msgs Messages) DesignTheme() string { return msgs.text(textDesignTheme) }
+
+// FollowApp says "Follow app"
+// in the language the app shows under cx.
+func FollowApp(cx *core.Scope) string { return textFor(cx, textFollowApp) }
+
+// FollowApp is the package's FollowApp in the language of msgs.
+func (msgs Messages) FollowApp() string { return msgs.text(textFollowApp) }
+
+// ThemeLight says "Light"
+// in the language the app shows under cx.
+func ThemeLight(cx *core.Scope) string { return textFor(cx, textThemeLight) }
+
+// ThemeLight is the package's ThemeLight in the language of msgs.
+func (msgs Messages) ThemeLight() string { return msgs.text(textThemeLight) }
+
+// ThemeDark says "Dark"
+// in the language the app shows under cx.
+func ThemeDark(cx *core.Scope) string { return textFor(cx, textThemeDark) }
+
+// ThemeDark is the package's ThemeDark in the language of msgs.
+func (msgs Messages) ThemeDark() string { return msgs.text(textThemeDark) }
 
 // DiagramLabel says "Flow chart with {nodes, plural, one {# node} other {# nodes}} and {edges, plural, one {# edge} other {# edges}}."
 // in the language the app shows under cx.

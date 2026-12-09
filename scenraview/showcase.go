@@ -254,9 +254,15 @@ func groupHeading(cx *core.Scope, text string, at core.Point, width core.Points,
 // them: nothing opens, plays or selects here. Without components it draws
 // empty.
 func showcaseBoard(cx *core.Scope, files func() []entry, parts func() components, pics func() assets, bare func() bool, zoom func() float64,
-	empty core.Node, testID string) core.Node {
+	locale func() string, appearance func() core.Appearance, empty core.Node, testID string) core.Node {
 	colors := ui.ColorsOf(cx)
-	entries := core.NewMemoFunc(cx, func() []entry { return componentEntries(localized(files(), pics(), i18n.Language(cx))) }, slices.Equal[[]entry])
+	lang := func() string {
+		if locale != nil {
+			return locale()
+		}
+		return i18n.Language(cx)
+	}
+	entries := core.NewMemoFunc(cx, func() []entry { return componentEntries(localized(files(), pics(), lang())) }, slices.Equal[[]entry])
 	look := core.NewMemoFunc(cx, func() lookOf { return lookOf{parts: parts(), assets: pics()} },
 		func(a, b lookOf) bool { return sameComponents(a.parts, b.parts) && sameAssets(a.assets, b.assets) })
 	// measured are the sizes the components laid out at, by index.
@@ -327,6 +333,10 @@ func showcaseBoard(cx *core.Scope, files func() []entry, parts func() components
 		look := look.GetUntracked()
 		sel := stillSelection(cx, f.Screens, look.parts, look.assets)
 		sel.bare = bare
+		sel.locale = lang
+		if appearance != nil {
+			sel.appearance = appearance()
+		}
 		// Each draws as its own file does: the component is around its
 		// elements, which cannot use it again.
 		// A component that does not parse shows where it is.
@@ -404,7 +414,8 @@ func showcasePane(cx *core.Scope, e *Editor) core.Node {
 		ui.Icon(lucide.Component, 28, colors.Muted),
 		core.Text{Content: tr.ComponentsEmpty(), Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(320)},
 			StyleFunc: ui.Colored(colors.Muted)}}}
-	picture := showcaseBoard(cx, e.files.Get, e.parts.Get, e.assets.Get, e.OutlinesHidden, c.Zoom, empty, "showcase")
+	picture := showcaseBoard(cx, e.files.Get, e.parts.Get, e.assets.Get, e.OutlinesHidden, c.Zoom,
+		func() string { return e.shownLocale(cx) }, e.DesignTheme, empty, "showcase")
 	tool := func(icon func() *core.SVG, label string, press func(), testID string) core.Node {
 		return ui.IconButton{Icon: icon, Label: label, OnPress: press, TestID: testID}
 	}
@@ -412,6 +423,8 @@ func showcasePane(cx *core.Scope, e *Editor) core.Node {
 		tool(lucide.ZoomOut, tr.ZoomOut(), c.ZoomOut, "showcase-zoom-out"),
 		tool(lucide.ZoomIn, tr.ZoomIn(), c.ZoomIn, "showcase-zoom-in"),
 		tool(lucide.Scan, tr.Fit(), c.Fit, "showcase-fit"),
+		designLocaleTool(cx, e, "showcase"),
+		designThemeTool(cx, e, "showcase"),
 	)
 	canvas := camera.View{TestID: "showcase-camera", State: c, Content: picture, FitMargin: designFitMargin, Style: overflowing,
 		Children: []core.Node{toolbar}}
@@ -450,7 +463,7 @@ func (s Showcase) Render(cx *core.Scope) core.Node {
 	bare := func() bool { return true }
 	one := func() float64 { return 1 }
 	board := showcaseBoard(cx, func() []entry { return read.Get().files }, func() components { return read.Get().parts },
-		func() assets { return read.Get().pics }, bare, one, nil, "showcase")
+		func() assets { return read.Get().pics }, bare, one, nil, nil, nil, "showcase")
 	return core.View{TestID: s.TestID, Style: core.Style{AlignItems: core.AlignStart}.Merge(s.Style), Children: []core.Node{board}}
 }
 

@@ -8,6 +8,8 @@ import (
 	"sync"
 
 	"github.com/nsgo-dev/nsgo/i18n"
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 
 	"github.com/oneo-me/nsgo-scenra/flowfile"
 )
@@ -46,6 +48,16 @@ func (a assets) messages(lang string) flowfile.Messages {
 
 // localePath is the path in the project of the catalog of lang.
 func localePath(lang string) string { return flowfile.LocalesDir + "/" + lang + ".yaml" }
+
+// languageDisplayName returns lang's name in itself, falling back to lang.
+func languageDisplayName(lang string) string {
+	if tag, err := language.Parse(lang); err == nil {
+		if name := display.Self.Name(tag); name != "" {
+			return name
+		}
+	}
+	return lang
+}
 
 // catalogs keeps a catalog per set of languages, which remembers the
 // locales it matched.

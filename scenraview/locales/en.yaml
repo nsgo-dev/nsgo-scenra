@@ -15,6 +15,11 @@ leftToRight: Left to Right
 hidePanels: Hide Side Panels
 hideOutlines: Hide Component Outlines
 wireframe: Wireframe Mode
+designLanguage: Design Language
+designTheme: Design Theme
+followApp: Follow app
+themeLight: Light
+themeDark: Dark
 diagramLabel: "Flow chart with {nodes, plural, one {# node} other {# nodes}} and {edges, plural, one {# edge} other {# edges}}."
 openFailed: "Could not open the file: {error}"
 saveFailed: "Could not save the file: {error}"

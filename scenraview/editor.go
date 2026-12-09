@@ -186,7 +186,11 @@ type Editor struct {
 	// wireframe draws designs as outlines without fills, shadows, glass
 	// or images.
 	wireframe *core.Signal[bool]
-	a         *assistant
+	// designLocale overrides the language designs show in; "" follows the app.
+	designLocale *core.Signal[string]
+	// designTheme overrides the appearance designs show in; AppearanceSystem follows the app.
+	designTheme *core.Signal[core.Appearance]
+	a           *assistant
 	// probe is what the unseen layer of the Workspace lays out, probes
 	// those waiting for it, and probing counts the layers mounted.
 	probe   *core.Signal[*probe]
@@ -212,7 +216,7 @@ func New(cx *core.Scope, opts Options) *Editor {
 		parts: core.NewSignalFunc(cx, components(nil), sameComponents), designs: core.NewSignalFunc(cx, designs(nil), sameDesigns), assets: core.NewSignalFunc(cx, assets(nil), sameAssets),
 		changes: core.NewSignalFunc(cx, changes(nil), sameChanges),
 		active:  core.NewSignal[*document](cx, nil),
-		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), sidebarWidth: core.NewSignal(cx, core.Points(sidebarWidth)), inspectorWidth: core.NewSignal(cx, core.Points(inspectorWidth)), layersHeight: core.NewSignal(cx, core.Points(layersHeight)), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), rescan: make(chan struct{}, 1),
+		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), sidebarWidth: core.NewSignal(cx, core.Points(sidebarWidth)), inspectorWidth: core.NewSignal(cx, core.Points(inspectorWidth)), layersHeight: core.NewSignal(cx, core.Points(layersHeight)), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), designLocale: core.NewSignal(cx, ""), designTheme: core.NewSignal(cx, core.AppearanceSystem), rescan: make(chan struct{}, 1),
 		focus: core.NewSignal(cx, focusing{}), page: core.NewSignal(cx, ""), probe: core.NewSignal[*probe](cx, nil)}
 	e.blank = e.newDocument(flowfile.File{}, "")
 	e.a = newAssistant(cx, e)
@@ -1030,6 +1034,25 @@ func (e *Editor) ToggleOutlines()      { e.outlinesHidden.Set(!e.outlinesHidden.
 // switches on and off.
 func (e *Editor) Wireframe() bool  { return e.wireframe.Get() }
 func (e *Editor) ToggleWireframe() { e.wireframe.Set(!e.wireframe.GetUntracked()) }
+
+// DesignLocale is the language designs show in, "" to follow the app,
+// which SetDesignLocale changes.
+func (e *Editor) DesignLocale() string        { return e.designLocale.Get() }
+func (e *Editor) SetDesignLocale(lang string) { e.designLocale.Set(lang) }
+
+// DesignTheme is the appearance designs show in, core.AppearanceSystem
+// to follow the app, which SetDesignTheme changes.
+func (e *Editor) DesignTheme() core.Appearance     { return e.designTheme.Get() }
+func (e *Editor) SetDesignTheme(a core.Appearance) { e.designTheme.Set(a) }
+
+// shownLocale is the language designs show in: the one chosen in the
+// toolbar when the project has a catalog for it, else the app's.
+func (e *Editor) shownLocale(cx *core.Scope) string {
+	if lang := e.designLocale.Get(); lang != "" && slices.Contains(e.assets.Get().languages(), lang) {
+		return lang
+	}
+	return i18n.Language(cx)
+}
 
 // ShowComponents shows every component of the open folder together, and
 // Showcase says they show; choosing a file shows it again.

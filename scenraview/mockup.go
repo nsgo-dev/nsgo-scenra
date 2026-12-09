@@ -74,6 +74,18 @@ type selection struct {
 	// modes are the modes of the project's variables the element drawn
 	// shows, as the design and the elements around it set them.
 	modes []string
+	// locale overrides the language texts show in; nil follows the app.
+	locale func() string
+	// appearance overrides the appearance designs show in; AppearanceSystem follows the app.
+	appearance core.Appearance
+}
+
+// lang returns the language sel's texts show in: sel.locale when set, else the app's.
+func (sel selection) lang(cx *core.Scope) string {
+	if sel.locale != nil {
+		return sel.locale()
+	}
+	return i18n.Language(cx)
 }
 
 // standIn is a use whose component's element at its top draws in its
@@ -516,7 +528,9 @@ func (pl *player) showTab(name string, screen int) {
 func screenView(cx *core.Scope, f flowfile.File, i int, sel selection) core.Node {
 	vars := sel.assets.variables()
 	sel.modes = vars.WithModes(vars.Defaults(), f.Screens[i].Mode)
-	return modal(screenFrame(cx, f, i, sel), vars, sel.modes, f.Screens[i].Mode)
+	return modal(cx, func(cx *core.Scope) core.Node {
+		return screenFrame(cx, f, i, sel)
+	}, vars, sel.modes, f.Screens[i].Mode, sel.appearance)
 }
 
 // screenFrame is screenView's drawing, in the modes sel shows.
@@ -632,7 +646,9 @@ func element(cx *core.Scope, el flowfile.Element, path []int, sel selection) cor
 	}
 	vars := sel.assets.variables()
 	sel.modes = vars.WithModes(sel.modes, words)
-	return modal(elementBody(cx, el, path, sel), vars, sel.modes, words)
+	return modal(cx, func(cx *core.Scope) core.Node {
+		return elementBody(cx, el, path, sel)
+	}, vars, sel.modes, words, core.AppearanceSystem)
 }
 
 // elementBody is element's drawing, in the modes sel shows.
@@ -733,7 +749,7 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			Children: kids}
 	case "text":
 		if key := el.Attr("key"); key != "" {
-			return core.Text{ContentFunc: func() string { return sel.assets.say(i18n.Language(cx), key, el.Text) }, Class: class,
+			return core.Text{ContentFunc: func() string { return sel.assets.say(sel.lang(cx), key, el.Text) }, Class: class,
 				OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
 		}
 		return core.Text{Content: el.Text, Class: class, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
