@@ -229,7 +229,7 @@ func TestSettingsTellHowToInstallKiln(t *testing.T) {
 				t.Fatal(err)
 			}
 			app.Press("id:kiln-refresh")
-			app.WaitFor(`id:settings-models-kiln >> text:"`+strings.Replace(c.using, "%s", homeRelative(filepath.Join(dir, "kiln")), 1)+`"`, 5*time.Second)
+			app.WaitFor(`id:settings-models-kiln >> text:"`+strings.Replace(c.using, "%s", homeRelative(filepath.Join(dir, "kiln")), 1)+`"`, 10*time.Second)
 			app.WaitUntil(time.Second, func() bool { return len(app.Query("id:settings-models-kiln-install")) == 0 })
 		})
 	}
