@@ -58,10 +58,13 @@ type kiln struct {
 	looking *core.Signal[bool]
 	on      *core.Signal[bool]
 	offer   atomic.Pointer[string]
-	// env is the login environment whose PATH is searched, read from the login shell when nil; home holds ~/go/bin; bundled is the app's own kiln's folder.
+	// ctx ends looking when the window closes; env is the login environment whose PATH is searched, read from the login shell when nil; home holds ~/go/bin; bundled is the app's own kiln's folder.
+	ctx           context.Context
 	env           []string
 	home, bundled string
 	run           int
+	// inherited is the agents' own PATH once looking has read it, so a folder already there is not added again.
+	inherited []string
 }
 
 // newKiln starts looking for kiln, offering the one found last meanwhile while it is still there, so the conversations restored at start have it.
@@ -72,8 +75,12 @@ func newKiln(cx *core.Scope, opts host.Options) *kiln {
 	if home == "" {
 		home, _ = os.UserHomeDir()
 	}
+	var bundled string
+	if dir := resourcesDir(); dir != "" {
+		bundled = filepath.Join(dir, "bin")
+	}
 	k := &kiln{cx: cx, found: core.NewSignal(cx, kilnFound{}), looking: core.NewSignal(cx, false), on: core.NewSignal(cx, off != "off"),
-		env: opts.Env, home: home, bundled: filepath.Join(resourcesDir(), "bin")}
+		ctx: cx.Context(), env: opts.Env, home: home, bundled: bundled}
 	if path, _ := st.GetItem(keyKilnPath); path != "" && agent.IsExecutable(path) {
 		k.found.Set(kilnFound{status: kilnReady, path: path})
 	}
@@ -87,16 +94,17 @@ func (k *kiln) look() {
 	k.run++
 	run := k.run
 	k.looking.Set(true)
-	env, home, bundled := k.env, k.home, k.bundled
+	ctx, env, home, bundled := k.ctx, k.env, k.home, k.bundled
 	go func() {
 		if env == nil {
 			env = shellenv.Load()
 		}
-		f := findKiln(context.Background(), kilnDirs(bundled, env, home), env)
+		f := findKiln(ctx, kilnDirs(bundled, env, home), env)
 		k.cx.Post(func() {
 			if run != k.run {
 				return
 			}
+			k.inherited = filepath.SplitList(agent.EnvValue(env, "PATH"))
 			k.looking.Set(false)
 			k.found.Set(f)
 			if f.status == kilnReady {
@@ -120,14 +128,20 @@ func (k *kiln) setOn(on bool) {
 	k.publish()
 }
 
-// publish offers the kiln found while the settings leave it on.
+// publish offers the kiln found while the settings leave it on, unless its folder is on the agents' PATH already.
 func (k *kiln) publish() {
-	if f := k.found.GetUntracked(); f.status == kilnReady && k.on.GetUntracked() {
-		path := kilnPath(filepath.Dir(f.path), k.bundled)
-		k.offer.Store(&path)
-	} else {
+	f := k.found.GetUntracked()
+	if f.status != kilnReady || !k.on.GetUntracked() {
 		k.offer.Store(nil)
+		return
 	}
+	dir := filepath.Dir(f.path)
+	if slices.ContainsFunc(k.inherited, func(d string) bool { return d != "" && filepath.Clean(d) == dir }) {
+		k.offer.Store(nil)
+		return
+	}
+	path := kilnPath(dir, k.bundled)
+	k.offer.Store(&path)
 }
 
 // kilnPath is the PATH putting dir, the found kiln's folder, where looking for kiln searched it: the app's own folder, which holds kiln alone, before the agent's PATH so it wins over a kiln of the user's as it did when looking, and the user's folders after it, so their order and what else they hold stay as the user set them.
@@ -145,7 +159,7 @@ func (k *kiln) key() string {
 	return strconv.Itoa(int(f.status)) + " " + f.path
 }
 
-// kilnDirs are where kiln is looked for, in order: the app's own, the login PATH, and where go install puts it, as kiln installs with Go.
+// kilnDirs are where kiln is looked for, in order: the app's own, the login PATH, and where go install puts it, as kiln installs with Go. Relative folders are left out, as they name wherever the app runs, such as a project.
 func kilnDirs(bundled string, env []string, home string) []string {
 	var dirs []string
 	if bundled != "" {
@@ -163,7 +177,7 @@ func kilnDirs(bundled string, env []string, home string) []string {
 	if home != "" {
 		dirs = append(dirs, filepath.Join(home, "go", "bin"))
 	}
-	return slices.DeleteFunc(dirs, func(d string) bool { return d == "" })
+	return slices.DeleteFunc(dirs, func(d string) bool { return !filepath.IsAbs(d) })
 }
 
 // findKiln is the first kiln in dirs that runs, else none.
@@ -189,6 +203,7 @@ func probeKiln(ctx context.Context, path string, env []string) bool {
 	cmd := exec.CommandContext(ctx, path, "help")
 	cmd.Env = env
 	cmd.WaitDelay = time.Second
+	hideConsole(cmd)
 	return cmd.Run() == nil && ctx.Err() == nil
 }
 

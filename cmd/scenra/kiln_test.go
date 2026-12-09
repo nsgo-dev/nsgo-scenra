@@ -41,11 +41,14 @@ func fakeKiln(t *testing.T, script string) string {
 	return dir
 }
 
+// Relative folders are never searched, so a project the app runs in cannot plant a kiln.
 func TestKilnDirsFollowTheBundleThePathAndGo(t *testing.T) {
 	sep := string(filepath.ListSeparator)
-	env := []string{"PATH=/a" + sep + sep + "/b", "GOBIN=/gobin", "GOPATH=/p1" + sep + "/p2"}
-	got := kilnDirs("/app/bin", env, "/home")
-	want := []string{"/app/bin", "/a", "/b", "/gobin", filepath.Join("/p1", "bin"), filepath.Join("/p2", "bin"), filepath.Join("/home", "go", "bin")}
+	root := t.TempDir()
+	at := func(p ...string) string { return filepath.Join(append([]string{root}, p...)...) }
+	env := []string{"PATH=" + at("a") + sep + sep + "." + sep + "bin" + sep + at("b"), "GOBIN=" + at("gobin"), "GOPATH=" + at("p1") + sep + "rel" + sep + at("p2")}
+	got := kilnDirs(at("app", "bin"), env, at("home"))
+	want := []string{at("app", "bin"), at("a"), at("b"), at("gobin"), at("p1", "bin"), at("p2", "bin"), at("home", "go", "bin")}
 	if !slices.Equal(got, want) {
 		t.Fatalf("dirs = %q, want %q", got, want)
 	}
@@ -109,13 +112,16 @@ func (d *recording) started() (agent.StartOptions, bool) {
 	return d.offered[0], true
 }
 
-// kilnApp starts the app whose login PATH is path, with the recording agent.
-func kilnApp(t *testing.T, path string, d *recording, opts ...nsgotest.Option) *nsgotest.App {
+// kilnApp starts the app whose login environment is env, with the recording agent.
+func kilnApp(t *testing.T, env []string, d *recording, opts ...nsgotest.Option) *nsgotest.App {
 	home := t.TempDir()
 	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return root(cx, host.Options{Env: []string{"PATH=" + path}, Home: home, Tools: []agent.Tool{agent.Claude}, Drivers: map[agent.Tool]agent.Driver{agent.Claude: d}})
+		return root(cx, host.Options{Env: env, Home: home, Tools: []agent.Tool{agent.Claude}, Drivers: map[agent.Tool]agent.Driver{agent.Claude: d}})
 	}, append([]nsgotest.Option{nsgotest.Size(1280, 800)}, opts...)...)
 }
+
+// goBin is a login environment where go install puts programs in dir, off the PATH.
+func goBin(dir string) []string { return []string{"PATH=", "GOBIN=" + dir} }
 
 // kept waits until the app keeps path as the kiln found, or none for "".
 func kept(t *testing.T, app *nsgotest.App, path string) {
@@ -136,17 +142,28 @@ func offeredPath(t *testing.T, app *nsgotest.App, d *recording) string {
 func TestTheAssistantIsOfferedTheKilnFound(t *testing.T) {
 	dir := fakeKiln(t, kilnRuns)
 	d := &recording{scripted: &scripted{}}
-	app := kilnApp(t, dir, d)
+	app := kilnApp(t, goBin(dir), d)
 	kept(t, app, filepath.Join(dir, "kiln"))
 	if path := offeredPath(t, app, d); path != agent.InheritedPath+string(filepath.ListSeparator)+dir {
 		t.Fatalf("PATH = %q, want kiln's folder after the agent's", path)
 	}
 }
 
+// A kiln on the agents' own PATH needs no entry, which would only repeat it.
+func TestTheAssistantRunsTheKilnOnItsPath(t *testing.T) {
+	dir := fakeKiln(t, kilnRuns)
+	d := &recording{scripted: &scripted{}}
+	app := kilnApp(t, []string{"PATH=" + dir}, d)
+	kept(t, app, filepath.Join(dir, "kiln"))
+	if path := offeredPath(t, app, d); path != "" {
+		t.Fatalf("PATH = %q, want the agent's own", path)
+	}
+}
+
 func TestTheAssistantIsNotOfferedKilnTurnedOff(t *testing.T) {
 	d := &recording{scripted: &scripted{}}
 	dir := fakeKiln(t, kilnRuns)
-	app := kilnApp(t, dir, d, nsgotest.Storage(map[string]string{keyKiln: "off"}))
+	app := kilnApp(t, goBin(dir), d, nsgotest.Storage(map[string]string{keyKiln: "off"}))
 	kept(t, app, filepath.Join(dir, "kiln"))
 	if path := offeredPath(t, app, d); path != "" {
 		t.Fatalf("kiln turned off was offered: PATH %q", path)
@@ -155,7 +172,7 @@ func TestTheAssistantIsNotOfferedKilnTurnedOff(t *testing.T) {
 
 func TestTheAssistantIsNotOfferedAKilnThatFails(t *testing.T) {
 	d := &recording{scripted: &scripted{}}
-	app := kilnApp(t, fakeKiln(t, kilnFails), d, nsgotest.Storage(map[string]string{keyKilnPath: "/gone/kiln"}))
+	app := kilnApp(t, goBin(fakeKiln(t, kilnFails)), d, nsgotest.Storage(map[string]string{keyKilnPath: "/gone/kiln"}))
 	kept(t, app, "")
 	if path := offeredPath(t, app, d); path != "" {
 		t.Fatalf("a failing kiln was offered: PATH %q", path)
@@ -165,7 +182,7 @@ func TestTheAssistantIsNotOfferedAKilnThatFails(t *testing.T) {
 func TestSettingsTurnKilnOff(t *testing.T) {
 	dir := fakeKiln(t, kilnRuns)
 	d := &recording{scripted: &scripted{}}
-	app := kilnApp(t, dir, d)
+	app := kilnApp(t, goBin(dir), d)
 	app.Press("id:open-settings")
 	app.WaitFor("id:settings", time.Second)
 	app.Press("id:settings-nav-models")
@@ -196,7 +213,7 @@ func TestSettingsTellHowToInstallKiln(t *testing.T) {
 	} {
 		t.Run(c.language, func(t *testing.T) {
 			dir := fakeKiln(t, kilnFails)
-			app := kilnApp(t, dir, &recording{scripted: &scripted{}}, nsgotest.Storage(map[string]string{keyLanguage: c.language}))
+			app := kilnApp(t, goBin(dir), &recording{scripted: &scripted{}}, nsgotest.Storage(map[string]string{keyLanguage: c.language}))
 			app.Press("id:open-settings")
 			app.WaitFor("id:settings", time.Second)
 			app.Press("id:settings-nav-models")
