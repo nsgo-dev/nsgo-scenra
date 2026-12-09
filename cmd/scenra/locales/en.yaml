@@ -87,7 +87,6 @@ namingKeyUnsafe:
   message: "Can't keep the API key in the system's secure store: {error}"
   description: Why the API key could not be saved in the keychain or the platform's secure store; error is the store's message.
 namingTestTitle: Test the model
-namingTestDetail: Asks the model to title a sample message.
 namingTest: Test
 namingTesting: Testing…
 namingTested:

@@ -164,6 +164,23 @@ func TestSettingsAutomaticUpdates(t *testing.T) {
 	}
 }
 
+// TestSettingsAutomaticDownloadsFollowTheChecks offers Sparkle's automatic downloads only while it checks on its own.
+func TestSettingsAutomaticDownloadsFollowTheChecks(t *testing.T) {
+	app := startApp(t, nsgotest.Environment(core.Environment{OS: core.OSMacOS}),
+		nsgotest.UpdaterState(core.UpdaterState{Managed: core.UpdaterSelf, NativePreferences: true, AutomaticChecks: true}))
+	app.Press("id:open-settings")
+	app.WaitFor("id:settings", time.Second)
+	app.Press("id:settings-nav-about")
+	app.WaitFor("id:auto-download-updates", time.Second)
+	if app.Find("id:auto-download-updates").Props.Disabled {
+		t.Fatal("automatic downloads are off limits while the app checks on its own")
+	}
+	app.Press("id:auto-download-updates")
+	app.WaitUntil(time.Second, func() bool { return app.Find("id:auto-download-updates").Props.Checked })
+	app.Press("id:auto-check-updates")
+	app.WaitUntil(time.Second, func() bool { return app.Find("id:auto-download-updates").Props.Disabled })
+}
+
 // TestSettingsSearchInChinese finds the settings by Chinese words their titles do not hold.
 func TestSettingsSearchInChinese(t *testing.T) {
 	app := startApp(t, nsgotest.Storage(map[string]string{keyLanguage: "zh-Hans"}))

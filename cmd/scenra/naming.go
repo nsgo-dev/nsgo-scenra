@@ -309,7 +309,7 @@ func namingSettings(cx *core.Scope, n *namer) ui.SettingsCategory {
 			{ID: "key-failure", Content: keyFailure},
 			field(keyNamingModel, tr.NamingModel(), tr.NamingModelPlaceholder()),
 			{ID: "effort", Title: tr.NamingEffort(), Keywords: keywords, Control: effort},
-			{ID: "test", Title: tr.NamingTestTitle(), Description: tr.NamingTestDetail(), Keywords: keywords, Control: test},
+			{ID: "test", Title: tr.NamingTestTitle(), Keywords: keywords, Control: test},
 			{ID: "failure", Content: outcome},
 		}}}}
 }
