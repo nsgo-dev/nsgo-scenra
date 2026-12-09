@@ -277,7 +277,7 @@ func namingSettings(cx *core.Scope, n *namer) ui.SettingsCategory {
 	colors := ui.ColorsOf(cx)
 	caption := func(id string, color func() core.Color, text func() string) core.Node {
 		return core.Show{When: func() bool { return text() != "" }, Then: func(cx *core.Scope) core.Node {
-			return core.Text{TestID: id, Style: ui.TypeCaption, StyleFunc: ui.Colored(color), ContentFunc: text}
+			return core.Text{TestID: id, Style: ui.TypeCaption.Merge(core.Style{TextAlign: core.TextAlignEnd}), StyleFunc: ui.Colored(color), ContentFunc: text}
 		}}
 	}
 	keyFailure := caption("naming-key-failure", colors.Danger, func() string {
@@ -288,7 +288,7 @@ func namingSettings(cx *core.Scope, n *namer) ui.SettingsCategory {
 	})
 	test := ui.Button{Text: tr.NamingTest(), Variant: ui.ButtonSecondary, TestID: "naming-test", OnPress: n.test,
 		Disabled: func() bool { return !n.provider().Configured() }, Busy: n.testing.Get, BusyLabel: tr.NamingTesting()}
-	outcome := core.View{Style: core.Style{Gap: 4}, Children: []core.Node{
+	outcome := core.View{Style: core.Style{Gap: 4, AlignItems: core.AlignEnd, MaxWidth: core.Pt(320)}, Children: []core.Node{
 		caption("naming-tested", colors.Up, func() string {
 			if title := n.tested.Get(); title != "" {
 				return tr.NamingTested(title)
@@ -305,11 +305,10 @@ func namingSettings(cx *core.Scope, n *namer) ui.SettingsCategory {
 	return ui.SettingsCategory{ID: "naming", Title: tr.NamingSection(), Description: tr.NamingDetail(), Icon: lucide.Captions,
 		Groups: []ui.SettingsGroup{{ID: "naming", Items: []ui.SettingsItem{
 			field(keyNamingURL, tr.NamingURL(), naming.DefaultBaseURL),
-			{ID: "apiKey", Title: tr.NamingKey(), Keywords: keywords, Control: apiKey},
-			{ID: "key-failure", Content: keyFailure},
+			// The key's failure sits under its field and the test's outcome before its button, so neither leaves an empty row while there is nothing to say.
+			{ID: "apiKey", Title: tr.NamingKey(), Keywords: keywords, Control: core.View{Style: core.Style{Gap: 4, AlignItems: core.AlignEnd}, Children: []core.Node{apiKey, keyFailure}}},
 			field(keyNamingModel, tr.NamingModel(), tr.NamingModelPlaceholder()),
 			{ID: "effort", Title: tr.NamingEffort(), Keywords: keywords, Control: effort},
-			{ID: "test", Title: tr.NamingTestTitle(), Keywords: keywords, Control: test},
-			{ID: "failure", Content: outcome},
+			{ID: "test", Title: tr.NamingTestTitle(), Keywords: keywords, Control: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{outcome, test}}},
 		}}}}
 }
