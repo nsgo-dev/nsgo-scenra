@@ -2,7 +2,6 @@ package scenraview
 
 import (
 	"fmt"
-	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -36,37 +35,15 @@ type attachment struct {
 	pasted     bool
 }
 
-// pending are the files of the conversation shown, waiting to be sent, with thumbnails of the images among them by path; loading holds the paths whose thumbnails are being read, on the UI's goroutine alone.
+// pending are the files of the conversation shown, waiting to be sent.
 type pending struct {
-	cx      *core.Scope
-	toasts  *ui.Toaster
-	files   *core.Signal[[]attachment]
-	thumbs  *core.Signal[map[string][]byte]
-	loading map[string]bool
+	cx     *core.Scope
+	toasts *ui.Toaster
+	files  *core.Signal[[]attachment]
 }
 
 func newPending(cx *core.Scope, toasts *ui.Toaster) *pending {
-	return &pending{cx: cx, toasts: toasts, files: core.NewSignalFunc(cx, []attachment(nil), slices.Equal), thumbs: core.NewSignalFunc[map[string][]byte](cx, map[string][]byte{}, nil), loading: map[string]bool{}}
-}
-
-// set shows files, keeping only their thumbnails, as an image can be up to maxAttachmentSize, and reading those missing.
-func (p *pending) set(files []attachment) {
-	p.files.Set(files)
-	thumbs := p.thumbs.GetUntracked()
-	kept := map[string][]byte{}
-	for path, data := range thumbs {
-		if slices.ContainsFunc(files, func(a attachment) bool { return a.path == path }) {
-			kept[path] = data
-		}
-	}
-	if len(kept) != len(thumbs) {
-		p.thumbs.Set(kept)
-	}
-	for _, f := range files {
-		if f.image {
-			p.thumb(f.path)
-		}
-	}
+	return &pending{cx: cx, toasts: toasts, files: core.NewSignalFunc(cx, []attachment(nil), slices.Equal)}
 }
 
 // paths are the files' paths, as a message sends them.
@@ -112,7 +89,7 @@ func (p *pending) addPaths(paths []string) {
 	if full {
 		p.fail(tr.AttachTooMany(maxAttachments))
 	}
-	p.set(files)
+	p.files.Set(files)
 }
 
 // addURIs attaches the files URLs from a drop or a paste name.
@@ -169,7 +146,7 @@ func (p *pending) paste(e core.PasteEvent) {
 			removePasted(path)
 		}
 	}
-	p.set(files)
+	p.files.Set(files)
 	p.addURIs(e.URIs)
 }
 
@@ -203,7 +180,7 @@ func (p *pending) remove(path string) {
 	if files[i].pasted {
 		removePasted(path)
 	}
-	p.set(slices.Delete(files, i, i+1))
+	p.files.Set(slices.Delete(files, i, i+1))
 }
 
 // discard deletes the pasted files among files, which will not be sent.
@@ -215,28 +192,6 @@ func discard(files []attachment) {
 	}
 }
 
-// thumb reads the image at path off the UI's goroutine for its chip, as NSGo loads no files from the device itself, keeping it only if the file still waits.
-func (p *pending) thumb(path string) {
-	if _, ok := p.thumbs.GetUntracked()[path]; ok || p.loading[path] {
-		return
-	}
-	p.loading[path] = true
-	go func() {
-		data, err := os.ReadFile(path)
-		p.cx.Post(func() {
-			delete(p.loading, path)
-			if err != nil || !slices.ContainsFunc(p.files.GetUntracked(), func(a attachment) bool { return a.path == path }) {
-				return
-			}
-			p.thumbs.Update(func(m map[string][]byte) map[string][]byte {
-				m = maps.Clone(m)
-				m[path] = data
-				return m
-			})
-		})
-	}()
-}
-
 // chips shows the files waiting, each with a thumbnail when it is an image, its name, its size and a way to remove it.
 func (p *pending) chips(cx *core.Scope) core.Node {
 	tr := locales.For(cx)
@@ -245,13 +200,13 @@ func (p *pending) chips(cx *core.Scope) core.Node {
 		if len(files) == 0 {
 			return core.Group(nil)
 		}
-		thumbs := p.thumbs.Get()
 		nodes := make([]core.Node, len(files))
 		for i, f := range files {
 			path := f.path
 			chip := chat.Attachment{Label: f.name, Detail: fileSize(f.size), RemoveLabel: tr.RemoveAttachment(f.name), OnRemove: func() { p.remove(path) }}
-			if data := thumbs[path]; f.image && len(data) > 0 {
-				chip.Image = core.ImageSource{Data: data}
+			if f.image {
+				// NSGo loads and caches the file off the UI's goroutine, so the app holds none of its bytes.
+				chip.Image = core.ImageSource{URI: path}
 			}
 			nodes[i] = core.View{TestID: "attachment-" + f.name, Style: core.Style{MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}, Children: []core.Node{chip}}
 		}

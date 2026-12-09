@@ -198,6 +198,25 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 	attached := map[string][]attachment{}
 	files := newPending(cx, a.e.toasts)
 	shown := a.agent.GetUntracked()
+	// The draft and files of a conversation removed go with it, pasted files deleted. Seen keeps the conversations the backend had, as one just created may not show in its state yet, and a lost remote backend's state says nothing of them.
+	seen := map[string]bool{}
+	prune := func() {
+		s := m.State()
+		if s.Err != "" {
+			return
+		}
+		for _, c := range s.Conversations {
+			seen[c.ID] = true
+		}
+		for id := range seen {
+			if id != shown && s.Conversation(id) == nil {
+				discard(attached[id])
+				delete(attached, id)
+				delete(drafts, id)
+				delete(seen, id)
+			}
+		}
+	}
 	cx.Effect(func() {
 		id := a.agent.Get()
 		cx.Untrack(func() {
@@ -210,10 +229,15 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 			drafts[shown], attached[shown] = draft.Get(), files.files.Get()
 			shown = id
 			draft.Set(drafts[id])
-			files.set(attached[id])
+			files.files.Set(attached[id])
+			prune()
 		})
 	})
 	a.draft = draft
+	cx.Effect(func() {
+		m.State()
+		cx.Untrack(prune)
+	})
 	// Pasted files never sent go with the editor.
 	cx.Cleanup(func() {
 		if a.draft == draft {
@@ -242,7 +266,7 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 			return
 		}
 		draft.Set("")
-		files.set(nil)
+		files.files.Set(nil)
 		if s := a.state; s != nil {
 			s.JumpToLatest()
 		}
@@ -254,6 +278,10 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 		}
 		m.Do(func(b agio.Backend) error { return b.Send(id, msg) }, func(err error) {
 			if err == nil {
+				return
+			}
+			if cx.Disposed() {
+				discard(sent)
 				return
 			}
 			// A message that was not sent returns to its conversation's composer: its text unless the user wrote another since, its files before those added since.
@@ -272,10 +300,11 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 			if a.agent.GetUntracked() == id {
 				d, f := restore(draft.GetUntracked(), files.files.GetUntracked())
 				draft.Set(d)
-				files.set(f)
+				files.files.Set(f)
 				return
 			}
 			drafts[id], attached[id] = restore(drafts[id], attached[id])
+			prune()
 		})
 	}
 	stop := func() {

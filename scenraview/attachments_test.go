@@ -217,20 +217,21 @@ func TestOnlyPastedFilesAreDeleted(t *testing.T) {
 	cache := t.TempDir()
 	userCacheDir = func() (string, error) { return cache, nil }
 	t.Cleanup(func() { userCacheDir = os.UserCacheDir })
-	// The user's own file, even in a folder of the cache's, stays.
-	own := filepath.Join(t.TempDir(), "screens", "shot.png")
-	os.MkdirAll(filepath.Dir(own), 0o755)
-	os.WriteFile(own, []byte("x"), 0o644)
 	dir, err := pastedDir()
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The user's own files stay, even in the cache, in the pastes' folder or in a folder of its own there.
+	own := filepath.Join(cache, "screens", "shot.png")
 	near := filepath.Join(dir, "notes.txt")
-	os.WriteFile(near, []byte("x"), 0o644)
-	removePasted(own)
-	removePasted(near)
-	discard([]attachment{{path: own, pasted: true}})
-	for _, path := range []string{own, near} {
+	nested := filepath.Join(dir, "screens", "shot.png")
+	for _, path := range []string{own, near, nested} {
+		os.MkdirAll(filepath.Dir(path), 0o755)
+		os.WriteFile(path, []byte("x"), 0o644)
+		removePasted(path)
+	}
+	discard([]attachment{{path: own, pasted: true}, {path: nested, pasted: true}})
+	for _, path := range []string{own, near, nested} {
 		if _, err := os.Stat(path); err != nil {
 			t.Fatalf("%s was deleted: %v", path, err)
 		}
@@ -263,4 +264,32 @@ func TestEachConversationKeepsItsFiles(t *testing.T) {
 	app.WaitForGone("id:attachments", time.Second)
 	app.Post(func() { e.a.show(first) })
 	app.WaitUntil(5*time.Second, func() bool { return app.Exists("id:attachment-shot.png") && showsImage(app.Find("id:attachment-shot.png")) })
+}
+
+func TestRemovedConversationsDeleteTheirPastedFiles(t *testing.T) {
+	app, e, d, _ := startAttaching(t)
+	d.script(reply{text: "Sure."})
+	send(app, "Sketch a sign-in screen")
+	app.WaitFor("text:Sure.", 5*time.Second)
+	first := e.a.agent.GetUntracked()
+	app.Focus("id:composer-input")
+	app.Paste("id:composer-input", core.PasteEvent{Files: []core.PastedFile{{MIME: "image/png", Data: pngFile(t)}}})
+	app.WaitFor("id:attachments", time.Second)
+	dir, _ := pastedDir()
+	pasted, _ := filepath.Glob(filepath.Join(dir, "*", "pasted-*.png"))
+	if len(pasted) != 1 {
+		t.Fatalf("pasted files %q", pasted)
+	}
+
+	// Kept while another conversation shows, the image goes with its conversation.
+	app.Press("id:new-chat")
+	app.WaitUntil(5*time.Second, func() bool { return e.a.agent.GetUntracked() != first })
+	if _, err := os.Stat(pasted[0]); err != nil {
+		t.Fatalf("the image of a conversation not shown went: %v", err)
+	}
+	app.Post(func() { e.a.remove(first) })
+	app.WaitUntil(5*time.Second, func() bool {
+		_, err := os.Stat(pasted[0])
+		return errors.Is(err, os.ErrNotExist)
+	})
 }
