@@ -1042,7 +1042,7 @@ func (c *paneCamera) fitBounds(b core.Bounds) {
 	}
 	w, h := float64(b.Size.Width), float64(b.Size.Height)
 	if top+bottom > 0 && pane.Width > 0 && pane.Height > 0 && w > 0 && h > 0 {
-		// The camera's own fit at the zoom that leaves the room clear, which FitBounds keeps for bounds grown by the room in the content's points.
+		// The camera's own fit at the zoom that leaves the room clear, which FitBounds keeps for bounds grown by the room in the content's points; camera.View has one margin for every edge (https://github.com/nsgo-dev/nsgo/issues/3594).
 		m := float64(designFitMargin)
 		zoom := min((float64(pane.Width)-2*m)/w, (float64(pane.Height-top-bottom)-2*m)/h, 1)
 		if zoom > 0 {

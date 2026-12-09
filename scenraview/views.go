@@ -90,7 +90,7 @@ const (
 	composerBottom core.Points = 24
 )
 
-// The bounds of the canvases' zoom, which their tools stop at.
+// The bounds of the canvases' zoom, which their tools stop at; camera.State does not expose its own (https://github.com/nsgo-dev/nsgo/issues/3595).
 const (
 	minZoom = .1
 	maxZoom = 4
@@ -127,7 +127,7 @@ func canvasToolbar(cx *core.Scope, room *core.Signal[core.Points], tools ...core
 	}
 }
 
-// keyed is a tool's tooltip: its label and the key the host binds to it, as the platform writes it.
+// keyed is a tool's tooltip: its label and the key the host binds to it, as the platform writes it, since ui.IconButton has no Shortcut (https://github.com/nsgo-dev/nsgo/issues/3597).
 func keyed(cx *core.Scope, label, key string) func() string {
 	return func() string {
 		if key == "" {
