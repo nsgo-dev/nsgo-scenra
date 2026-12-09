@@ -771,7 +771,7 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			}
 			source = core.ImageSource{Data: pic.data}
 		}
-		return core.Image{Source: source, ResizeMode: core.Cover, Class: "h-40 overflow-hidden " + class, Label: el.Text,
+		return core.Image{Source: source, ResizeMode: core.Cover, Sampling: imageSampling(el), Class: "h-40 overflow-hidden " + class, Label: el.Text,
 			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide}
 	case "svg":
 		doc, err := core.ParseSVG([]byte(el.Text))
@@ -826,6 +826,21 @@ func glassStyle(v string) core.Style {
 	}
 	s.GlassInteractive = g.Interactive
 	return s
+}
+
+// imageSampling turns an image element's rendering= attribute into NSGo's
+// ImageSampling filter.
+func imageSampling(el flowfile.Element) core.ImageSampling {
+	if el.ImageRendering() == flowfile.ImageRenderingPixelated {
+		return core.ImageSamplingNearest
+	}
+	return core.ImageSamplingSmooth
+}
+
+// applyImageSampling configures a Canvas Drawing's image smoothing to
+// match an image element's rendering= attribute.
+func applyImageSampling(d *core.Drawing, el flowfile.Element) *core.Drawing {
+	return d.SetImageSmoothing(imageSampling(el) != core.ImageSamplingNearest)
 }
 
 // componentProblems are what is wrong with the components the design s

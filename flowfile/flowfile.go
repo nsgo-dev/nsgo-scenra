@@ -35,7 +35,7 @@
 //	  text "No account?" tap="open #sign-up"   # a design of this file
 //	  text key=signIn                  # its message in locales/en.yaml, zh-Hans.yaml…
 //	  image "A cup of coffee" class="h-40 rounded-2xl"
-//	  image "Latte art" src="assets/latte.jpg" class="h-40"   # or a URL
+//	  image "Latte art" src="assets/latte.jpg" class="h-40"   # or a URL; rendering=pixelated for pixel art
 //	  svg "<svg viewBox='0 0 100 40'><path d='M0 30 L50 10 L100 20' stroke='#2563eb' fill='none'/></svg>"
 //	  box class="flex-1" outlet=content   # designs of other files fill it
 //	    text "Pick a tab"
@@ -122,7 +122,8 @@
 // its own, which it holds in fills up to its end.
 // An image shows a picture of the assets folder at the top of the
 // project, named by its path there, or one at a URL, and else a
-// placeholder its text describes.
+// placeholder its text describes; rendering=pixelated scales it with
+// nearest-neighbor sampling for pixel art.
 // A text's key names its message in the catalogs of the locales folder
 // at the top of the project, a file per language named as NSGo's are;
 // see LocalesDir. The colors, lengths and words designs share are

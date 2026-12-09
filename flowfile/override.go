@@ -37,7 +37,7 @@ import (
 // besides its text: classes, which add to its own, glass, those replacing its
 // own, the modes it shows, a text's message key, the note the using file keeps on it, and the variants and states
 // of what it draws.
-var OverrideAttrs = []string{"class", "glass", "mode", "key", "src", "tap", "panel", "note", "variant", "state"}
+var OverrideAttrs = []string{"class", "glass", "mode", "key", "src", "rendering", "tap", "panel", "note", "variant", "state"}
 
 // useAttrs are the attributes a use takes besides the common ones and
 // what it changes by names: the variants of its component it draws,
@@ -121,6 +121,10 @@ func checkUseAttr(attr, value string) string {
 	switch attr {
 	case "glass":
 		if _, err := ParseGlass(value); err != nil {
+			return err.Error()
+		}
+	case "rendering":
+		if _, err := ParseImageRendering(value); err != nil {
 			return err.Error()
 		}
 	case "tap":
@@ -704,6 +708,8 @@ func overrideProblem(o Override, path []string, name string, els []Element, part
 			return fmt.Sprintf("sets the key of %s, a %s, which only texts take", path[0], el.Kind)
 		case o.Attr == "src" && el.Kind != "image":
 			return fmt.Sprintf("sets the src of %s, a %s, which only images take", path[0], el.Kind)
+		case o.Attr == "rendering" && el.Kind != "image":
+			return fmt.Sprintf("sets the rendering of %s, a %s, which only images take", path[0], el.Kind)
 		case o.Attr == "variant" && el.Kind != "use":
 			return fmt.Sprintf("picks variants of %s, a %s of %s, not a use", path[0], el.Kind, PartPath(name, parts))
 		case o.Attr == "variant":

@@ -228,7 +228,7 @@ var Elements = []ElementSpec{
 	{Kind: "box", Holds: true, Attrs: []string{"glass", "outlet"}, Doc: "a rectangle laying out what it holds, a column unless its class has flex-row: with classes, any bar, panel, card, button, field, pill, circle or line; glass= draws Liquid Glass (regular, clear or none, with optional interactive); outlet= names it a place designs of other files fill, what it holds showing until one does"},
 	{Kind: "text", Attrs: []string{"key"}, Doc: "its text, which wraps; size, weight and color it with classes; key= names its message in the catalogs of the locales folder, which shows in the editor's language in place of the text"},
 	{Kind: "icon", Doc: "the Lucide icon its text names, as high as its font size: size it with size-* and color it with text-*"},
-	{Kind: "image", Attrs: []string{"src"}, Doc: "a picture its text describes: the one src names, a file of the assets folder such as assets/latte.jpg or a URL, or a placeholder; size it with classes"},
+	{Kind: "image", Attrs: []string{"src", "rendering"}, Doc: "a picture its text describes: the one src names, a file of the assets folder such as assets/latte.jpg or a URL, or a placeholder; rendering=pixelated scales it with nearest-neighbor sampling for pixel art; size it with classes"},
 	{Kind: "svg", Doc: "any drawing, such as a chart, a logo or an illustration: its text is an SVG document, quoted with single quotes inside, sized by its class or else its viewBox"},
 	{Kind: "use", Doc: "the component its text names, a file of the components folder, or else the design, at the top or in the views folder, its classes added to the component's element when it has one at its top, which win over its own, or else drawn as a box with its classes holding them; fill lines right after it, up to its end, fill the component's slots"},
 	{Kind: "slot", Holds: true, Attrs: []string{"glass"}, Doc: "in a component, a box holding what a use's fill of the name its text gives holds, the default slot without one, or else what the slot holds"},
@@ -248,7 +248,7 @@ var commonAttrs = []string{"name", "class", "mode", "tap", "panel", "note"}
 
 // attrOrder is the order Format writes attributes in.
 // What a use changes in its component goes before the note.
-var attrOrder = []string{"name", "key", "variant", "state", "src", "class", "glass", "mode", "tap", "panel", "outlet", "note"}
+var attrOrder = []string{"name", "key", "variant", "state", "src", "rendering", "class", "glass", "mode", "tap", "panel", "outlet", "note"}
 
 // Spec returns the spec of the element kind.
 func Spec(kind string) (ElementSpec, bool) {
@@ -381,6 +381,11 @@ func checkElement(el Element) string {
 	}
 	if glass, ok := el.Attrs["glass"]; ok {
 		if _, err := ParseGlass(glass); err != nil {
+			return err.Error()
+		}
+	}
+	if rendering, ok := el.Attrs["rendering"]; ok {
+		if _, err := ParseImageRendering(rendering); err != nil {
 			return err.Error()
 		}
 	}
