@@ -431,8 +431,7 @@ func ended(cx *core.Scope, a *assistant) core.Node {
 }
 
 // banner shows what keeps the assistant from working: a lost connection,
-// a failed request, agents failing, turned off, offering no models or not
-// found, or an account's expired sign-in.
+// a failed request, or agents failing, turned off, offering no models or not found.
 func banner(cx *core.Scope, a *assistant) core.Node {
 	m := a.m
 	tr := locales.For(cx)
@@ -517,11 +516,7 @@ func notices(tr locales.Messages, s agio.State, id, failure string) []notice {
 			out = append(out, notice{text: tr.NoAgents(), muted: true, look: true})
 		}
 	}
-	if c != nil {
-		if q := s.Quota(c.Model); q != nil && q.Expired {
-			out = append(out, notice{text: tr.SignInExpired(q.Provider.Name())})
-		}
-	}
+	// An account's expired sign-in is no notice: Agio reads the stored token without refreshing it, which the agent's CLI does as it runs, so a run still works and a real failure shows as the run's error.
 	return out
 }
 

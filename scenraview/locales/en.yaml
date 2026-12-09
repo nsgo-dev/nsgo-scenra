@@ -108,9 +108,6 @@ agentFailed:
   message: "{agent}: {error}"
   description: Why a coding agent that was found cannot run; agent is its name and error its own message.
 agentSettings: Agent Settings
-signInExpired:
-  message: "The {account} sign-in expired. Sign in again with its command-line tool."
-  description: Said of the account the conversation's model uses; account names its provider, such as Claude.
 runDone: The assistant replied.
 runFailed: The assistant ran into a problem.
 showReply:

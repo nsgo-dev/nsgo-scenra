@@ -790,7 +790,7 @@ func TestTheBannerSaysWhyNoAgentCanRun(t *testing.T) {
 		{agio.State{Tools: []agio.Tool{withOff(found), withOff(codex)}}, []string{"The coding agents are turned off. Turn one on in the agents' settings."}},
 		{agio.State{Tools: []agio.Tool{withModelsOff(expired)}}, []string{"No models are enabled. Enable them in Settings › Agents."}},
 		{agio.State{Tools: []agio.Tool{expired}, Quotas: []agio.Quota{{Provider: "claude", Expired: true}}, Conversations: []*agio.Conversation{conv}},
-			[]string{"The Claude sign-in expired. Sign in again with its command-line tool."}},
+			nil},
 	} {
 		var got []string
 		app.Post(func() {

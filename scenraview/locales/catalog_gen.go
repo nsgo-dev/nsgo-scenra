@@ -59,7 +59,6 @@ var Parameters = map[string][]string{
 	"AttachFailed":     {"name"},
 	"PickFailed":       {"error_"},
 	"AgentFailed":      {"agent", "error_"},
-	"SignInExpired":    {"account"},
 	"RemoveChatDetail": {"title"},
 	"AgoMinutes":       {"count"},
 	"AgoHours":         {"count"},
@@ -110,7 +109,6 @@ type Translation struct {
 	AttachFailed     func(name string) string
 	PickFailed       func(error_ string) string
 	AgentFailed      func(agent string, error_ string) string
-	SignInExpired    func(account string) string
 	RemoveChatDetail func(title string) string
 	AgoMinutes       func(count int) string
 	AgoHours         func(count int) string
@@ -606,9 +604,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.AgentFailed != nil {
 		s.AgentFailed = t.AgentFailed
-	}
-	if t.SignInExpired != nil {
-		s.SignInExpired = t.SignInExpired
 	}
 	if t.RemoveChatDetail != nil {
 		s.RemoveChatDetail = t.RemoveChatDetail
@@ -1672,30 +1667,6 @@ func AgentSettings(cx *core.Scope) string { return textFor(cx, textAgentSettings
 
 // AgentSettings is the package's AgentSettings in the language of msgs.
 func (msgs Messages) AgentSettings() string { return msgs.text(textAgentSettings) }
-
-// SignInExpired says "The {account} sign-in expired. Sign in again with its command-line tool."
-// in the language the app shows under cx.
-//
-// Said of the account the conversation's model uses; account names its provider, such as Claude.
-func SignInExpired(cx *core.Scope, account string) string { return For(cx).SignInExpired(account) }
-
-// SignInExpired is the package's SignInExpired in the language of msgs.
-func (msgs Messages) SignInExpired(account string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SignInExpired(account))
-	}
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if f := supplied[lang].SignInExpired; f != nil {
-			return f(account)
-		}
-		switch lang {
-		case "", "en":
-			return "The " + msgs.arg(account) + " sign-in expired. Sign in again with its command-line tool."
-		case "zh-Hans":
-			return account + " 的登录已过期，请用对应的命令行工具重新登录。"
-		}
-	}
-}
 
 // RunDone says "The assistant replied."
 // in the language the app shows under cx.
