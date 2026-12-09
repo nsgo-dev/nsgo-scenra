@@ -198,6 +198,9 @@ func (e *Editor) locked() bool { return e.a.busy() }
 // cannot change its files; a caller reading it follows.
 func (e *Editor) Working() bool { return e.a.working() }
 
+// AgentsWorking says an agent of any of the folder's conversations is at work, the one shown or another the user left running, which closing the folder would stop; a caller reading it follows.
+func (e *Editor) AgentsWorking() bool { return e.a.anyWorking() }
+
 // viewOf is what the Server tells an agent: what the user sees of the
 // open folder, and the problems of its files, without how they lay out,
 // with all the notes.

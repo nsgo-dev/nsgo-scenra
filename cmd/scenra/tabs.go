@@ -265,7 +265,7 @@ func (t *tabs) pick() {
 // else the one before or the home page, and stops its folder's agents,
 // asking first while its agent works; it stays open when saving fails.
 func (t *tabs) close(tb *tab) {
-	if !core.Untracked(t.cx, tb.e.Working) {
+	if !core.Untracked(t.cx, tb.e.AgentsWorking) {
 		t.closeNow(tb)
 		return
 	}
@@ -316,7 +316,7 @@ func (t *tabs) closeOthers(tb *tab) {
 			t.closeNow(o)
 		}
 	}
-	if !slices.ContainsFunc(others, func(o *tab) bool { return core.Untracked(t.cx, o.e.Working) }) {
+	if !slices.ContainsFunc(others, func(o *tab) bool { return core.Untracked(t.cx, o.e.AgentsWorking) }) {
 		closeAll()
 		return
 	}
@@ -354,7 +354,7 @@ func (t *tabs) step(delta int) {
 // working says an open tab's agent is at work; a caller reading it follows.
 func (t *tabs) working() bool {
 	for _, tb := range t.open.Get() {
-		if tb.e.Working() {
+		if tb.e.AgentsWorking() {
 			return true
 		}
 	}

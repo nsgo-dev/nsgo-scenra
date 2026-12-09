@@ -575,6 +575,19 @@ func (a *assistant) working() bool {
 	return id != "" && a.m.Conversation(id).Running
 }
 
+// anyWorking says an agent of a conversation about the folder is at work, shown or not; a caller reading it follows.
+func (a *assistant) anyWorking() bool {
+	if a.m == nil {
+		return false
+	}
+	for _, c := range folderChats(a.m.State(), a.e.folder.Get()) {
+		if c.Running {
+			return true
+		}
+	}
+	return false
+}
+
 // busy is working as the backend has it now, which the model follows a
 // little later, for actions to check.
 func (a *assistant) busy() bool {

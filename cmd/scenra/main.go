@@ -134,17 +134,23 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 			}
 		})
 	}
-	// Quitting asks the same, unless the system ends the session.
+	// Quitting asks the same, unless the system ends the session, and saves every tab's changes itself, as macOS quits without closing the window; it keeps running when saving fails.
 	desktop.OnQuitRequest(cx, func(q *desktop.QuitRequest) {
-		if q.Forced() || t.stopping || !core.Untracked(cx, t.working) {
-			return
+		switch {
+		case q.Forced():
+			t.saveAll()
+		case t.stopping || !core.Untracked(cx, t.working):
+			if !t.saveAll() {
+				q.Cancel()
+			}
+		default:
+			done := q.Defer()
+			tr := locales.For(cx)
+			t.confirmStop(tr.StopWindowTitle(), tr.StopAndQuit(), func(stop bool) {
+				t.stopping = stop && t.saveAll()
+				done(t.stopping)
+			})
 		}
-		done := q.Defer()
-		tr := locales.For(cx)
-		t.confirmStop(tr.StopWindowTitle(), tr.StopAndQuit(), func(stop bool) {
-			t.stopping = stop
-			done(stop)
-		})
 	})
 
 	titleBar := desktop.IsAvailable(cx)
@@ -283,7 +289,7 @@ func tabBar(cx *core.Scope, t *tabs, titleBar bool, settings func()) core.Node {
 			Children: []core.Node{
 				ui.Icon(lucide.Folder, 14, colors.Muted),
 				name,
-				core.Show{When: tb.e.Working, Then: func(*core.Scope) core.Node {
+				core.Show{When: tb.e.AgentsWorking, Then: func(*core.Scope) core.Node {
 					return ui.Spinner{Size: 12, LineWidth: 1.5, Tint: colors.Muted, Label: tr.AgentWorking(), TestID: "tab-working", Style: core.Style{FlexShrink: core.Shrink(0)}}
 				}},
 				core.Show{When: tb.e.Edited, Then: func(*core.Scope) core.Node {
@@ -489,7 +495,7 @@ func bindMenuKeys(cx *core.Scope, items func() []desktop.MenuItem) {
 	}
 }
 
-// tabMenu is a folder tab's face with its context menu: where the folder is, its path, and closing it or the others.
+// tabMenu is a folder tab's face with its context menu: where the folder is on a desktop, its path, and closing it or the others.
 func tabMenu(cx *core.Scope, t *tabs, tb *tab, face core.Node) core.Node {
 	tr := locales.For(cx)
 	reveal := tr.ShowInFileManager()
@@ -499,18 +505,22 @@ func tabMenu(cx *core.Scope, t *tabs, tb *tab, face core.Node) core.Node {
 	case core.OSWindows:
 		reveal = tr.ShowInExplorer()
 	}
-	// The trigger grows as the face did in its place, so the tab keeps the bar's height.
-	return ui.ContextMenu{Trigger: face, TestID: "tab-menu", Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}, Children: []core.Node{
-		ui.MenuItem{Text: reveal, Icon: lucide.FolderOpen, TestID: "tab-reveal", OnSelect: func() {
+	var items []core.Node
+	// Only a desktop has a file manager to show the folder in.
+	if desktop.IsAvailable(cx) {
+		items = append(items, ui.MenuItem{Text: reveal, Icon: lucide.FolderOpen, TestID: "tab-reveal", OnSelect: func() {
 			desktop.RevealFile(cx, tb.folder, func(err error) {
 				if err != nil {
 					t.toasts.Show(ui.ToastContent{Type: ui.ToastError, Title: tr.RevealFailed(err.Error())})
 				}
 			})
-		}},
+		}})
+	}
+	// The trigger grows as the face did in its place, so the tab keeps the bar's height.
+	return ui.ContextMenu{Trigger: face, TestID: "tab-menu", Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0)}, Children: append(items,
 		ui.MenuItem{Text: tr.CopyPath(), Icon: lucide.Copy, TestID: "tab-copy-path", OnSelect: func() { cx.SetClipboard(tb.folder) }},
 		ui.MenuSeparator{},
 		ui.MenuItem{Text: tr.CloseTab(), TestID: "tab-close", OnSelect: func() { t.close(tb) }},
 		ui.MenuItem{Text: tr.CloseOtherTabs(), TestID: "tab-close-others", Disabled: func() bool { return len(t.open.Get()) < 2 }, OnSelect: func() { t.closeOthers(tb) }},
-	}}
+	)}
 }

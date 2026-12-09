@@ -676,7 +676,7 @@ func TestTheMenuMovesBetweenTabsAndOpensThemAgain(t *testing.T) {
 	app.WaitUntil(5*time.Second, func() bool { return !menuItem(t, app, "View", "Components").Disabled })
 	app.ChooseMenu("View", "Components")
 	app.WaitUntil(time.Second, func() bool { return shown.editorShown().Showcase() })
-	// A closed tab opens again where it was.
+	// A closed tab opens again, after the others.
 	app.ChooseMenu("File", "Close Tab")
 	app.WaitUntil(time.Second, func() bool { return slices.Equal(tabNames(app), []string{"beta"}) })
 	app.ChooseMenu("File", "Reopen Closed Tab")
@@ -858,4 +858,35 @@ func TestCloseOtherTabsAsksOnce(t *testing.T) {
 	}
 	app.Answer(1)
 	app.WaitUntil(time.Second, func() bool { return slices.Equal(tabNames(app), []string{"alpha"}) })
+}
+
+// TestClosingAsksWhileAnotherConversationWorks marks and asks about a tab whose agent works in a conversation the user left for a new one.
+func TestClosingAsksWhileAnotherConversationWorks(t *testing.T) {
+	d := &scripted{turns: []turn{{hold: true}}}
+	app := nsgotest.Start(t, testRootWith(t, d), nsgotest.Size(1280, 800), macOS)
+	shown.openFolder(folder(t, "alpha"))
+	app.WaitFor("id:files >> label:home", 5*time.Second)
+	send(app, "Draw a sign-in screen")
+	app.WaitFor("id:tab-working", 5*time.Second)
+	app.ChooseMenu("File", "New Chat")
+	app.WaitUntil(5*time.Second, func() bool { return menuItem(t, app, "Assistant", "Stop Agent").Disabled })
+	if !app.Exists("id:tab-working") {
+		t.Fatal("the tab hides that an agent works in another conversation")
+	}
+	app.Press("id:close-tab")
+	if len(app.Alerts()) != 1 {
+		t.Fatal("closing stopped the agent of another conversation without asking")
+	}
+}
+
+// TestQuittingSavesEveryTab saves the changes of the tabs as the app quits, which on macOS closes no window first.
+func TestQuittingSavesEveryTab(t *testing.T) {
+	app := agentWroteWelcomeBack(t, macOS)
+	path := filepath.Join(shown.editorShown().Folder(), "home.scenra")
+	app.ChooseMenu("Edit", "Undo")
+	app.WaitFor("design >> text:Welcome to alpha", time.Second)
+	app.RequestQuit(false)
+	if b, _ := os.ReadFile(path); app.Quits != 1 || !regexp.MustCompile("Welcome to alpha").Match(b) {
+		t.Fatalf("quits = %d, file = %q", app.Quits, b)
+	}
 }

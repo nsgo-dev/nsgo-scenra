@@ -17,3 +17,4 @@
 - Undo and redo the canvas's document with ⌘Z and ⌘⇧Z, which did nothing outside a text field. (#56 by @houko)
 - Bring back View › Components on ⌘⇧K, which no longer opened from anywhere. (#56 by @houko)
 - Keep the web demo's shortcuts in step with the menu, adding ⌘Y and undo. (#56 by @houko)
+- Save every tab's changes as the app quits, which ⌘Q dropped. (#56 by @houko)
