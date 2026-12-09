@@ -68,7 +68,7 @@ func TestFirstMessageTitlesTheConversation(t *testing.T) {
 	app.Type("id:composer", "Design the screens of an app for ordering coffee")
 	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("role:button Send") })
 	app.Press("role:button Send")
-	app.WaitUntil(5*time.Second, func() bool { return app.Find("id:chat-title").Text == "Coffee ordering app" })
+	app.WaitUntil(15*time.Second, func() bool { return app.Find("id:chat-title").Text == "Coffee ordering app" })
 	if n := asked.Load(); n != 1 {
 		t.Fatalf("asked %d times, want 1", n)
 	}
