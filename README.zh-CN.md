@@ -51,7 +51,7 @@ curl -fsSL https://github.com/oneo-me/nsgo-scenra/releases/latest/download/insta
 irm https://github.com/oneo-me/nsgo-scenra/releases/latest/download/install.ps1 | iex         # Windows
 ```
 
-Scenra 每天检查一次更新，也可从菜单中的**检查更新…**手动检查；在 Linux 上会更新 Debian 包。
+Scenra 每天检查一次更新（可在**设置 › 关于**中关闭），也可从菜单中的**检查更新…**手动检查；在 Linux 上会更新 Debian 包。
 
 ## 运行
 

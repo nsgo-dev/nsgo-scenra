@@ -51,7 +51,7 @@ curl -fsSL https://github.com/oneo-me/nsgo-scenra/releases/latest/download/insta
 irm https://github.com/oneo-me/nsgo-scenra/releases/latest/download/install.ps1 | iex         # Windows
 ```
 
-Scenra checks for updates daily and from **Check for Updates…** in its menu; on Linux it updates the Debian package.
+Scenra checks for updates daily, unless turned off under **Settings › About**, and from **Check for Updates…** in its menu; on Linux it updates the Debian package.
 
 ## Run
 
