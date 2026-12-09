@@ -212,3 +212,55 @@ func TestFailedMessagesKeepTheirFiles(t *testing.T) {
 		t.Fatalf("a failed message reached the conversation with %q", files)
 	}
 }
+
+func TestOnlyPastedFilesAreDeleted(t *testing.T) {
+	cache := t.TempDir()
+	userCacheDir = func() (string, error) { return cache, nil }
+	t.Cleanup(func() { userCacheDir = os.UserCacheDir })
+	// The user's own file, even in a folder of the cache's, stays.
+	own := filepath.Join(t.TempDir(), "screens", "shot.png")
+	os.MkdirAll(filepath.Dir(own), 0o755)
+	os.WriteFile(own, []byte("x"), 0o644)
+	dir, err := pastedDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	near := filepath.Join(dir, "notes.txt")
+	os.WriteFile(near, []byte("x"), 0o644)
+	removePasted(own)
+	removePasted(near)
+	discard([]attachment{{path: own, pasted: true}})
+	for _, path := range []string{own, near} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s was deleted: %v", path, err)
+		}
+	}
+	// What writePasted wrote goes with its folder.
+	path, err := writePasted(core.PastedFile{Name: "..", MIME: "image/png", Data: pngFile(t)}, 0)
+	if err != nil || filepath.Dir(filepath.Dir(path)) != dir {
+		t.Fatalf("wrote %q: %v", path, err)
+	}
+	removePasted(path)
+	if _, err := os.Stat(filepath.Dir(path)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the pasted file's folder stays: %v", err)
+	}
+}
+
+func TestEachConversationKeepsItsFiles(t *testing.T) {
+	app, e, d, _ := startAttaching(t)
+	d.script(reply{text: "Sure."})
+	send(app, "Sketch a sign-in screen")
+	app.WaitFor("text:Sure.", 5*time.Second)
+	first := e.a.agent.GetUntracked()
+	shot := filepath.Join(t.TempDir(), "shot.png")
+	os.WriteFile(shot, pngFile(t), 0o644)
+	app.DropFiles("id:assistant", fileURL(shot))
+	app.WaitFor("id:attachment-shot.png", time.Second)
+
+	// Another conversation starts without them, and they show again with their thumbnail back in theirs.
+	app.Press("id:new-chat")
+	app.WaitUntil(5*time.Second, func() bool { return e.a.agent.GetUntracked() != first })
+	app.WaitForGone("id:attachments", time.Second)
+	app.Post(func() { e.a.show(first) })
+	app.WaitUntil(5*time.Second, func() bool { return app.Exists("id:attachment-shot.png") && showsImage(app.Find("id:attachment-shot.png")) })
+}

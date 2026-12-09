@@ -36,16 +36,37 @@ type attachment struct {
 	pasted     bool
 }
 
-// pending are the files of the conversation shown, waiting to be sent, with thumbnails of the images among them by path.
+// pending are the files of the conversation shown, waiting to be sent, with thumbnails of the images among them by path; loading holds the paths whose thumbnails are being read, on the UI's goroutine alone.
 type pending struct {
-	cx     *core.Scope
-	toasts *ui.Toaster
-	files  *core.Signal[[]attachment]
-	thumbs *core.Signal[map[string][]byte]
+	cx      *core.Scope
+	toasts  *ui.Toaster
+	files   *core.Signal[[]attachment]
+	thumbs  *core.Signal[map[string][]byte]
+	loading map[string]bool
 }
 
 func newPending(cx *core.Scope, toasts *ui.Toaster) *pending {
-	return &pending{cx: cx, toasts: toasts, files: core.NewSignalFunc(cx, []attachment(nil), slices.Equal), thumbs: core.NewSignalFunc[map[string][]byte](cx, map[string][]byte{}, nil)}
+	return &pending{cx: cx, toasts: toasts, files: core.NewSignalFunc(cx, []attachment(nil), slices.Equal), thumbs: core.NewSignalFunc[map[string][]byte](cx, map[string][]byte{}, nil), loading: map[string]bool{}}
+}
+
+// set shows files, keeping only their thumbnails, as an image can be up to maxAttachmentSize, and reading those missing.
+func (p *pending) set(files []attachment) {
+	p.files.Set(files)
+	thumbs := p.thumbs.GetUntracked()
+	kept := map[string][]byte{}
+	for path, data := range thumbs {
+		if slices.ContainsFunc(files, func(a attachment) bool { return a.path == path }) {
+			kept[path] = data
+		}
+	}
+	if len(kept) != len(thumbs) {
+		p.thumbs.Set(kept)
+	}
+	for _, f := range files {
+		if f.image {
+			p.thumb(f.path)
+		}
+	}
 }
 
 // paths are the files' paths, as a message sends them.
@@ -86,16 +107,12 @@ func (p *pending) addPaths(paths []string) {
 			full = true
 			continue
 		}
-		a := attachment{path: path, name: name, size: info.Size(), image: drawable(name)}
-		files = append(files, a)
-		if a.image {
-			p.thumb(path)
-		}
+		files = append(files, attachment{path: path, name: name, size: info.Size(), image: drawable(name)})
 	}
 	if full {
 		p.fail(tr.AttachTooMany(maxAttachments))
 	}
-	p.files.Set(files)
+	p.set(files)
 }
 
 // addURIs attaches the files URLs from a drop or a paste name.
@@ -152,7 +169,7 @@ func (p *pending) paste(e core.PasteEvent) {
 			removePasted(path)
 		}
 	}
-	p.files.Set(files)
+	p.set(files)
 	p.addURIs(e.URIs)
 }
 
@@ -186,7 +203,7 @@ func (p *pending) remove(path string) {
 	if files[i].pasted {
 		removePasted(path)
 	}
-	p.files.Set(slices.Delete(files, i, i+1))
+	p.set(slices.Delete(files, i, i+1))
 }
 
 // discard deletes the pasted files among files, which will not be sent.
@@ -198,17 +215,19 @@ func discard(files []attachment) {
 	}
 }
 
-// thumb reads the image at path off the UI's goroutine for its chip, as NSGo loads no files from the device itself.
+// thumb reads the image at path off the UI's goroutine for its chip, as NSGo loads no files from the device itself, keeping it only if the file still waits.
 func (p *pending) thumb(path string) {
-	if _, ok := p.thumbs.GetUntracked()[path]; ok {
+	if _, ok := p.thumbs.GetUntracked()[path]; ok || p.loading[path] {
 		return
 	}
+	p.loading[path] = true
 	go func() {
 		data, err := os.ReadFile(path)
-		if err != nil {
-			return
-		}
 		p.cx.Post(func() {
+			delete(p.loading, path)
+			if err != nil || !slices.ContainsFunc(p.files.GetUntracked(), func(a attachment) bool { return a.path == path }) {
+				return
+			}
 			p.thumbs.Update(func(m map[string][]byte) map[string][]byte {
 				m = maps.Clone(m)
 				m[path] = data
@@ -303,7 +322,7 @@ func pastedDir() (string, error) {
 
 // pastedName is the name the pasted file f, the i-th of a paste, is attached by: its own, else one from its type.
 func pastedName(f core.PastedFile, i int) string {
-	if name := filepath.Base(strings.ReplaceAll(f.Name, `\`, "/")); f.Name != "" && name != "." && name != "/" {
+	if name := filepath.Base(strings.ReplaceAll(f.Name, `\`, "/")); f.Name != "" && name != "." && name != ".." && name != "/" {
 		return name
 	}
 	ext := ".bin"
@@ -348,14 +367,12 @@ func writePasted(f core.PastedFile, i int) (string, error) {
 	return path, nil
 }
 
-// removePasted deletes the pasted file at path with the folder writePasted made for it.
+// removePasted deletes the pasted file at path with the folder writePasted made for it, and nothing outside pastedDir: the user's own files are never deleted.
 func removePasted(path string) {
 	sub := filepath.Dir(path)
-	if dir, err := pastedDir(); err == nil && filepath.Dir(sub) == dir {
+	if dir, err := pastedDir(); err == nil && filepath.Dir(sub) == dir && strings.HasPrefix(filepath.Base(sub), "p-") {
 		os.RemoveAll(sub)
-		return
 	}
-	os.Remove(path)
 }
 
 // fileSize is a size as chips show it.

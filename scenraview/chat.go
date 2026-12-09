@@ -210,7 +210,7 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 			drafts[shown], attached[shown] = draft.Get(), files.files.Get()
 			shown = id
 			draft.Set(drafts[id])
-			files.files.Set(attached[id])
+			files.set(attached[id])
 		})
 	})
 	a.draft = draft
@@ -242,7 +242,7 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 			return
 		}
 		draft.Set("")
-		files.files.Set(nil)
+		files.set(nil)
 		if s := a.state; s != nil {
 			s.JumpToLatest()
 		}
@@ -272,7 +272,7 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 			if a.agent.GetUntracked() == id {
 				d, f := restore(draft.GetUntracked(), files.files.GetUntracked())
 				draft.Set(d)
-				files.files.Set(f)
+				files.set(f)
 				return
 			}
 			drafts[id], attached[id] = restore(drafts[id], attached[id])
