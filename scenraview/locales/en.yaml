@@ -102,7 +102,7 @@ suggestOnboarding: Draw the onboarding flow for new users
 suggestCheckout: Design a checkout with its payment steps
 removeChatTitle: Delete this conversation?
 removeChatDetail:
-  message: "Scenra forgets “{title}”, which can then no longer be resumed."
+  message: "“{title}” can no longer be resumed once it is deleted."
   description: The confirmation of deleting a conversation; title is its title.
 cancel: Cancel
 delete: Delete

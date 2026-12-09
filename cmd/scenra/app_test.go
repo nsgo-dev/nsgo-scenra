@@ -116,6 +116,15 @@ func TestSettingsShowTheAccountsLimits(t *testing.T) {
 	app.WaitFor("id:settings >> id:quota-codex", 5*time.Second)
 }
 
+// TestSettingsAccountsSayWhenNoneAreRead notes the limits to come while none are read.
+func TestSettingsAccountsSayWhenNoneAreRead(t *testing.T) {
+	app := startApp(t)
+	app.Press("id:open-settings")
+	app.WaitFor("id:settings", time.Second)
+	app.Press("id:settings-nav-accounts")
+	app.WaitFor("id:settings >> text:No usage limits have been read yet. They show here once an agent you are signed in to reports them.", time.Second)
+}
+
 // TestSettingsAbout shows the version, the check for updates and where Scenra lives.
 func TestSettingsAbout(t *testing.T) {
 	app := startApp(t)

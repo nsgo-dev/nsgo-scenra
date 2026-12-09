@@ -82,4 +82,4 @@ releaseNotes: Release notes
 freeAndOpenSource: Free and open source
 accountsSection: Accounts
 usageLimits: Usage limits
-accountsEmpty: The usage limits of the agents' accounts you are signed in to show here, once read.
+accountsEmpty: No usage limits have been read yet. They show here once an agent you are signed in to reports them.

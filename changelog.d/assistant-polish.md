@@ -17,3 +17,4 @@
 - Name Grok Build instead of the retired Cursor among the supported agents. (#PR by @houko)
 - Keep a conversation's turns from before switching its agent when it resumes. (#PR by @houko)
 - Open the assistant when asking it to fix a file while it cannot take the request. (#PR by @houko)
+- Keep what is typed in the composer while a folder's first conversation starts. (#PR by @houko)

@@ -227,6 +227,8 @@ func waitComposer(app *nsgotest.App) {
 func send(app *nsgotest.App, text string) {
 	waitComposer(app)
 	app.Type("id:composer", text)
+	// The folder's first conversation may still be starting.
+	app.WaitUntil(5*time.Second, func() bool { return app.Exists("role:button Send") && app.Enabled("role:button Send") })
 	app.Press("role:button Send")
 }
 
@@ -357,7 +359,7 @@ func TestConversationsResumeWithTheFolder(t *testing.T) {
 	shown := e2.a.agent.GetUntracked()
 	again.Press("id:remove-chat-" + shown)
 	again.WaitFor("id:remove-chat-alert >> text:Delete this conversation?", time.Second)
-	again.Find("text:Scenra forgets “Sketch a menu”, which can then no longer be resumed.")
+	again.Find("text:“Sketch a menu” can no longer be resumed once it is deleted.")
 	again.Press("id:remove-chat-cancel")
 	again.WaitForGone("id:remove-chat-alert", time.Second)
 	if stored, _ := again.Storage().GetItem("editor.chats"); !strings.Contains(stored, "session-2") || e2.a.agent.GetUntracked() != shown {
@@ -810,4 +812,24 @@ func withModelsOff(t agio.Tool) agio.Tool {
 		t.DisabledModels = append(t.DisabledModels, m.ID)
 	}
 	return t
+}
+
+// TestAgoDatesBriefly dates a conversation's last change in the menu's units, a time never set as now.
+func TestAgoDatesBriefly(t *testing.T) {
+	tr := locales.In("en")
+	now := time.Now()
+	for _, c := range []struct {
+		at   time.Time
+		want string
+	}{
+		{time.Time{}, "now"},
+		{now.Add(-30 * time.Second), "now"},
+		{now.Add(-5 * time.Minute), "5m"},
+		{now.Add(-3 * time.Hour), "3h"},
+		{now.Add(-50 * time.Hour), "2d"},
+	} {
+		if got := ago(tr, c.at); got != c.want {
+			t.Errorf("ago(%v) = %q, want %q", now.Sub(c.at), got, c.want)
+		}
+	}
 }

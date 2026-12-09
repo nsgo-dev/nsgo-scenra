@@ -62,4 +62,4 @@ releaseNotes: 更新日志
 freeAndOpenSource: 免费开源
 accountsSection: 账户
 usageLimits: 用量限制
-accountsEmpty: 读取到已登录的智能体账户后，它们的用量限制会显示在这里。
+accountsEmpty: 尚未读取到用量限制。登录智能体的账户后，会显示在这里。

@@ -61,11 +61,11 @@ type assistant struct {
 	// its timer.
 	clock *core.Signal[time.Time]
 	// unseen is the conversation whose run ended while the conversation
-	// hid, "" once the assistant has the focus again, so the composer at
-	// rest says how it ended.
+	// hid, "" once the assistant has the focus again or another
+	// conversation shows, so the composer at rest says how it ended.
 	unseen *core.Signal[string]
-	// fill puts text in the composer's draft, once the composer shows.
-	fill func(text string)
+	// draft is the composer's draft, nil until the composer shows.
+	draft *core.Signal[string]
 }
 
 // choice is a conversation's model, as its agent.Key naming its agent,
@@ -182,6 +182,10 @@ func newAssistant(cx *core.Scope, e *Editor) *assistant {
 		id := a.agent.Get()
 		c := a.m.Conversation(id)
 		cx.Untrack(func() {
+			// Word of another conversation's run would show this one.
+			if u := a.unseen.Get(); u != "" && u != id {
+				a.unseen.Set("")
+			}
 			if !c.Running && ran == id && id != "" && !a.expanded() && len(c.Turns) > 0 && c.Turns[len(c.Turns)-1].Status != transcript.Cancelled {
 				a.unseen.Set(id)
 			}
@@ -543,8 +547,8 @@ func (a *assistant) openAgents() func() {
 // suggest puts prompt in the composer, with the focus, for the user to
 // send or change.
 func (a *assistant) suggest(prompt string) {
-	if a.fill != nil {
-		a.fill(prompt)
+	if a.draft != nil {
+		a.draft.Set(prompt)
 	}
 	a.focus()
 }
@@ -730,7 +734,7 @@ func chatPicker(cx *core.Scope, a *assistant) core.Node {
 		}
 		var b strings.Builder
 		for _, c := range folderChats(a.m.State(), a.e.folder.Get()) {
-			b.WriteString(c.ID + "\x00" + label(c) + "\x00" + ago(tr, lastActive(c)) + "\x00")
+			b.WriteString(c.ID + "\x00" + label(c) + "\x00")
 		}
 		return b.String()
 	})
@@ -749,7 +753,8 @@ func chatPicker(cx *core.Scope, a *assistant) core.Node {
 		var items []core.Node
 		for _, c := range core.Untracked(cx, func() []*agio.Conversation { return folderChats(a.m.State(), a.e.folder.GetUntracked()) }) {
 			id, title := c.ID, label(c)
-			when := ui.Text(ago(tr, lastActive(c)), 12, ui.Regular, colors.Faint)
+			// The times are read again each time the menu opens.
+			when := ui.Textf(func() string { open.Get(); return ago(tr, lastActive(a.m.Conversation(id))) }, 12, ui.Regular, colors.Faint)
 			when.Style.FlexShrink = core.NoShrink
 			items = append(items, ui.MenuItem{Text: title, TestID: "chat-" + id,
 				Checked: func() bool { return a.agent.Get() == id }, OnSelect: func() { a.show(id) },
@@ -781,7 +786,7 @@ func chatPicker(cx *core.Scope, a *assistant) core.Node {
 func ago(tr locales.Messages, t time.Time) string {
 	d := time.Since(t)
 	switch {
-	case d < time.Minute:
+	case t.IsZero() || d < time.Minute:
 		return tr.AgoNow()
 	case d < time.Hour:
 		return tr.AgoMinutes(int(d / time.Minute))

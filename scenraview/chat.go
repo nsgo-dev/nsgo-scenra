@@ -190,13 +190,23 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 	cx.Effect(func() {
 		id := a.agent.Get()
 		cx.Untrack(func() {
+			// What was typed before a conversation showed, as the folder's
+			// first one starts, is the first one's.
+			if shown == "" && drafts[id] == "" {
+				shown = id
+				return
+			}
 			drafts[shown] = draft.Get()
 			shown = id
 			draft.Set(drafts[id])
 		})
 	})
-	a.fill = draft.Set
-	cx.Cleanup(func() { a.fill = nil })
+	a.draft = draft
+	cx.Cleanup(func() {
+		if a.draft == draft {
+			a.draft = nil
+		}
+	})
 	conv := func() *agio.Conversation { return m.Conversation(a.agent.Get()) }
 	empty := func() bool { return strings.TrimSpace(draft.Get()) == "" }
 	running := func() bool { c := conv(); return c.Running || c.Starting }

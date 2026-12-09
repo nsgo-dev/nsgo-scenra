@@ -198,21 +198,21 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("ScenraFileEditViewUndo ChangeRedo ChangeHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsThe usage limits of the agents' accounts you are signed in to show here, once read.",
+var textsEn = i18n.NewTexts("ScenraFileEditViewUndo ChangeRedo ChangeHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsNo usage limits have been read yet. They show here once an agent you are signed in to reports them.",
 	[]uint16{
 		6, 4, 4, 4, 11, 11, 4, 6, 71, 18, 12, 14, 14, 9, 12, 25,
 		41, 20, 9, 4, 8, 7, 8, 13, 5, 13, 5, 4, 7, 19, 131, 8,
 		7, 26, 5, 14, 16, 13, 3, 3, 6, 4, 3, 10, 21, 112, 5, 7,
-		7, 11, 15, 11, 15, 23, 13, 20, 8, 12, 83,
+		7, 11, 15, 11, 15, 23, 13, 20, 8, 12, 99,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Scenra文件编辑显示撤销更改重做更改首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制读取到已登录的智能体账户后，它们的用量限制会显示在这里。",
+var textsZhHans = i18n.NewTexts("Scenra文件编辑显示撤销更改重做更改首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制尚未读取到用量限制。登录智能体的账户后，会显示在这里。",
 	[]uint16{
 		6, 6, 6, 6, 12, 12, 6, 6, 82, 18, 18, 18, 21, 12, 15, 21,
 		36, 15, 15, 9, 6, 6, 6, 12, 6, 12, 6, 6, 12, 12, 113, 8,
 		7, 21, 6, 18, 12, 12, 6, 3, 3, 3, 6, 6, 18, 103, 6, 6,
-		6, 9, 12, 13, 18, 30, 12, 12, 6, 12, 84,
+		6, 9, 12, 13, 18, 30, 12, 12, 6, 12, 81,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -870,7 +870,7 @@ func UsageLimits(cx *core.Scope) string { return textFor(cx, textUsageLimits) }
 // UsageLimits is the package's UsageLimits in the language of msgs.
 func (msgs Messages) UsageLimits() string { return msgs.text(textUsageLimits) }
 
-// AccountsEmpty says "The usage limits of the agents' accounts you are signed in to show here, once read."
+// AccountsEmpty says "No usage limits have been read yet. They show here once an agent you are signed in to reports them."
 // in the language the app shows under cx.
 func AccountsEmpty(cx *core.Scope) string { return textFor(cx, textAccountsEmpty) }
 

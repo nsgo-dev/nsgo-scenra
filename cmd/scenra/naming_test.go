@@ -58,6 +58,7 @@ func TestFirstMessageTitlesTheConversation(t *testing.T) {
 	app.WaitFor("id:files", 5*time.Second)
 	app.WaitUntil(5*time.Second, func() bool { return len(app.Query("id:composer")) > 0 })
 	app.Type("id:composer", "Design the screens of an app for ordering coffee")
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("role:button Send") })
 	app.Press("role:button Send")
 	app.WaitUntil(5*time.Second, func() bool { return app.Find("id:chat-title").Text == "Coffee ordering app" })
 	if n := asked.Load(); n != 1 {
@@ -74,6 +75,7 @@ func TestNoNamingModelKeepsTheFirstLine(t *testing.T) {
 	app.WaitFor("id:files", 5*time.Second)
 	app.WaitUntil(5*time.Second, func() bool { return len(app.Query("id:composer")) > 0 })
 	app.Type("id:composer", "Design the screens\nof an app")
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("role:button Send") })
 	app.Press("role:button Send")
 	app.WaitUntil(5*time.Second, func() bool { return app.Find("id:chat-title").Text == "Design the screens" })
 }
