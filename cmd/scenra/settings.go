@@ -18,7 +18,7 @@ func statsSwitch(cx *core.Scope) core.Node {
 
 // settingsDialog is the settings over the window, whichever tab shows:
 // the language and theme, the agents and their models, the model titling
-// conversations and the usage statistics. open and category live outside
+// conversations, the usage statistics and the app's version and links. open and category live outside
 // the views a new language builds again, so the dialog stays on its page.
 func settingsDialog(cx *core.Scope, m *chatview.Model, n *namer, open *core.Signal[bool], category *core.Signal[string]) core.Node {
 	return chatview.SettingsDialog{Model: m, Open: open, Category: category,
@@ -42,5 +42,5 @@ func settingsCategories(cx *core.Scope, n *namer, agents []ui.SettingsCategory) 
 			ID: "send", Title: tr.StatsSend(), Description: tr.StatsDetail(), Keywords: []string{"statistics", "privacy"}, Control: core.Func(statsSwitch),
 		}}}}}
 	out := append([]ui.SettingsCategory{general}, agents...)
-	return append(out, namingSettings(cx, n), stats)
+	return append(out, namingSettings(cx, n), stats, aboutSettings(cx))
 }

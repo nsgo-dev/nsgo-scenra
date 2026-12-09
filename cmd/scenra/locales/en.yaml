@@ -48,3 +48,13 @@ namingFailed:
 statsSection: Statistics
 statsSend: Send usage statistics
 statsDetail: Sends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.
+aboutSection: About
+version: Version
+versionDevelopment:
+  message: "{version} (development build)"
+  description: The version of a build not made for release; version is nsgo.yaml's.
+website: Website
+sourceCode: Source code
+reportIssue: Report an issue
+license: License
+builtWith: Built with

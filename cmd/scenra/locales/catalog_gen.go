@@ -45,7 +45,8 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"NamingFailed": {"error_"},
+	"NamingFailed":       {"error_"},
+	"VersionDevelopment": {"version"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -53,8 +54,9 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts        map[string]string
-	NamingFailed func(error_ string) string
+	Texts              map[string]string
+	NamingFailed       func(error_ string) string
+	VersionDevelopment func(version string) string
 }
 
 var supplied = map[string]Translation{}
@@ -100,6 +102,13 @@ const (
 	textStatsSection
 	textStatsSend
 	textStatsDetail
+	textAboutSection
+	textVersion
+	textWebsite
+	textSourceCode
+	textReportIssue
+	textLicense
+	textBuiltWith
 	numTexts
 )
 
@@ -145,22 +154,29 @@ var keyOfText = [numTexts]string{
 	"statsSection",
 	"statsSend",
 	"statsDetail",
+	"aboutSection",
+	"version",
+	"website",
+	"sourceCode",
+	"reportIssue",
+	"license",
+	"builtWith",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("ScenraFileEditViewUndo ChangeRedo ChangeHomeRecentThe folders you open show here, each with one of its designs.Remove from RecentCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.",
+var textsEn = i18n.NewTexts("ScenraFileEditViewUndo ChangeRedo ChangeHomeRecentThe folders you open show here, each with one of its designs.Remove from RecentCheck for Updates…Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueLicenseBuilt with",
 	[]uint16{
 		6, 4, 4, 4, 11, 11, 4, 6, 61, 18, 20, 9, 4, 8, 7, 8,
 		13, 5, 13, 5, 4, 7, 19, 131, 8, 7, 26, 5, 14, 16, 13, 3,
-		3, 6, 4, 3, 10, 21, 112,
+		3, 6, 4, 3, 10, 21, 112, 5, 7, 7, 11, 15, 7, 10,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Scenra文件编辑显示撤销更改重做更改首页最近打开过的文件夹会显示在这里，各以其中一个设计为封面。从最近中移除检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。",
+var textsZhHans = i18n.NewTexts("Scenra文件编辑显示撤销更改重做更改首页最近打开过的文件夹会显示在这里，各以其中一个设计为封面。从最近中移除检查更新…关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题许可证构建于",
 	[]uint16{
 		6, 6, 6, 6, 12, 12, 6, 6, 78, 18, 15, 15, 9, 6, 6, 6,
 		12, 6, 12, 6, 6, 12, 12, 113, 8, 7, 21, 6, 18, 12, 12, 6,
-		3, 3, 3, 6, 6, 18, 103,
+		3, 3, 3, 6, 6, 18, 103, 6, 6, 6, 9, 12, 9, 9,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -229,6 +245,9 @@ func Supply(lang string, t Translation) {
 	s := supplied[lang]
 	if t.NamingFailed != nil {
 		s.NamingFailed = t.NamingFailed
+	}
+	if t.VersionDevelopment != nil {
+		s.VersionDevelopment = t.VersionDevelopment
 	}
 	supplied[lang] = s
 	Catalog.Add(lang)
@@ -547,3 +566,78 @@ func StatsDetail(cx *core.Scope) string { return textFor(cx, textStatsDetail) }
 
 // StatsDetail is the package's StatsDetail in the language of msgs.
 func (msgs Messages) StatsDetail() string { return msgs.text(textStatsDetail) }
+
+// AboutSection says "About"
+// in the language the app shows under cx.
+func AboutSection(cx *core.Scope) string { return textFor(cx, textAboutSection) }
+
+// AboutSection is the package's AboutSection in the language of msgs.
+func (msgs Messages) AboutSection() string { return msgs.text(textAboutSection) }
+
+// Version says "Version"
+// in the language the app shows under cx.
+func Version(cx *core.Scope) string { return textFor(cx, textVersion) }
+
+// Version is the package's Version in the language of msgs.
+func (msgs Messages) Version() string { return msgs.text(textVersion) }
+
+// VersionDevelopment says "{version} (development build)"
+// in the language the app shows under cx.
+//
+// The version of a build not made for release; version is nsgo.yaml's.
+func VersionDevelopment(cx *core.Scope, version string) string {
+	return For(cx).VersionDevelopment(version)
+}
+
+// VersionDevelopment is the package's VersionDevelopment in the language of msgs.
+func (msgs Messages) VersionDevelopment(version string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.VersionDevelopment(version))
+	}
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if f := supplied[lang].VersionDevelopment; f != nil {
+			return f(version)
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(version) + " (development build)"
+		case "zh-Hans":
+			return version + "（开发版）"
+		}
+	}
+}
+
+// Website says "Website"
+// in the language the app shows under cx.
+func Website(cx *core.Scope) string { return textFor(cx, textWebsite) }
+
+// Website is the package's Website in the language of msgs.
+func (msgs Messages) Website() string { return msgs.text(textWebsite) }
+
+// SourceCode says "Source code"
+// in the language the app shows under cx.
+func SourceCode(cx *core.Scope) string { return textFor(cx, textSourceCode) }
+
+// SourceCode is the package's SourceCode in the language of msgs.
+func (msgs Messages) SourceCode() string { return msgs.text(textSourceCode) }
+
+// ReportIssue says "Report an issue"
+// in the language the app shows under cx.
+func ReportIssue(cx *core.Scope) string { return textFor(cx, textReportIssue) }
+
+// ReportIssue is the package's ReportIssue in the language of msgs.
+func (msgs Messages) ReportIssue() string { return msgs.text(textReportIssue) }
+
+// License says "License"
+// in the language the app shows under cx.
+func License(cx *core.Scope) string { return textFor(cx, textLicense) }
+
+// License is the package's License in the language of msgs.
+func (msgs Messages) License() string { return msgs.text(textLicense) }
+
+// BuiltWith says "Built with"
+// in the language the app shows under cx.
+func BuiltWith(cx *core.Scope) string { return textFor(cx, textBuiltWith) }
+
+// BuiltWith is the package's BuiltWith in the language of msgs.
+func (msgs Messages) BuiltWith() string { return msgs.text(textBuiltWith) }
