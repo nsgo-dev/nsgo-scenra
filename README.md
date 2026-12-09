@@ -34,7 +34,7 @@ Scenra is a coined word: *scene*, the screens an app is made of, joined by *-ra*
 - Work in a folder, in a tab of its own: the sidebar lists its screens by platform, its flows, views and components, and each file's Git changes.
 - Draw phone, tablet and desktop designs from boxes, texts, icons, images and SVG shaped by Tailwind CSS classes, so a draft can look like anything.
 - Talk to a coding agent you already use, such as Claude Code, Codex, pi or CodeBuddy Code; it asks what it needs, then writes the files as they redraw.
-- Select elements, leave comments for the assistant to resolve and notes for what a design cannot show; each assistant turn undoes as one step.
+- Select elements to inspect their properties and notes for what a design cannot show; each assistant turn undoes as one step.
 - Play designs as the app would: taps open, close and switch screens, and a screen can fill a window's content area.
 - Share components with variants, overrides and slots, pictures in `assets/`, words in `locales/` catalogs and variables with modes in `variables.yaml`.
 - Keep designs and flow charts as plain-text `.scenra` files on macOS, Windows and Linux, in English and Simplified Chinese.

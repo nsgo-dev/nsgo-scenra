@@ -205,32 +205,24 @@ func ReplaceElement(els []Element, path string, with []Element) ([]Element, erro
 	return out, nil
 }
 
-// Comment is a user's comment or note on an element of a design: the
-// index of the design among the file's, the element's path in it and the
-// text.
-type Comment struct {
+// Note is a note on an element of a design: the index of the design
+// among the file's, the element's path in it and the text.
+type Note struct {
 	Screen     int
 	Path, Text string
 }
 
-// Comments are the comments on f's designs, in the order their elements
-// are written.
-func (f File) Comments() []Comment { return f.remarks("comment") }
-
 // Notes are the notes on f's designs, in the order their elements are
 // written.
-func (f File) Notes() []Comment { return f.remarks("note") }
-
-// remarks are the attributes key of f's elements that are set.
-func (f File) remarks(key string) []Comment {
-	var out []Comment
+func (f File) Notes() []Note {
+	var out []Note
 	for s, screen := range f.Screens {
 		var walk func(els []Element, parent []int)
 		walk = func(els []Element, parent []int) {
 			for i, el := range els {
 				path := append(slices.Clone(parent), i)
-				if text := el.Attr(key); text != "" {
-					out = append(out, Comment{s, FormatPath(path), text})
+				if text := el.Attr("note"); text != "" {
+					out = append(out, Note{s, FormatPath(path), text})
 				}
 				walk(el.Children, path)
 			}
@@ -238,12 +230,6 @@ func (f File) remarks(key string) []Comment {
 		walk(screen.UI, nil)
 	}
 	return out
-}
-
-// SetComment returns els with the comment on the element at path set to
-// text, or removed when text is ""; els is unchanged.
-func SetComment(els []Element, path, text string) ([]Element, error) {
-	return SetAttr(els, path, "comment", text)
 }
 
 // SetNote returns els with the note on the element at path set to text,

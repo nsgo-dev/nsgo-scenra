@@ -27,8 +27,7 @@ An editor is one folder's tab: the document shown, its history, its conversation
 - A design plays as the app would: a tap opens another design, moving the camera there, and a close returns along the editor's trail of opened designs.
 - Taps are the press of the design, so pressing selects only elements without a tap; elements with a tap are selected by secondary click or Alt-press.
 - The tab shown is the pane's state, not the file's, and resets when another file shows. What can be tapped flashes when a design shows or is read again.
-- A comment or a note is an attribute of its element, so it saves with the file and follows the element through edits where paths shift.
-- A comment asks for a change, which the skill tells agents to remove once resolved; a note stays as part of the design.
+- A note is an attribute of its element, so it stays with the design through edits where paths shift and shows as a read-only property in the inspector.
 - The components page draws each component as its file does, beside its variants, packed per group to waste the least of a landscape pane. Small ones scale up to stay legible.
 - The document stays open beneath the components page, as the flow pane must, and choosing any file leaves the page.
 

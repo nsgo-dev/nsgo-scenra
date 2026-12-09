@@ -37,21 +37,10 @@ statusBlocked: 受阻
 statusSkipped: 已跳过
 flowEmpty: 这个流程还没有步骤，让助手画出来吧。
 designEmpty: 这张设计还是空的，让助手画出来吧。
-comment: 评论
-commentPlaceholder: 这里需要怎么改？
-saveComment: 保存
-removeComment: 删除评论
-askAssistant: 问助手
-resolveComment: "处理我在元素 {path} 上的评论：{comment}"
-resolveDesignComment: "处理我在设计 {design} 的元素 {path} 上的评论：{comment}"
-resolveComments: 让助手处理评论
-resolveCommentsPrompt: "处理我在这张设计上的 {count, number} 条评论。"
 fileBroken: 无法打开这个文件
 fixFile: 让助手修复
 fixFilePrompt: "修复 Scenra 无法打开的 {path}：{error}"
 note: 备注
-notePlaceholder: 这里有什么需要说明的？
-removeNote: 删除备注
 noDesign: "没有可以打开的设计 {name}。"
 tapOpens: "打开 {design}"
 tapCloses: 关闭这个界面

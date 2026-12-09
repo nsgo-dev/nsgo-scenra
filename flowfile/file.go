@@ -237,19 +237,18 @@ var Elements = []ElementSpec{
 
 // fillAttrs are the only attributes a fill takes: it is drawn as what it
 // holds, in its slot.
-var fillAttrs = []string{"comment", "note"}
+var fillAttrs = []string{"note"}
 
 // commonAttrs are the attributes every element takes: the name a use of
-// the component it is in changes it by, the classes that shape it, what pressing it does and the tab panel it is, a user's
-// comment on it, which asks the assistant for a change until the
-// assistant resolves it, and a note, which says what the design cannot
-// show and stays. mode= shows the modes of the project's variables it
-// names in all the element holds.
-var commonAttrs = []string{"name", "class", "mode", "tap", "panel", "comment", "note"}
+// the component it is in changes it by, the classes that shape it, what
+// pressing it does and the tab panel it is, and a note, which says what
+// the design cannot show and stays. mode= shows the modes of the
+// project's variables it names in all the element holds.
+var commonAttrs = []string{"name", "class", "mode", "tap", "panel", "note"}
 
 // attrOrder is the order Format writes attributes in.
-// What a use changes in its component goes before the comment.
-var attrOrder = []string{"name", "key", "variant", "state", "src", "class", "glass", "mode", "tap", "panel", "outlet", "comment", "note"}
+// What a use changes in its component goes before the note.
+var attrOrder = []string{"name", "key", "variant", "state", "src", "class", "glass", "mode", "tap", "panel", "outlet", "note"}
 
 // Spec returns the spec of the element kind.
 func Spec(kind string) (ElementSpec, bool) {
@@ -860,7 +859,7 @@ func formatUI(b *strings.Builder, els []Element, indent string) {
 			b.WriteString(" " + quote(el.Text))
 		}
 		for _, key := range attrOrder {
-			if key == "comment" {
+			if key == "note" {
 				for _, o := range overrideKeys(el.Attrs) {
 					fmt.Fprintf(b, " %s=%s", o, quote(el.Attrs[o]))
 				}

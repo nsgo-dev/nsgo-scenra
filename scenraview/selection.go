@@ -39,7 +39,7 @@ const (
 
 // view tells an agent what the user sees of the folder dir, whose
 // project is root, with the projects nested in it, and the problems of its files: the file shown and what is selected in it, the
-// components designs can use, the user's comments, the notes of the
+// components designs can use, the notes of the
 // files notes says, the files that do not parse, the components missing
 // or used in a loop, the pictures missing and the classes that draw
 // nothing.
@@ -105,20 +105,13 @@ func view(dir, root string, nested []string, files []fileView, parts components,
 			}
 		}
 	}
-	// remark tells of a comment or note.
-	remark := func(f fileView, c flowfile.Comment) string {
+	// remark tells of a note.
+	remark := func(f fileView, c flowfile.Note) string {
 		if f.file.Several() {
 			return fmt.Sprintf("%s, design %s, element %s: %q", f.path, f.file.Screens[c.Screen].ID, c.Path, c.Text)
 		}
 		return fmt.Sprintf("%s, element %s: %q", f.path, c.Path, c.Text)
 	}
-	section("The user's open comments:", func(f fileView) []string {
-		var out []string
-		for _, c := range f.file.Comments() {
-			out = append(out, remark(f, c))
-		}
-		return out
-	})
 	noted := notedFiles(files, shown, parts, notes)
 	section("The notes on elements, which say what the designs cannot show, such as what an element does or when it changes; keep them true:", func(f fileView) []string {
 		if !noted(f) {
@@ -129,7 +122,7 @@ func view(dir, root string, nested []string, files []fileView, parts components,
 			out = append(out, remark(f, n))
 		}
 		for _, n := range f.file.UseNotes() {
-			out = append(out, remark(f, flowfile.Comment{Screen: n.Screen, Path: n.Path + ", its " + n.Name, Text: n.Text}))
+			out = append(out, remark(f, flowfile.Note{Screen: n.Screen, Path: n.Path + ", its " + n.Name, Text: n.Text}))
 		}
 		return out
 	})

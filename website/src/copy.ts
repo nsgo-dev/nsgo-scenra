@@ -131,8 +131,8 @@ const en = {
       },
       {
         led: 'pink',
-        title: 'Comments and notes',
-        body: 'Rest the pointer on an element to read them: a comment asks the assistant for a change, a note records what the design cannot show.',
+        title: 'Notes on elements',
+        body: 'Select an element to read its properties and notes, recording what the design itself cannot show.',
       },
       {
         led: 'blue',
@@ -161,8 +161,8 @@ const en = {
       },
       {
         led: 'pink',
-        title: 'Comments become changes',
-        body: 'Leave comments on the elements you want changed, then ask. The assistant resolves them and keeps the notes true.',
+        title: 'Notes stay true',
+        body: 'The assistant reads the notes across your designs and updates them as it changes the screens.',
       },
       {
         led: 'green',
@@ -428,8 +428,8 @@ const zh: typeof en = {
       },
       {
         led: 'pink',
-        title: '评论与备注',
-        body: '指针停在元素上就能看到：评论请助手做修改，备注记下设计画不出来的东西。',
+        title: '元素上的备注',
+        body: '选中元素即可在属性中查看它的备注，记下设计图本身画不出来的东西。',
       },
       {
         led: 'blue',
@@ -458,8 +458,8 @@ const zh: typeof en = {
       },
       {
         led: 'pink',
-        title: '评论变成修改',
-        body: '在想改的元素上留下评论，然后开口。助手逐条处理，并让备注保持准确。',
+        title: '备注始终准确',
+        body: '助手会读取设计里的备注，并在修改界面时同步保持它们准确。',
       },
       {
         led: 'green',

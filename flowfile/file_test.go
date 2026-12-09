@@ -232,43 +232,16 @@ func TestElementPaths(t *testing.T) {
 	}
 }
 
-func TestComments(t *testing.T) {
-	p, err := Parse("design\n  box comment=\"Roomier\" class=\"p-2\"\n    text \"a\"\n  end\n  icon mail comment=\"Bigger\"\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []Comment{{0, "0", "Roomier"}, {0, "1", "Bigger"}}
-	if got := p.Comments(); !slices.Equal(got, want) {
-		t.Fatalf("comments %v", got)
-	}
-	if got := FormatUI(p.Screens[0].UI[:1]); got != "box class=\"p-2\" comment=\"Roomier\"\n  text \"a\"\nend\n" {
-		t.Fatalf("formatted as\n%s", got)
-	}
-	els, err := SetComment(p.Screens[0].UI, "0.0", "Bolder")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if els, _ = SetComment(els, "0", ""); FormatUI(els[:1]) != "box class=\"p-2\"\n  text \"a\" comment=\"Bolder\"\nend\n" {
-		t.Fatalf("set as\n%s", FormatUI(els))
-	}
-	if p.Screens[0].UI[0].Attr("comment") != "Roomier" || p.Screens[0].UI[0].Children[0].Attr("comment") != "" {
-		t.Fatal("setting a comment changed the elements")
-	}
-	if _, err := SetComment(els, "3", "x"); err == nil {
-		t.Fatal("commented a missing element")
-	}
-}
-
 func TestNotes(t *testing.T) {
-	p, err := Parse("design\nbox note=\"Scrolls\" comment=\"Roomier\"\n  text \"a\" note=\"Live\"\nend\n")
+	p, err := Parse("design\nbox note=\"Scrolls\"\n  text \"a\" note=\"Live\"\nend\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := p.Notes(), []Comment{{0, "0", "Scrolls"}, {0, "0.0", "Live"}}; !slices.Equal(got, want) {
+	if got, want := p.Notes(), []Note{{0, "0", "Scrolls"}, {0, "0.0", "Live"}}; !slices.Equal(got, want) {
 		t.Fatalf("notes %v", got)
 	}
 	els, _ := SetNote(p.Screens[0].UI, "0", "")
-	if els, _ = SetNote(els, "0.0", "Updates live"); FormatUI(els) != "box comment=\"Roomier\"\n  text \"a\" note=\"Updates live\"\nend\n" {
+	if els, _ = SetNote(els, "0.0", "Updates live"); FormatUI(els) != "box\n  text \"a\" note=\"Updates live\"\nend\n" {
 		t.Fatalf("set as\n%s", FormatUI(els))
 	}
 }
@@ -328,11 +301,11 @@ func TestOverrides(t *testing.T) {
 	badge, _ := ParseUI("text \"New\" name=label class=\"text-xs\"\n")
 	parts := map[string]Part{"card": {UI: card}, "badge": {UI: badge}, "pill": {UI: badge}}
 	find := func(name string) (Part, bool) { p, ok := parts[name]; return p, ok }
-	use, err := ParseUI("use card title=\"Latte\" title.class=\"text-rose-600\" icon=home badge/label=Hot badge/label.class=\"font-bold\" card.tap=\"open menu\" comment=\"x\"\n")
+	use, err := ParseUI("use card title=\"Latte\" title.class=\"text-rose-600\" icon=home badge/label=Hot badge/label.class=\"font-bold\" card.tap=\"open menu\" note=\"x\"\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := FormatUI(use); got != "use \"card\" badge/label=\"Hot\" badge/label.class=\"font-bold\" card.tap=\"open menu\" icon=\"home\" title=\"Latte\" title.class=\"text-rose-600\" comment=\"x\"\n" {
+	if got := FormatUI(use); got != "use \"card\" badge/label=\"Hot\" badge/label.class=\"font-bold\" card.tap=\"open menu\" icon=\"home\" title=\"Latte\" title.class=\"text-rose-600\" note=\"x\"\n" {
 		t.Fatalf("formatted as\n%s", got)
 	}
 	inst := Instance(use[0], Part{UI: card})
@@ -475,7 +448,7 @@ text "In" tap="open #sign-up"
 
 design sign-up name="Sign up" device=desktop
 box
-  text "Up" comment="Shorter"
+  text "Up" note="Shorter"
 end
 `
 
@@ -499,8 +472,8 @@ func TestSeveralDesigns(t *testing.T) {
 	if w, h := f.Size(1); w != 1200 || h != 760 {
 		t.Fatalf("sign-up is %d×%d", w, h)
 	}
-	if got := f.Comments(); !slices.Equal(got, []Comment{{1, "0.0", "Shorter"}}) {
-		t.Fatalf("comments %v", got)
+	if got := f.Notes(); !slices.Equal(got, []Note{{1, "0.0", "Shorter"}}) {
+		t.Fatalf("notes %v", got)
 	}
 	if f.Format() != strings.ReplaceAll(designs, `text "Up"`, `text "Up"`) {
 		t.Fatalf("format:\n%s", f.Format())

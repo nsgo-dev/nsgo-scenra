@@ -124,10 +124,8 @@ type lookOf struct {
 // selects it, as secondary clicking or Alt-pressing does one with a tap,
 // and pressing around it clears the selection. What can be tapped glows a
 // moment as a design shows or is read again, and again from the toolbar,
-// and with it the tags of the elements the user noted. Pins mark the
-// elements the user commented on; ask, when set, sends the assistant a
-// prompt to resolve them.
-func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
+// and with it the tags of the elements with notes.
+func designPane(cx *core.Scope, e *Editor) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
 	c := &camera.State{}
@@ -414,10 +412,8 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 		}
 		// The camera's pointer layer takes the pointer over the designs.
 		return core.View{TestID: "design", Style: style, PointerEvents: core.PointerEventsNone,
-			Children: append(append(append(screens, taps(s)), remarkPins(cx, s, sel, c.Zoom, glow)...), hover, selected)}
+			Children: append(append(append(screens, taps(s)), notePins(cx, s, sel, c.Zoom, glow)...), hover, selected)}
 	})
-	// comments counts the designs' comments.
-	comments := func() int { return len(e.cur().doc.Get().Comments()) }
 	tool := func(icon func() *core.SVG, label string, press func(), testID string) core.Node {
 		return ui.IconButton{Icon: icon, Label: label, OnPress: press, TestID: testID}
 	}
@@ -430,9 +426,6 @@ func designPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 		designThemeTool(cx, e, "design"),
 		core.Show{When: func() bool { return hasTaps() || len(e.cur().doc.Get().Notes()) > 0 }, Then: func(*core.Scope) core.Node {
 			return tool(lucide.MousePointerClick, tr.ShowTaps(), flash, "design-show-taps")
-		}},
-		core.Show{When: func() bool { return ask != nil && comments() > 0 && !e.Working() }, Then: func(*core.Scope) core.Node {
-			return tool(lucide.MessagesSquare, tr.ResolveComments(), func() { ask(tr.ResolveCommentsPrompt(core.Untracked(cx, comments))) }, "resolve-comments")
 		}},
 	)
 	// The camera hands the pointer on at points of the designs: a press

@@ -44,9 +44,8 @@ type Inspector struct{ Editor *Editor }
 // Render implements core.Node.
 func (i Inspector) Render(cx *core.Scope) core.Node { return inspector(cx, i.Editor, false) }
 
-// Workspace is the file the Sidebar opened: a design, on which the user
-// comments, or a flow chart; or, while none is, a way to open a folder or
-// make a file.
+// Workspace is the file the Sidebar opened: a design or a flow chart;
+// or, while none is, a way to open a folder or make a file.
 type Workspace struct{ Editor *Editor }
 
 // Render implements core.Node.

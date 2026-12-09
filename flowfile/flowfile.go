@@ -7,7 +7,7 @@
 //	# A comment runs to the end of the line; indentation is free.
 //	design sign-in name="Sign in" device=phone gap=120  # or tablet, desktop; width=, height= resize it
 //	box class="flex-1 gap-4 p-6"
-//	  text "Welcome back" class="text-2xl font-bold" comment="Friendlier"
+//	  text "Welcome back" class="text-2xl font-bold"
 //	  box class="flex-row items-center gap-2 rounded-xl border border-border px-3 h-11"
 //	    icon mail class="size-4 text-muted-foreground"
 //	    text "you@example.com" class="text-muted-foreground"
@@ -130,10 +130,8 @@
 // theme's roles and tokens, such as bg-brand and p-(--gutter), and whose
 // values change by modes, as Figma's, which mode= shows on a design, an
 // element, a use or a variant; see VariablesFile.
-// Any element may carry a comment, a change the user asks the
-// assistant for, which stays until the assistant resolves it, and a note,
-// which says what the design cannot show, such as when it changes. The
-// editor plays a design: pressing an element with a tap opens another
+// Any element may carry a note, which says what the design cannot show,
+// such as when it changes. The editor plays a design: pressing an element with a tap opens another
 // design, of its file or another, closes the one shown, returning to the
 // one that opened it, or shows the panels of a name in place of their
 // siblings. A design may fill a box of another that marks itself an

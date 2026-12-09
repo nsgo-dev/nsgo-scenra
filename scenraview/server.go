@@ -46,7 +46,7 @@ var tabProperty = map[string]any{"type": "string",
 func Listen() (*Server, error) {
 	s := &Server{}
 	srv, err := mcp.Listen(mcp.Options{Name: ServerName, Tools: []mcp.Tool{{Name: ToolView,
-		Description: "Tell what the user sees in Scenra: the open folder, the design or flow open in it, the node or element selected, the user's comments and the notes on elements, and the problems of the folder's Scenra files: those that do not parse, the classes that draw nothing, and how their designs lay out wrong, such as text cut off, elements outside their design or of no size, and w-full filling nothing. Call it before changing the files and after writing them.",
+		Description: "Tell what the user sees in Scenra: the open folder, the design or flow open in it, the node or element selected, the notes on elements, and the problems of the folder's Scenra files: those that do not parse, the classes that draw nothing, and how their designs lay out wrong, such as text cut off, elements outside their design or of no size, and w-full filling nothing. Call it before changing the files and after writing them.",
 		InputSchema: map[string]any{"type": "object", "required": []string{"tab"}, "properties": map[string]any{
 			"tab": tabProperty,
 			"notes": map[string]any{"type": "string", "enum": []string{NotesAll, NotesOpen, NotesNone},

@@ -12,7 +12,7 @@ func TestCheckTellsTheProblemsWithoutAnEditor(t *testing.T) {
 		"settings.scenra":        "design\nbox\n  text \"Back\" tap=\"open gone\"\nend\n",
 		"flows/broken.scenra":    "flow\nnode a \"A\nnode b\n",
 		"views/old/stray.scenra": "design\ntext \"Stray\"\n",
-		"components/tab.scenra":  "component\ntext \"Tab\" comment=\"Make it larger\"\n",
+		"components/tab.scenra":  "component\ntext \"Tab\" note=\"Make it larger\"\n",
 	})
 	all, err := Check(dir)
 	if err != nil {

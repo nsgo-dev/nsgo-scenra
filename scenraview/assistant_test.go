@@ -366,30 +366,36 @@ func TestAScreenShowsOverTheComponentsMadeWithIt(t *testing.T) {
 }
 
 func TestSendingSavesWhatTheUserChanged(t *testing.T) {
-	path := writeFlow(t, "shop.scenra", "design\nbox class=\"flex-1 gap-4 p-6 bg-nope\"\n  text \"Welcome\"\nend\n")
+	path := writeFlow(t, "shop.scenra", "design\nbox class=\"flex-1 gap-4 p-6 bg-nope\"\n  text \"Welcome\" note=\"Friendlier\"\nend\n")
 	app, e, d := startAssistant(t)
 	openPath(t, app, e, path)
 	app.WaitFor("design >> text:Welcome", time.Second)
 	app.Press("id:element-0/0.0")
-	app.WaitFor("id:inspector-comment-input", time.Second)
-	app.Type("id:inspector-comment-input", "Friendlier")
-	app.Press("id:inspector-remark-save")
-	app.WaitFor("id:comment-pin-0/0.0", time.Second)
-	if data, _ := os.ReadFile(path); strings.Contains(string(data), "Friendlier") {
-		t.Fatal("the comment was saved before a message was sent")
+	app.Post(func() {
+		f := e.shown().doc.GetUntracked().Clone()
+		els, err := flowfile.SetNote(f.Screens[0].UI, "0.0", "Warm greeting")
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Screens[0].UI = els
+		e.shown().change(f, "")
+	})
+	app.Settle()
+	if data, _ := os.ReadFile(path); strings.Contains(string(data), "Warm greeting") {
+		t.Fatal("the change was saved before a message was sent")
 	}
 	d.script(reply{steps: []step{{view: true}}, text: "Seen."})
 	send(app, "What do you see?")
 	app.WaitFor("text:Seen.", 5*time.Second)
-	if data, _ := os.ReadFile(path); !strings.Contains(string(data), `comment="Friendlier"`) {
-		t.Fatalf("sending did not save the comment:\n%s", data)
+	if data, _ := os.ReadFile(path); !strings.Contains(string(data), `note="Warm greeting"`) {
+		t.Fatalf("sending did not save the change:\n%s", data)
 	}
 	if core.Untracked(e.cx, e.Edited) {
 		t.Fatal("the document still has unsaved changes")
 	}
-	// The agent hears of the selection, the comment and what draws nothing.
+	// The agent hears of the selection, the note and what draws nothing.
 	_, _, views := d.get()
-	for _, want := range []string{"design shop.scenra open", "selected element 0.0", `shop.scenra, element 0.0: "Friendlier"`, "shop.scenra: bg-nope"} {
+	for _, want := range []string{"design shop.scenra open", "selected element 0.0", `shop.scenra, element 0.0: "Warm greeting"`, "shop.scenra: bg-nope"} {
 		if !strings.Contains(views[0], want) {
 			t.Fatalf("the view tells nothing of %q:\n%s", want, views[0])
 		}
@@ -446,42 +452,6 @@ func TestAFileThatDoesNotParseShowsWhyAndTheAssistantFixesIt(t *testing.T) {
 	if core.Untracked(e.cx, e.CanUndo) {
 		t.Fatal("undo is offered back to the broken file")
 	}
-}
-
-func TestCommentsAskTheAssistant(t *testing.T) {
-	path := writeFlow(t, "shop.scenra", "design\nbox class=\"flex-1 gap-4 p-6\"\n  text \"Welcome\"\n  text \"Mail\" comment=\"Smaller\"\nend\n")
-	app, e, d := startAssistant(t)
-	openPath(t, app, e, path)
-	app.WaitFor("design >> text:Welcome", time.Second)
-	app.Find("id:comment-pin-0/0.1")
-	app.Find("id:resolve-comments")
-
-	// Commenting on the selected element saves the comment in the file.
-	app.Press("id:element-0/0.0")
-	app.WaitFor("id:inspector-comment-input", time.Second)
-	app.Type("id:inspector-comment-input", "Friendlier")
-	app.Press("id:inspector-remark-save")
-	app.WaitFor("id:comment-pin-0/0.0", time.Second)
-	if got := e.shown().doc.GetUntracked().Format(); !strings.Contains(got, `text "Welcome" comment="Friendlier"`) {
-		t.Fatalf("the comment was not saved:\n%s", got)
-	}
-	app.Press("id:inspector-comment-remove")
-	app.WaitForGone("id:comment-pin-0/0.0", time.Second)
-	app.Type("id:inspector-comment-input", "Friendlier")
-
-	// Asking the assistant sends it the comment, which it resolves.
-	d.script(reply{steps: []step{{file: path,
-		text: "design\nbox class=\"flex-1 gap-4 p-6\"\n  text \"Hello there\" class=\"font-bold\"\n  text \"Mail\" comment=\"Smaller\"\nend\n"}},
-		text: "Made it friendlier."})
-	waitComposer(app)
-	app.Press("id:inspector-comment-ask")
-	app.WaitFor("text:Made it friendlier.", 5*time.Second)
-	if _, prompts, _ := d.get(); len(prompts) != 1 || prompts[0] != "Resolve my comment on element 0.0: Friendlier" {
-		t.Fatalf("prompts %q", prompts)
-	}
-	app.WaitFor("design >> text:Hello there", time.Second)
-	app.WaitForGone("id:comment-pin-0/0.0", time.Second)
-	app.Find("id:comment-pin-0/0.1")
 }
 
 func TestServerTellsOfTheFolder(t *testing.T) {
@@ -557,7 +527,7 @@ func TestServerTellsOfTheFolder(t *testing.T) {
 }
 
 func TestTheViewNamesTheDesignsOfAFile(t *testing.T) {
-	f, err := flowfile.Parse("design sign-in\ntext \"In\" tap=\"open #reset\" comment=\"Warmer\"\n\ndesign sign-up\ntext \"Up\" tap=\"open home#top\" note=\"Up there\"\nuse tag\n")
+	f, err := flowfile.Parse("design sign-in\ntext \"In\" tap=\"open #reset\"\n\ndesign sign-up\ntext \"Up\" tap=\"open home#top\" note=\"Up there\"\nuse tag\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -568,7 +538,7 @@ func TestTheViewNamesTheDesignsOfAFile(t *testing.T) {
 	out := view("/p", "/p", nil, []fileView{{path: "auth.scenra", file: f, shown: &location{element: "1/0"}}, {path: "home.scenra", file: home},
 		{path: "flows/pay.scenra", file: flows}}, nil, nil, nil, NotesAll)
 	for _, want := range []string{"design auth.scenra open, which holds the designs sign-in, sign-up.", "selected element 0 of design sign-up:",
-		`auth.scenra, design sign-in, element 0: "Warmer"`, `auth.scenra: tap "open #reset": auth has no design reset`} {
+		`auth.scenra, design sign-up, element 0: "Up there"`, `auth.scenra: tap "open #reset": auth has no design reset`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the view tells nothing of %q:\n%s", want, out)
 		}

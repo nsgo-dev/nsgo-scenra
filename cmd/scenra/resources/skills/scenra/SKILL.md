@@ -245,7 +245,7 @@ use menu-item title="Mocha" tag.class="hidden"
 - `<name>.variant="…"` picks the variants of the component a `use` of that name draws, and `<name>.state="…"` puts the elements in states, as Variants says.
 - `<a>/<b>="…"` changes the elements named b of the component the use named a draws, and so on down.
 - Every element of a name changes, so give one name to several elements that show one value. Name the elements that vary between uses, and keep the component's own values realistic: they show where a use changes nothing.
-- A name is letters, digits, `_` and `-`, and never a word elements take: name, class, glass, tap, panel, comment, note, variant, state, outlet, key or src.
+- A name is letters, digits, `_` and `-`, and never a word elements take: name, class, glass, tap, panel, note, variant, state, outlet, key or src.
 
 ### Variants
 
@@ -302,10 +302,10 @@ end
 ```
 
 - Use a slot where uses differ by more than values, such as a card's body, a sheet's content or a bar's actions; change values by names instead.
-- What a fill holds belongs to the file using the component: it is selected, commented and noted there, and its paths run through the use and the fill, so `0.1.0` is the first element of the second fill of the use at `0`.
+- What a fill holds belongs to the file using the component: it is selected and noted there, and its paths run through the use and the fill, so `0.1.0` is the first element of the second fill of the use at `0`.
 - A fill inside a component may hold that component's own slot, passing on what its uses fill.
 - A slot's name names it as `name=` does, and it may have a `name=` too: a variant or a use shapes it with `<name>.class="…"` and `<name>.glass="…"`, such as `variant stacked control.class="w-full"` or `use settings/item control.class="justify-end"`, its classes adding up as an element's do, the component's, then each variant's, then the use's. That is all a use changes of a slot: its text, tap and the rest are what the fill holds, which stays the using file's, and the editor reports `control="…"` or `control.tap="…"` on one.
-- A fill takes only `comment=` and `note=`; a design has no slots. The editor reports fills of slots a component does not have and slots of one name written twice.
+- A fill takes only `note=`; a design has no slots. The editor reports fills of slots a component does not have and slots of one name written twice.
 
 ## Interactions
 
@@ -398,8 +398,6 @@ end
 - The first design's `in=` stands for the others of its file that write none.
 - The editor reports outlets `in=` names that are not there, designs filling each other in a loop, two outlets of one name in a design, and designs with `in=` at the top or without it in `views/`.
 
-## Comments and notes
-
-The user comments on elements to ask for changes: an element's `comment="…"` is the user's, not part of the design. Do what a comment asks, or discuss it when it is unclear, then remove the attribute and say what you did. Keep comments on the elements you rewrite until they are resolved, and never add one yourself.
+## Notes
 
 An element's `note="…"` says what the design cannot show, such as what it does, where its data comes from or when it changes. Notes stay: read them as part of the design, keep them true as you change it, and add one when the user asks or when a behavior matters and the design cannot show it.

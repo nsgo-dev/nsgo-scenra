@@ -37,21 +37,10 @@ statusBlocked: Blocked
 statusSkipped: Skipped
 flowEmpty: This flow has no steps yet. Ask the assistant to draw them.
 designEmpty: This design is empty. Ask the assistant to draw it.
-comment: Comment
-commentPlaceholder: What should change here?
-saveComment: Save
-removeComment: Remove Comment
-askAssistant: Ask Assistant
-resolveComment: "Resolve my comment on element {path}: {comment}"
-resolveDesignComment: "Resolve my comment on element {path} of design {design}: {comment}"
-resolveComments: Ask the Assistant to Resolve Comments
-resolveCommentsPrompt: "{count, plural, one {Resolve my comment on this design.} other {Resolve my # comments on this design.}}"
 fileBroken: This file could not be opened
 fixFile: Ask the Assistant to Fix It
 fixFilePrompt: "Fix {path}, which Scenra cannot open: {error}"
 note: Note
-notePlaceholder: What should others know here?
-removeNote: Remove Note
 noDesign: "There is no design {name} to open."
 tapOpens: "Opens {design}"
 tapCloses: Closes this screen

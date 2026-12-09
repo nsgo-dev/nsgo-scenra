@@ -31,7 +31,6 @@ const (
 	propsMinHeight    core.Points = 120
 	layerIndent       core.Points = 10
 	layerChevronSize  core.Points = 14
-	remarkInputHeight core.Points = 84
 	svgPreviewHeight  core.Points = 88
 
 	layerScreenPrefix = "screen:"
@@ -452,38 +451,6 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		},
 	}
 
-	selectedElement := func() string {
-		if !hasDoc() {
-			return ""
-		}
-		d := e.cur()
-		f := d.doc.Get()
-		if f.Kind == flowfile.Chart {
-			return ""
-		}
-		key := d.element.Get()
-		if _, ok := elementOf(f, key); !ok {
-			return ""
-		}
-		return key
-	}
-
-	selectedNode := func() string {
-		if !hasDoc() {
-			return ""
-		}
-		d := e.cur()
-		f := d.doc.Get()
-		if f.Kind != flowfile.Chart {
-			return ""
-		}
-		key := d.selected.Get()
-		if _, ok := nodeOf(f, key); !ok {
-			return ""
-		}
-		return key
-	}
-
 	propsBody := core.Dynamic(func(cx *core.Scope) core.Node {
 		if !hasDoc() {
 			return emptyNote(tr.NoSelection(), "properties-empty")
@@ -556,15 +523,7 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 				Style:        ui.FillRest,
 				EdgeColor:    colors.Surface,
 				ContentStyle: core.Style{Padding: core.Edges{Left: 12, Right: 12, Top: 4, Bottom: 12}, Gap: 12},
-				Children: []core.Node{
-					core.Show{When: func() bool { return selectedElement() != "" }, Then: func(cx *core.Scope) core.Node {
-						return elementRemarkEditor(cx, e, selectedElement, e.a.ask())
-					}},
-					core.Show{When: func() bool { return selectedNode() != "" }, Then: func(cx *core.Scope) core.Node {
-						return nodeNoteEditor(cx, e, selectedNode)
-					}},
-					propsBody,
-				},
+				Children:     []core.Node{propsBody},
 			},
 		},
 	}
@@ -933,7 +892,7 @@ func elementProperties(cx *core.Scope, f flowfile.File, pics assets, key string,
 		{"glass", tr.PropGlass()},
 		{"mode", tr.PropMode()},
 	}
-	seen := map[string]bool{"comment": true, "note": true, "src": true, "tap": true, "class": true}
+	seen := map[string]bool{"note": true, "src": true, "tap": true, "class": true}
 	for _, spec := range shortAttrs {
 		seen[spec.key] = true
 		if v := el.Attr(spec.key); v != "" {
@@ -966,6 +925,9 @@ func elementProperties(cx *core.Scope, f flowfile.File, pics assets, key string,
 		} else {
 			content = append(content, propField(cx, tr.PropSrc(), src, true, "prop-src"))
 		}
+	}
+	if note := el.Attr("note"); note != "" {
+		content = append(content, propField(cx, tr.Note(), note, false, "prop-note"))
 	}
 
 	var style []core.Node
@@ -1075,12 +1037,15 @@ func nodeProperties(cx *core.Scope, n flowfile.Node, tr locales.Messages) core.N
 	if n.Label != "" {
 		long = append(long, propField(cx, tr.PropLabel(), n.Label, false, "prop-label"))
 	}
+	if n.Note != "" {
+		long = append(long, propField(cx, tr.Note(), n.Note, false, "prop-note"))
+	}
 	return propGroups(cx, propGrid(short), long)
 }
 
 // layerMarks says which indicators appear on the right of a layer row.
 type layerMarks struct {
-	comment, note, tap bool
+	note, tap bool
 }
 
 func marksOf(f flowfile.File, key string) layerMarks {
@@ -1104,9 +1069,8 @@ func marksOf(f flowfile.File, key string) layerMarks {
 		}
 	}
 	return layerMarks{
-		comment: el.Attr("comment") != "",
-		note:    el.Attr("note") != "",
-		tap:     hasTap,
+		note: el.Attr("note") != "",
+		tap:  hasTap,
 	}
 }
 
@@ -1122,119 +1086,7 @@ func layerBadges(cx *core.Scope, marks func() layerMarks) core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, FlexShrink: core.Shrink(0)}, Children: []core.Node{
 		badge(func() bool { return marks().tap }, lucide.MousePointerClick, colors.Muted, "layer-badge-tap"),
 		badge(func() bool { return marks().note }, lucide.StickyNote, colors.Warn, "layer-badge-note"),
-		badge(func() bool { return marks().comment }, lucide.MessageSquare, colors.Accent, "layer-badge-comment"),
 	}}
-}
-
-// elementRemarkEditor edits the comment and note on the selected design
-// or component element.
-func elementRemarkEditor(cx *core.Scope, e *Editor, key func() string, ask func(prompt string)) core.Node {
-	tr := locales.For(cx)
-	colors := ui.ColorsOf(cx)
-	element := func() flowfile.Element {
-		el, _ := elementOf(e.cur().doc.Get(), key())
-		return el
-	}
-	path := func() string { return core.Untracked(cx, key) }
-	comment := core.NewMemo(cx, func() string { return element().Attr("comment") })
-	note := core.NewMemo(cx, func() string { return element().Attr("note") })
-	draft, noteDraft := core.NewSignal(cx, ""), core.NewSignal(cx, "")
-	cx.Effect(func() {
-		key()
-		c, n := comment.Get(), note.Get()
-		core.Untracked(cx, func() bool { draft.Set(c); noteDraft.Set(n); return true })
-	})
-	text := func() string { return strings.TrimSpace(draft.Get()) }
-	noteText := func() string { return strings.TrimSpace(noteDraft.Get()) }
-	changed := func() bool { return text() != comment.Get() || noteText() != note.Get() }
-	save := func() {
-		e.shown().annotate(path(), map[string]string{"comment": core.Untracked(cx, text), "note": core.Untracked(cx, noteText)})
-	}
-	section := func(icon func() *core.SVG, title string, has func() bool, remove core.Node, input core.Node) core.Node {
-		return core.View{Style: core.Style{Gap: 6}, Children: []core.Node{
-			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinHeight: core.Pt(24)}, Children: []core.Node{
-				ui.Icon(icon, 13, colors.Muted),
-				core.Text{Content: title, Style: ui.TypeCaption.Merge(core.Style{FontWeight: ui.Semibold}), StyleFunc: ui.Colored(colors.Muted)},
-				ui.Spacer{},
-				core.Show{When: has, Then: func(*core.Scope) core.Node { return remove }},
-			}},
-			input,
-		}}
-	}
-	return core.View{TestID: "inspector-remarks", Style: core.Style{Padding: core.Edges{Bottom: 12}, Gap: 10},
-		StyleFunc: func() core.Style {
-			return core.Style{Borders: core.Edges{Bottom: 1}, BorderColors: core.EdgeColors{Bottom: colors.Line()}}
-		},
-		Children: []core.Node{
-			section(lucide.MessageSquare, tr.Comment(), func() bool { return comment.Get() != "" },
-				ui.IconButton{Icon: lucide.Trash, Label: tr.RemoveComment(), TestID: "inspector-comment-remove",
-					Disabled: e.Working, OnPress: func() { e.shown().setComment(path(), "") }},
-				ui.Input{Value: draft.Get, OnChange: draft.Set, Multiline: true,
-					Style:    core.Style{MinHeight: core.Pt(remarkInputHeight), MaxHeight: core.Pt(180)},
-					Disabled: e.Working, Placeholder: tr.CommentPlaceholder(), Label: tr.Comment(), TestID: "inspector-comment-input"}),
-			section(lucide.StickyNote, tr.Note(), func() bool { return note.Get() != "" },
-				ui.IconButton{Icon: lucide.Trash, Label: tr.RemoveNote(), TestID: "inspector-note-remove",
-					Disabled: e.Working, OnPress: func() { e.shown().setNote(path(), "") }},
-				ui.Input{Value: noteDraft.Get, OnChange: noteDraft.Set, Multiline: true,
-					Style:    core.Style{MinHeight: core.Pt(remarkInputHeight), MaxHeight: core.Pt(180)},
-					Disabled: e.Working, Placeholder: tr.NotePlaceholder(), Label: tr.Note(), TestID: "inspector-note-input"}),
-			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
-				ui.Spacer{},
-				ui.Button{Text: tr.SaveComment(), Variant: ui.ButtonOutline, Size: ui.SizeSmall, TestID: "inspector-remark-save",
-					Disabled: func() bool { return e.Working() || !changed() }, OnPress: save},
-				core.Show{When: func() bool { return ask != nil }, Then: func(*core.Scope) core.Node {
-					return ui.Button{Text: tr.AskAssistant(), Icon: lucide.Sparkles, Variant: ui.ButtonPrimary, Size: ui.SizeSmall, TestID: "inspector-comment-ask",
-						Disabled: func() bool { return e.Working() || text() == "" },
-						OnPress: func() {
-							save()
-							ask(resolvePrompt(tr, e.shown().doc.GetUntracked(), path(), core.Untracked(cx, text)))
-						}}
-				}},
-			}},
-		}}
-}
-
-// nodeNoteEditor edits the note on the selected flow node.
-func nodeNoteEditor(cx *core.Scope, e *Editor, key func() string) core.Node {
-	tr := locales.For(cx)
-	colors := ui.ColorsOf(cx)
-	note := core.NewMemo(cx, func() string {
-		n, _ := nodeOf(e.cur().doc.Get(), key())
-		return n.Note
-	})
-	draft := core.NewSignal(cx, "")
-	cx.Effect(func() {
-		key()
-		n := note.Get()
-		core.Untracked(cx, func() bool { draft.Set(n); return true })
-	})
-	text := func() string { return strings.TrimSpace(draft.Get()) }
-	changed := func() bool { return text() != note.Get() }
-	path := func() string { return core.Untracked(cx, key) }
-	save := func() { e.shown().setNodeNote(path(), core.Untracked(cx, text)) }
-	return core.View{TestID: "inspector-node-note", Style: core.Style{Padding: core.Edges{Bottom: 12}, Gap: 8},
-		StyleFunc: func() core.Style {
-			return core.Style{Borders: core.Edges{Bottom: 1}, BorderColors: core.EdgeColors{Bottom: colors.Line()}}
-		},
-		Children: []core.Node{
-			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinHeight: core.Pt(24)}, Children: []core.Node{
-				ui.Icon(lucide.StickyNote, 13, colors.Muted),
-				core.Text{Content: tr.Note(), Style: ui.TypeCaption.Merge(core.Style{FontWeight: ui.Semibold}), StyleFunc: ui.Colored(colors.Muted)},
-				ui.Spacer{},
-				core.Show{When: func() bool { return note.Get() != "" }, Then: func(*core.Scope) core.Node {
-					return ui.IconButton{Icon: lucide.Trash, Label: tr.RemoveNote(), TestID: "inspector-node-note-remove",
-						Disabled: e.Working, OnPress: func() { e.shown().setNodeNote(path(), "") }}
-				}},
-			}},
-			ui.Input{Value: draft.Get, OnChange: draft.Set, Multiline: true,
-				Style:    core.Style{MinHeight: core.Pt(remarkInputHeight), MaxHeight: core.Pt(180)},
-				Disabled: e.Working, Placeholder: tr.NotePlaceholder(), Label: tr.Note(), TestID: "inspector-node-note-input"},
-			core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
-				ui.Spacer{},
-				ui.Button{Text: tr.SaveComment(), Variant: ui.ButtonOutline, Size: ui.SizeSmall, TestID: "inspector-node-note-save",
-					Disabled: func() bool { return e.Working() || !changed() }, OnPress: save},
-			}},
-		}}
 }
 
 func statusLabel(status string, tr locales.Messages) string {

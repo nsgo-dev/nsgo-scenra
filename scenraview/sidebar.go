@@ -217,7 +217,7 @@ func workspacePane(cx *core.Scope, e *Editor) core.Node {
 		flowPane(cx, e),
 		core.Show{When: func() bool { k := e.cur().doc.Get().Kind; return k == flowfile.Design || k == flowfile.Component }, Then: func(cx *core.Scope) core.Node {
 			return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)},
-				Children: []core.Node{designPane(cx, e, e.a.ask())}}
+				Children: []core.Node{designPane(cx, e)}}
 		}},
 		core.Show{When: func() bool { return e.cur().unread() }, Then: func(cx *core.Scope) core.Node {
 			return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)},

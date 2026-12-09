@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -775,65 +774,6 @@ func (d *document) change(f flowfile.File, group string) {
 		d.dirty.Set(true)
 		d.show(d.at())
 	})
-}
-
-// setComment sets the comment on the element at key of the designs, or
-// removes it when text is "", as a change undo reverts.
-func (d *document) setComment(key, text string) { d.annotate(key, map[string]string{"comment": text}) }
-
-// setNote sets the note on the element at key of the designs, or
-// removes it when text is "", as a change undo reverts.
-func (d *document) setNote(key, text string) { d.annotate(key, map[string]string{"note": text}) }
-
-// setNodeNote sets the note on the node at key of the flows, or removes
-// it when text is "", as a change undo reverts.
-func (d *document) setNodeNote(key, text string) {
-	flow, id, ok := splitNode(key)
-	f := d.doc.GetUntracked().Clone()
-	if d.e.locked() || !ok || flow >= len(f.Flows) {
-		return
-	}
-	for i := range f.Flows[flow].Nodes {
-		if f.Flows[flow].Nodes[i].ID == id {
-			if f.Flows[flow].Nodes[i].Note == text {
-				return
-			}
-			f.Flows[flow].Nodes[i].Note = text
-			d.change(f, "")
-			return
-		}
-	}
-}
-
-// annotate sets the attributes of the element at key of the designs to
-// values, removing those set to "", as one change undo reverts; it
-// changes nothing when they have those values.
-func (d *document) annotate(key string, values map[string]string) {
-	screen, path, ok := splitKey(key)
-	f := d.doc.GetUntracked().Clone()
-	if d.e.locked() || !ok || screen >= len(f.Screens) {
-		return
-	}
-	els, changed := f.Screens[screen].UI, false
-	for _, key := range slices.Sorted(maps.Keys(values)) {
-		el, ok := flowfile.ElementAt(els, path)
-		if !ok {
-			return
-		}
-		if el.Attr(key) == values[key] {
-			continue
-		}
-		var err error
-		if els, err = flowfile.SetAttr(els, path, key, values[key]); err != nil {
-			return
-		}
-		changed = true
-	}
-	if !changed {
-		return
-	}
-	f.Screens[screen].UI = els
-	d.change(f, "")
 }
 
 func (d *document) undo() { d.step(d.undos, d.redos) }

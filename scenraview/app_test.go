@@ -265,9 +265,6 @@ func TestDesignSelectsWhatThePointerIsOver(t *testing.T) {
 		t.Fatalf("pressing the icon selected %q", got)
 	}
 	app.WaitFor("id:design-selected", time.Second)
-	if app.Exists("id:comment-card") {
-		t.Fatal("a floating comment card opened on the canvas")
-	}
 	app.HoverAt("id:design-camera-pointer", at("0.0"))
 	app.PressAt("id:design-camera-pointer", at("0.0"))
 	if got := e.cur().element.GetUntracked(); got != "0/0.0" {
@@ -987,7 +984,7 @@ func TestSecondaryClickSelectsTappableElements(t *testing.T) {
 	dir := folderOfFiles(t, map[string]string{
 		"components/nav.scenra": "component\nbox class=\"h-12\" tap=\"open menu\"\n  text \"Nav\"\nend\n",
 		"shop.scenra": "design\nbox class=\"flex-1 gap-4 p-6\"\n  text \"Welcome\" class=\"text-2xl\"\n" +
-			"  box class=\"h-12\" tap=\"open menu\"\n    text \"Menu\"\n  end\n" +
+			"  box class=\"h-12\" tap=\"open menu\"\n    text \"Menu\" note=\"Lists today's drinks\"\n  end\n" +
 			"  use nav\nend\n",
 	})
 	app, e := startEditor(t)
@@ -1003,12 +1000,9 @@ func TestSecondaryClickSelectsTappableElements(t *testing.T) {
 		}
 		return core.Point{X: (pane.Width-design.Width*zoom)/2 + x*zoom, Y: (pane.Height-design.Height*zoom)/2 + y*zoom}
 	}
-	// Resting on an element no longer opens a floating card on the canvas.
+	// Resting on an element does not select it.
 	app.HoverAt("id:design-camera-pointer", at("0.1.0"))
 	app.Advance(time.Second)
-	if app.Exists("id:comment-card") {
-		t.Fatal("a floating comment card showed on hover")
-	}
 	if got := e.cur().element.GetUntracked(); got != "" {
 		t.Fatalf("resting selected %q", got)
 	}
@@ -1019,27 +1013,20 @@ func TestSecondaryClickSelectsTappableElements(t *testing.T) {
 		t.Fatalf("right-clicking a non-tappable element selected %q", got)
 	}
 	// Right-clicking an element with a tap selects it instead of playing
-	// its tap, so its note can be edited in the inspector.
+	// its tap, so its note shows in the inspector.
 	app.HoverAt("id:design-camera-pointer", at("0.1.0"))
 	app.RightClick("id:design-camera-pointer")
 	if got := e.cur().element.GetUntracked(); got != "0/0.1.0" {
 		t.Fatalf("right-clicking a tappable element selected %q", got)
 	}
-	app.WaitFor("id:inspector-note-input", time.Second)
-	app.Type("id:inspector-note-input", "Lists today's drinks")
-	app.Press("id:inspector-remark-save")
-	app.WaitFor("id:note-pin-0/0.1.0", time.Second)
-	if got := e.shown().doc.GetUntracked().Format(); !strings.Contains(got, `text "Menu" note="Lists today's drinks"`) {
-		t.Fatalf("the note was not saved:\n%s", got)
-	}
+	app.WaitFor("id:properties >> id:prop-note >> text:Lists today's drinks", time.Second)
+	app.Find("id:note-pin-0/0.1.0")
 	view := ""
 	app.Post(func() { view = e.viewOf() })
 	app.Settle()
 	if !strings.Contains(view, `shop.scenra, element 0.1.0: "Lists today's drinks"`) {
 		t.Fatalf("the view tells nothing of the note:\n%s", view)
 	}
-	app.Press("id:inspector-note-remove")
-	app.WaitForGone("id:note-pin-0/0.1.0", time.Second)
 
 	// Right-clicking a component use whose element has a tap selects the use.
 	app.HoverAt("id:design-camera-pointer", at("0.2"))
@@ -1053,7 +1040,7 @@ func TestAFileHoldsSeveralDesigns(t *testing.T) {
 	auth := writeFlow(t, "auth.scenra", "design sign-in name=\"Sign in\" gap=40\n"+
 		"box class=\"flex-1 p-4\"\n  text \"Welcome\"\n  text \"Create one\" tap=\"open #sign-up\"\nend\n\n"+
 		"design sign-up name=\"Sign up\"\n"+
-		"box class=\"flex-1 p-4\"\n  text \"Join us\" comment=\"Warmer\"\n  text \"Back\" tap=close\nend\n")
+		"box class=\"flex-1 p-4\"\n  text \"Join us\" note=\"Warmer\"\n  text \"Back\" tap=close\nend\n")
 	app, e := startEditor(t)
 	openPath(t, app, e, auth)
 	app.WaitFor("design >> text:Join us", time.Second)
@@ -1069,8 +1056,8 @@ func TestAFileHoldsSeveralDesigns(t *testing.T) {
 	app.Find("id:design >> text:Sign up")
 	// The harness hit-tests without the canvas's transform, so the second
 	// design's pin counts as clipped: look for it in the tree.
-	if !strings.Contains(app.Dump(), "id=comment-pin-1/0.0") {
-		t.Fatal("the second design's comment has no pin")
+	if !strings.Contains(app.Dump(), "id=note-pin-1/0.0") {
+		t.Fatal("the second design's note has no pin")
 	}
 	// Pressing selects the element of its design.
 	app.Press("design >> text:Join us")
@@ -1088,12 +1075,6 @@ func TestAFileHoldsSeveralDesigns(t *testing.T) {
 	app.Settle()
 	if got := e.focus.GetUntracked().id; got != "sign-in" || len(e.trail) != 0 {
 		t.Fatalf("closing moved to %q, the trail %v", got, e.trail)
-	}
-	// A comment on the second design is set on it.
-	app.Post(func() { e.shown().setComment("1/0.1", "Arrow") })
-	app.Settle()
-	if c := e.cur().doc.GetUntracked().Comments(); len(c) != 2 || c[1] != (flowfile.Comment{Screen: 1, Path: "0.1", Text: "Arrow"}) {
-		t.Fatalf("comments %v", c)
 	}
 }
 

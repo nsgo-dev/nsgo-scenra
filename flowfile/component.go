@@ -57,7 +57,7 @@ func Uses(els []Element) []string {
 // a box holding them, or what it holds itself when no fill does. A
 // slot without a name is the default one, which a fill without one
 // fills. What a fill holds is the design's, or the component's using
-// it: it selects itself there and takes comments, and a slot of that
+// it: it selects itself there and takes notes, and a slot of that
 // component inside it passes on what that component's own use fills.
 // A slot's name names it as name= does: variants and uses add to its
 // classes by it, and change nothing else of it.

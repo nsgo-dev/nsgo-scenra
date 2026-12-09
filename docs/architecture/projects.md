@@ -35,7 +35,7 @@ A Scenra project is a folder an agent grows file by file. Everything a design na
 - The use's attributes carry its changes, so they stay with it in the file. Changes pass into nested components by names, never by element paths, which shift.
 - Where uses differ by more than values, the component leaves slots the use fills. Filled elements stay the using file's, keyed and selected there, while the slot lays them out.
 - Drawing a component keeps the chain of components around it, which it may not use again, so a card may hold a card but no loop draws forever.
-- What a component holds selects the use and takes no comments there, since the use is one element of the file using it.
+- What a component holds selects the use, since the use is one element of the file using it.
 - The server reports uses of missing components, loops by their chain of uses, and fills of no slot.
 
 ## Variants and states
