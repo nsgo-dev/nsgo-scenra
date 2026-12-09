@@ -167,7 +167,7 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 		})
 		cx.Effect(func() { desktop.SetApplicationMenu(cx, menu(cx, t, settings)) })
 		cx.Effect(func() { desktop.SetDockMenu(cx, dockMenu(cx, t)) })
-		// Windows and Linux leave an editing role's keys to the focused field alone, so Undo and Redo reach the document by keys of their own.
+		// Windows and Linux leave an editing role's keys to the focused field alone, so Undo and Redo reach the document by keys of their own (https://github.com/nsgo-dev/nsgo/issues/3599).
 		if cx.Env().OS() != core.OSMacOS {
 			bindMenuKeys(cx, func() []desktop.MenuItem {
 				var history []desktop.MenuItem

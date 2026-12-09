@@ -151,6 +151,7 @@ func (t *tabs) add(dir string) *tab {
 			path := tb.e.Path()
 			cx.Untrack(func() {
 				t.recent.cover(dir, path)
+				// Only files: macOS records no folders there (https://github.com/nsgo-dev/nsgo/issues/3596), so the folders themselves go in the app's own Open Recent and Dock menus.
 				if path != "" {
 					desktop.AddRecentFile(cx, path)
 				}
