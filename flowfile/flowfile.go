@@ -37,7 +37,7 @@
 //	  text "No account?" tap="open #sign-up"   # a design of this file
 //	  text key=signIn                  # its message in locales/en.yaml, zh-Hans.yaml…
 //	  image "A cup of coffee" class="h-40 rounded-2xl"
-//	  image "Latte art" src="assets/latte.jpg" class="h-40"   # or a URL; rendering=pixelated, slice=, slice-scale=
+//	  image "Latte art" src="assets/latte.jpg" class="h-40"   # or a URL; rendering=pixelated, slice=, slice-scale=, repeat=, tile-scale=
 //	  svg "<svg viewBox='0 0 100 40'><path d='M0 30 L50 10 L100 20' stroke='#2563eb' fill='none'/></svg>"
 //	  box class="flex-1" outlet=content   # designs of other files fill it
 //	    text "Pick a tab"
@@ -125,8 +125,12 @@
 // An image shows a picture of the assets folder at the top of the
 // project, named by its path there, or one at a URL, and else a
 // placeholder its text describes; rendering=pixelated scales it with
-// nearest-neighbor sampling for pixel art, and slice= (1, 2 or 4 pixel
-// insets) with optional slice-scale= stretches it as a 9-slice image.
+// nearest-neighbor sampling for pixel art, slice= (1, 2 or 4 pixel
+// insets) with optional slice-scale= stretches it as a 9-slice image,
+// and repeat= (both, x or y) with optional tile-scale= tiles it across
+// its bounds. Standard object-cover, object-contain, object-fill,
+// object-none, object-scale-down and object-* positioning classes fit
+// non-tiled images inside their box.
 // Both box and image take mask= for linear progress clipping (bottom,
 // top, left or right by percentage) and radial clock-sweep overlays
 // (sweep-cw or sweep-ccw by percentage or degrees, with optional from

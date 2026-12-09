@@ -37,7 +37,7 @@ import (
 // besides its text: classes, which add to its own, glass, those replacing its
 // own, the modes it shows, a text's message key, the note the using file keeps on it, and the variants and states
 // of what it draws.
-var OverrideAttrs = []string{"class", "glass", "mask", "mode", "key", "src", "rendering", "slice", "slice-scale", "tap", "panel", "note", "variant", "state"}
+var OverrideAttrs = []string{"class", "glass", "mask", "mode", "key", "src", "rendering", "slice", "slice-scale", "repeat", "tile-scale", "tap", "panel", "note", "variant", "state"}
 
 // useAttrs are the attributes a use takes besides the common ones and
 // what it changes by names: the variants of its component it draws,
@@ -142,6 +142,14 @@ func checkUseAttr(attr, value string) string {
 		}
 	case "slice-scale":
 		if _, err := ParseImageSliceScale(value); err != nil {
+			return err.Error()
+		}
+	case "repeat":
+		if _, err := ParseImageRepeat(value); err != nil {
+			return err.Error()
+		}
+	case "tile-scale":
+		if _, err := ParseImageTileScale(value); err != nil {
 			return err.Error()
 		}
 	case "tap":
@@ -733,6 +741,10 @@ func overrideProblem(o Override, path []string, name string, els []Element, part
 			return fmt.Sprintf("sets the slice of %s, a %s, which only images take", path[0], el.Kind)
 		case o.Attr == "slice-scale" && el.Kind != "image":
 			return fmt.Sprintf("sets the slice-scale of %s, a %s, which only images take", path[0], el.Kind)
+		case o.Attr == "repeat" && el.Kind != "image":
+			return fmt.Sprintf("sets the repeat of %s, a %s, which only images take", path[0], el.Kind)
+		case o.Attr == "tile-scale" && el.Kind != "image":
+			return fmt.Sprintf("sets the tile-scale of %s, a %s, which only images take", path[0], el.Kind)
 		case o.Attr == "variant" && el.Kind != "use":
 			return fmt.Sprintf("picks variants of %s, a %s of %s, not a use", path[0], el.Kind, PartPath(name, parts))
 		case o.Attr == "variant":

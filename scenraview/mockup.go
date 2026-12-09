@@ -794,6 +794,22 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 				},
 			}
 		}
+		if rep, ok := el.ImageRepeat(); ok && imgW > 0 && imgH > 0 {
+			scale := el.ImageTileScale()
+			return core.Canvas{
+				Class:     "h-40 overflow-hidden " + class,
+				Style:     mask,
+				Label:     el.Text,
+				OnPress:   press,
+				OnLayout:  layout,
+				TestID:    testID,
+				StyleFunc: hide,
+				Draw: func(d *core.Drawing, size core.Size) {
+					applyImageSampling(d, el)
+					drawTiledImage(d, source, imgW, imgH, rep, scale, size)
+				},
+			}
+		}
 		return core.Image{Source: source, ResizeMode: core.Cover, Sampling: imageSampling(el), Style: mask, Class: "h-40 overflow-hidden " + class, Label: el.Text,
 			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide}
 	case "svg":
