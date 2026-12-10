@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -807,6 +808,120 @@ func (d *document) name() string {
 // show, edit or save; a caller reading it follows.
 func (d *document) unread() bool { return d.broken.Get() != "" && d.doc.Get().Kind == "" }
 
+// FocusDesign has the canvas show the design with id of the file shown, as a tap opening it does, or the whole file for "". It fails when no file shows or it has no such design.
+func (e *Editor) FocusDesign(id string) error {
+	d := e.shown()
+	f, err := d.readable()
+	if err != nil {
+		return err
+	}
+	if id != "" {
+		if f.Kind == flowfile.Chart {
+			return fmt.Errorf("%s holds flows, not designs", d.name())
+		}
+		if _, ok := f.Screen(id); !ok {
+			return fmt.Errorf("%s has no design %s; it holds %s", d.name(), id, ids(f))
+		}
+	}
+	e.cx.Batch(func() {
+		e.page.Set("")
+		e.focusOn(id)
+	})
+	return nil
+}
+
+// SelectElement selects the element at path, such as 0.2.1, of the design with the ID design of the file shown, as a click on it does; design may be "" in a file of one. It fails, selecting nothing new, when there is no such element.
+func (e *Editor) SelectElement(design, path string) error {
+	d := e.shown()
+	f, err := d.readable()
+	if err != nil {
+		return err
+	}
+	if f.Kind == flowfile.Chart {
+		return fmt.Errorf("%s holds flows, whose nodes are selected rather than elements", d.name())
+	}
+	screen, err := d.named(design, len(f.Screens), func(i int) string { return f.Screens[i].ID })
+	if err != nil {
+		return err
+	}
+	key := elementKey(screen, path)
+	if _, ok := elementOf(f, key); !ok {
+		return fmt.Errorf("%s has no element %s", which(f, f.Screens[screen].ID), path)
+	}
+	e.page.Set("")
+	d.show(location{element: key})
+	return nil
+}
+
+// SelectNode selects the node with id of the flow with the ID flow of the file shown, and reveals it, as a click on it does; flow may be "" in a file of one. It fails, selecting nothing new, when there is no such node.
+func (e *Editor) SelectNode(flow, id string) error {
+	d := e.shown()
+	f, err := d.readable()
+	if err != nil {
+		return err
+	}
+	if f.Kind != flowfile.Chart {
+		return fmt.Errorf("%s holds %ss, whose elements are selected rather than nodes", d.name(), f.Kind)
+	}
+	i, err := d.named(flow, len(f.Flows), func(i int) string { return f.Flows[i].ID })
+	if err != nil {
+		return err
+	}
+	key := nodeKey(i, id)
+	if _, ok := nodeOf(f, key); !ok {
+		return fmt.Errorf("%s has no node %s", which(f, f.Flows[i].ID), id)
+	}
+	e.page.Set("")
+	d.show(location{node: key})
+	return nil
+}
+
+// ClearSelection selects nothing in the file shown.
+func (e *Editor) ClearSelection() { e.shown().show(location{}) }
+
+// readable is the document's file, or why there is none to act on: no file shows, or it never parsed.
+func (d *document) readable() (flowfile.File, error) {
+	switch {
+	case d.path == "":
+		return flowfile.File{}, errors.New("no file is open")
+	case d.broken.GetUntracked() != "" && d.doc.GetUntracked().Kind == "":
+		return flowfile.File{}, fmt.Errorf("%s has never parsed", d.name())
+	}
+	return d.doc.GetUntracked(), nil
+}
+
+// named is the index of the design or flow with id among the n of the document, whose IDs id gives; "" names the only one.
+func (d *document) named(id string, n int, idOf func(int) string) (int, error) {
+	f := d.doc.GetUntracked()
+	if n == 0 {
+		return 0, fmt.Errorf("%s holds no %ss", d.name(), f.Kind)
+	}
+	if id == "" {
+		if n > 1 {
+			return 0, fmt.Errorf("%s holds several %ss, %s; name one", d.name(), f.Kind, ids(f))
+		}
+		return 0, nil
+	}
+	for i := range n {
+		if idOf(i) == id {
+			return i, nil
+		}
+	}
+	return 0, fmt.Errorf("%s has no %s %s; it holds %s", d.name(), f.Kind, id, ids(f))
+}
+
+// ids lists the IDs of f's designs or flows.
+func ids(f flowfile.File) string {
+	var out []string
+	for _, s := range f.Screens {
+		out = append(out, s.ID)
+	}
+	for _, d := range f.Flows {
+		out = append(out, d.ID)
+	}
+	return strings.Join(out, ", ")
+}
+
 // at is what the user selected.
 func (d *document) at() location {
 	return location{node: d.selected.GetUntracked(), element: d.element.GetUntracked()}
@@ -1111,20 +1226,20 @@ func (c *paneCamera) actualSize() {
 	c.state.FitBounds(core.Bounds{Origin: core.Point{X: mid.X - .5, Y: mid.Y - .5}, Size: core.Size{Width: 1, Height: 1}})
 }
 
-// PanelsHidden says the Window hides its sidebar and assistant, which
-// TogglePanels shows again, so the workspace takes the window's width.
-func (e *Editor) PanelsHidden() bool { return e.panelsHidden.Get() }
-func (e *Editor) TogglePanels()      { e.panelsHidden.Set(!e.panelsHidden.GetUntracked()) }
+// PanelsHidden says the Window hides its sidebar and assistant, which TogglePanels or SetPanelsHidden shows again, so the workspace takes the window's width.
+func (e *Editor) PanelsHidden() bool          { return e.panelsHidden.Get() }
+func (e *Editor) TogglePanels()               { e.SetPanelsHidden(!e.panelsHidden.GetUntracked()) }
+func (e *Editor) SetPanelsHidden(hidden bool) { e.panelsHidden.Set(hidden) }
 
-// OutlinesHidden says components draw without the dashed line marking
-// their bounds, which ToggleOutlines draws again.
-func (e *Editor) OutlinesHidden() bool { return e.outlinesHidden.Get() }
-func (e *Editor) ToggleOutlines()      { e.outlinesHidden.Set(!e.outlinesHidden.GetUntracked()) }
+// OutlinesHidden says components draw without the dashed line marking their bounds, which ToggleOutlines or SetOutlinesHidden draws again.
+func (e *Editor) OutlinesHidden() bool          { return e.outlinesHidden.Get() }
+func (e *Editor) ToggleOutlines()               { e.SetOutlinesHidden(!e.outlinesHidden.GetUntracked()) }
+func (e *Editor) SetOutlinesHidden(hidden bool) { e.outlinesHidden.Set(hidden) }
 
-// Wireframe says designs draw in wireframe mode, which ToggleWireframe
-// switches on and off.
-func (e *Editor) Wireframe() bool  { return e.wireframe.Get() }
-func (e *Editor) ToggleWireframe() { e.wireframe.Set(!e.wireframe.GetUntracked()) }
+// Wireframe says designs draw in wireframe mode, which ToggleWireframe and SetWireframe switch on and off.
+func (e *Editor) Wireframe() bool      { return e.wireframe.Get() }
+func (e *Editor) ToggleWireframe()     { e.SetWireframe(!e.wireframe.GetUntracked()) }
+func (e *Editor) SetWireframe(on bool) { e.wireframe.Set(on) }
 
 // DesignLocale is the language designs show in, "" to follow the app,
 // which SetDesignLocale changes.
