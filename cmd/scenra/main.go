@@ -36,9 +36,13 @@ func main() {
 	if code, ok := cli.Main(os.Args[1:]); ok {
 		os.Exit(code)
 	}
+	if cli.HandOff(os.Args[1:]) {
+		return
+	}
 	agent.Client = agent.ClientInfo{Name: "scenra", Title: "Scenra", Version: "1"}
+	// Folders named on the command line open too, and a command's arguments never do.
 	nsgo.Run(App, append([]nsgo.Option{nsgo.WindowSize(1440, 900), nsgo.WindowConstraints(core.WindowConstraints{MinWidth: 1000, MinHeight: 480}),
-		nsgo.WindowTitleBar(core.TitleBarHidden, scenraview.HeaderHeight)},
+		nsgo.WindowTitleBar(core.TitleBarHidden, scenraview.HeaderHeight), nsgo.LaunchFiles(cli.LaunchFiles)},
 		demoOptions()...)...)
 }
 

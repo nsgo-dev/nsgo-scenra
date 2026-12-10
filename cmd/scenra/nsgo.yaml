@@ -5,6 +5,8 @@ version: 0.3.0
 file_types:
   - name: Scenra File
     extensions: [scenra]
+  - name: Scenra Folder
+    folders: true
 
 quicklook:
   main: ./quicklook
