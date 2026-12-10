@@ -184,13 +184,18 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 			}
 			desktop.SetTitle(cx, title)
 		})
-		cx.Effect(func() { desktop.SetApplicationMenu(cx, menu(cx, t, settings)) })
+		// Only macOS leaves the command off the PATH: Windows and Linux packages put it there.
+		var install func()
+		if cx.Env().OS() == core.OSMacOS {
+			install = commandInstaller(cx, toasts, agents)
+		}
+		cx.Effect(func() { desktop.SetApplicationMenu(cx, menu(cx, t, settings, install)) })
 		cx.Effect(func() { desktop.SetDockMenu(cx, dockMenu(cx, t)) })
 		// Windows and Linux leave an editing role's keys to the focused field alone, so Undo and Redo reach the document by keys of their own (https://github.com/nsgo-dev/nsgo/issues/3599).
 		if cx.Env().OS() != core.OSMacOS {
 			bindMenuKeys(cx, func() []desktop.MenuItem {
 				var history []desktop.MenuItem
-				for _, m := range menu(cx, t, settings) {
+				for _, m := range menu(cx, t, settings, nil) {
 					for _, it := range m.Items {
 						if it.Role == desktop.MenuUndo || it.Role == desktop.MenuRedo {
 							history = append(history, it)
@@ -201,7 +206,7 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 			})
 		}
 	} else {
-		bindMenuKeys(cx, func() []desktop.MenuItem { return menu(cx, t, settings) })
+		bindMenuKeys(cx, func() []desktop.MenuItem { return menu(cx, t, settings, nil) })
 	}
 
 	// A new language builds the window's views again in it; the tabs'
@@ -326,9 +331,8 @@ func tabBar(cx *core.Scope, t *tabs, titleBar bool, settings func()) core.Node {
 			}}}}
 }
 
-// menu is the application menu, whose document's items act on the tab
-// shown.
-func menu(cx *core.Scope, t *tabs, settings func()) []desktop.MenuItem {
+// menu is the application menu, whose document's items act on the tab shown; install, where not nil, puts the command line on the PATH.
+func menu(cx *core.Scope, t *tabs, settings, install func()) []desktop.MenuItem {
 	tr, w := locales.For(cx), words.For(cx)
 	e := t.editorShown()
 	// is says what f says of the tab shown, false on the home page; do
@@ -361,14 +365,16 @@ func menu(cx *core.Scope, t *tabs, settings func()) []desktop.MenuItem {
 	if cx.Env().OS() != core.OSMacOS {
 		redoKey = "mod+shift+z"
 	}
+	app := []desktop.MenuItem{{Role: desktop.MenuAbout}, {Label: tr.CheckForUpdates(), OnSelect: func() { updater.Check(cx) }}}
+	if install != nil {
+		app = append(app, desktop.MenuItem{Label: tr.InstallCommand(), OnSelect: install})
+	}
+	app = append(app, desktop.MenuItem{Separator: true},
+		desktop.MenuItem{Label: w.Settings(), Shortcut: "mod+,", OnSelect: settings}, desktop.MenuItem{Separator: true},
+		desktop.MenuItem{Role: desktop.MenuHide}, desktop.MenuItem{Role: desktop.MenuHideOthers}, desktop.MenuItem{Role: desktop.MenuShowAll}, desktop.MenuItem{Separator: true},
+		desktop.MenuItem{Role: desktop.MenuQuit})
 	return []desktop.MenuItem{
-		{Label: tr.AppName(), Items: []desktop.MenuItem{
-			{Role: desktop.MenuAbout},
-			{Label: tr.CheckForUpdates(), OnSelect: func() { updater.Check(cx) }}, {Separator: true},
-			{Label: w.Settings(), Shortcut: "mod+,", OnSelect: settings}, {Separator: true},
-			{Role: desktop.MenuHide}, {Role: desktop.MenuHideOthers}, {Role: desktop.MenuShowAll}, {Separator: true},
-			{Role: desktop.MenuQuit},
-		}},
+		{Label: tr.AppName(), Items: app},
 		{Label: tr.FileMenu(), Items: []desktop.MenuItem{
 			{Label: w.NewChat(), Shortcut: "mod+n", Disabled: !is(func(e *scenraview.Editor) bool { return e.Folder() != "" }), OnSelect: do((*scenraview.Editor).NewChat)},
 			{Label: w.OpenFolder(), Shortcut: "mod+o", OnSelect: t.pick},

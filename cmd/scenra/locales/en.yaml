@@ -25,6 +25,22 @@ openPathFailed:
   message: "Could not open “{name}”"
   description: A toast's title when a folder or file fails to open for another reason, shown above the system's error; name is its file name.
 checkForUpdates: Check for Updates…
+installCommand: Install Command Line Tool…
+commandInstalled:
+  message: "Installed the “{name}” command"
+  description: A toast's title once the app menu's Install Command Line Tool… linked the command; name is the command, scenra. Its description is where the link is.
+commandNotInstalled:
+  message: "Could not install the “{name}” command"
+  description: A toast's title when Install Command Line Tool… fails, above the reason; name is the command, scenra.
+commandOffPath:
+  message: "Add {folder} to your shell's PATH to run it from a terminal."
+  description: The installed command's toast's description when the login shell's PATH lacks the folder it was linked into; folder is that folder, such as ~/.local/bin.
+commandTaken:
+  message: "{path} is another program's. Remove it to install Scenra's."
+  description: Why the command did not install when a file of its name that Scenra did not make is there; path is that file.
+moveToApplications:
+  message: Move Scenra to the Applications folder and open it from there first.
+  description: Why the command did not install when macOS runs the app from a temporary copy, as for an app opened where it was downloaded.
 closeTab: Close Tab
 tabs: Tabs
 settingsTitle: Settings

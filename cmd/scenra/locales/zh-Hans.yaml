@@ -17,6 +17,12 @@ openFolderFailed: 无法打开文件夹
 notLocalFile: 只能打开这台电脑上的文件
 openPathFailed: "无法打开“{name}”"
 checkForUpdates: 检查更新…
+installCommand: 安装命令行工具…
+commandInstalled: "已安装“{name}”命令"
+commandNotInstalled: "无法安装“{name}”命令"
+commandOffPath: "将 {folder} 加入 shell 的 PATH 后即可在终端中运行。"
+commandTaken: "{path} 属于其他程序，删除后才能安装 Scenra 的命令。"
+moveToApplications: 请先将 Scenra 移到“应用程序”文件夹，再从那里打开。
 closeTab: 关闭标签页
 tabs: 标签页
 settingsTitle: 设置
