@@ -37,7 +37,7 @@ import (
 // besides its text: classes, which add to its own, glass, those replacing its
 // own, the modes it shows, a text's message key, the note the using file keeps on it, and the variants and states
 // of what it draws.
-var OverrideAttrs = []string{"class", "glass", "mask", "mode", "key", "src", "rendering", "slice", "slice-scale", "repeat", "tile-scale", "tap", "panel", "note", "variant", "state"}
+var OverrideAttrs = []string{"class", "glass", "mask", "mode", "key", "src", "poster", "rendering", "slice", "slice-scale", "repeat", "tile-scale", "tap", "panel", "note", "variant", "state"}
 
 // useAttrs are the attributes a use takes besides the common ones and
 // what it changes by names: the variants of its component it draws,
@@ -619,12 +619,7 @@ func named(els []Element, name string) []Element {
 	return out
 }
 
-// OverrideProblems are what is wrong with what use changes in the
-// component it draws, which parts finds by name: variants it does not
-// have, states it draws nothing for, names no element of it has, text of
-// boxes, src of what is no image, icons, SVG and components that do not
-// exist, and names inside elements that are no uses. A use of a missing
-// component has none.
+// OverrideProblems are what is wrong with what use changes in the component it draws, which parts finds by name: variants it does not have, states it draws nothing for, names no element of it has, text of boxes, src of what is no image or video, or of the other kind, poster of what is no video, icons, SVG and components that do not exist, and names inside elements that are no uses. A use of a missing component has none.
 func OverrideProblems(use Element, parts Parts) []string {
 	part, ok := parts(use.Text)
 	if !ok {
@@ -733,8 +728,14 @@ func overrideProblem(o Override, path []string, name string, els []Element, part
 			return fmt.Sprintf("sets the mask of %s, a %s, which only boxes and images take", path[0], el.Kind)
 		case o.Attr == "key" && el.Kind != "text":
 			return fmt.Sprintf("sets the key of %s, a %s, which only texts take", path[0], el.Kind)
-		case o.Attr == "src" && el.Kind != "image":
-			return fmt.Sprintf("sets the src of %s, a %s, which only images take", path[0], el.Kind)
+		case o.Attr == "src" && el.Kind != "image" && el.Kind != "video":
+			return fmt.Sprintf("sets the src of %s, a %s, which only images and videos take", path[0], el.Kind)
+		case o.Attr == "src" && el.Kind == "image" && namesVideo(o.Value):
+			return fmt.Sprintf("sets the src of %s, an image, to %s, a video; name a picture, or make %s a video", path[0], o.Value, path[0])
+		case o.Attr == "src" && el.Kind == "video" && !namesVideo(o.Value):
+			return fmt.Sprintf("sets the src of %s, a video, to %s, which is no file ending in %s", path[0], o.Value, strings.Join(VideoExts, ", "))
+		case o.Attr == "poster" && el.Kind != "video":
+			return fmt.Sprintf("sets the poster of %s, a %s, which only videos take", path[0], el.Kind)
 		case o.Attr == "rendering" && el.Kind != "image":
 			return fmt.Sprintf("sets the rendering of %s, a %s, which only images take", path[0], el.Kind)
 		case o.Attr == "slice" && el.Kind != "image":
