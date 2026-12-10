@@ -78,7 +78,7 @@ func bundleOf(exe string) (string, bool) {
 	return bundle, filepath.Base(macos) == "MacOS" && filepath.Base(contents) == "Contents" && strings.EqualFold(filepath.Ext(bundle), ".app")
 }
 
-// HandOff hands a start of the app with args, which name no command, to the Scenra running, and says it did, so this process ends rather than open a second window. Only macOS needs it, where NSGo keeps no single instance: the executable in the installed app, run from a terminal or by an agent, would otherwise start a second app, whereas Launch Services, whose processes launchd parents, starts the app once. Development builds run as nsgo dev starts them.
+// HandOff hands a start of the app with args, which name no command, to the Scenra running, and says it did, so this process ends rather than open a second window. Only macOS needs it, where NSGo keeps no single instance (https://github.com/nsgo-dev/nsgo/issues/3691): the executable in the installed app, run from a terminal or by an agent, would otherwise start a second app, whereas Launch Services, whose processes launchd parents, starts the app once. Development builds run as nsgo dev starts them.
 func HandOff(args []string) bool {
 	exe, err := executable()
 	if err != nil {
@@ -122,7 +122,7 @@ func running() bool {
 	return false
 }
 
-// LaunchFiles are the folders and files the app's launch arguments args name, for nsgo.LaunchFiles on Windows and Linux: none for a command, which never reaches the app but is parsed where a launch is handed to the app running, and folders as well as files, which NSGo's own scan leaves out.
+// LaunchFiles are the folders and files the app's launch arguments args name, for nsgo.LaunchFiles on Windows and Linux: none for a command, which never reaches the app but is parsed where a launch is handed to the app running, and folders as well as files, which NSGo's own scan leaves out (https://github.com/nsgo-dev/nsgo/issues/3690).
 func LaunchFiles(args []string) []string {
 	if isCommand(args) {
 		return nil
