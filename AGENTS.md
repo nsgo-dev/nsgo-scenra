@@ -17,7 +17,7 @@ A desktop app and flow designer built on [NSGo](https://github.com/nsgo-dev/nsgo
 
 ## Releasing
 
-- Release by folding `changelog.d/` into a `## [<version>]` section of `CHANGELOG.md`, then pushing a `v<version>` tag, such as `v0.1.0`; the Release workflow builds on a Mac and publishes it.
+- Release by folding `changelog.d/` into a `## [<version>]` section of `CHANGELOG.md` and setting `version` in `cmd/scenra/nsgo.yaml` to it in one commit, then pushing a `v<version>` tag, such as `v0.1.0`; the Release workflow refuses a tag other than that version, then builds on a Mac and publishes it.
 - Remove a version's section from `CHANGELOG.md` once its GitHub Release is live.
 - An explicit request to publish a named version covers the release commit, tag and pushes; requests to prepare a release or edit documents do not.
 - The updates' secret key lives only in the `NSGO_UPDATES_KEY` Actions secret; never commit it.

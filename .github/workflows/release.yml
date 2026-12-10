@@ -20,6 +20,12 @@ jobs:
       - name: Check out
         uses: actions/checkout@v5
 
+      # nsgo.yaml carries the version, so local builds are never older than the release they come after and Sparkle leaves them alone.
+      - name: Check version
+        run: |
+          version=$(yq '.version' cmd/scenra/nsgo.yaml)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "cmd/scenra/nsgo.yaml has version $version, but the tag is $GITHUB_REF_NAME"; exit 1; }
+
       - name: Check changelog fragments
         run: |
           left=$(find changelog.d -maxdepth 1 -type f -name '*.md' ! -name README.md -exec basename {} \; | tr '\n' ' ')
@@ -55,7 +61,7 @@ jobs:
           test -n "$targets" || { echo "cmd/scenra/nsgo.yaml lists no build.targets"; exit 1; }
           for target in $targets; do
             tools/kiln.sh "$target" cmd/scenra/resources/bin
-            go tool nsgo build -version "${GITHUB_REF_NAME#v}" -target "$target" cmd/scenra
+            go tool nsgo build -target "$target" cmd/scenra
           done
 
       - name: Publish release
