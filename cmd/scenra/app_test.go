@@ -23,11 +23,23 @@ import (
 	"github.com/oneo-me/nsgo-agio/mcp"
 	"github.com/oneo-me/nsgo-agio/quota"
 
+	"github.com/oneo-me/nsgo-scenra/cmd/scenra/cli"
 	"github.com/oneo-me/nsgo-scenra/scenraview"
 )
 
 // TestMain gives the platform the main thread under nsgo test -target.
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+// TestMain keeps the sessions the app publishes for the command line out of the user's own folder.
+func TestMain(m *testing.M) {
+	nsgotest.MainFunc(func() int {
+		dir, err := os.MkdirTemp("", "scenra-control-")
+		if err != nil {
+			panic(err)
+		}
+		defer os.RemoveAll(dir)
+		cli.Dir = func() (string, error) { return dir, nil }
+		return m.Run()
+	})
+}
 
 // fake is an agent CLI that offers a model and starts no session.
 type fake struct{}

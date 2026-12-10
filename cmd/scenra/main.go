@@ -25,12 +25,17 @@ import (
 	"github.com/oneo-me/nsgo-agio/host"
 	"github.com/oneo-me/nsgo-agio/quota"
 
+	"github.com/oneo-me/nsgo-scenra/cmd/scenra/cli"
 	"github.com/oneo-me/nsgo-scenra/cmd/scenra/locales"
 	"github.com/oneo-me/nsgo-scenra/scenraview"
 	words "github.com/oneo-me/nsgo-scenra/scenraview/locales"
 )
 
 func main() {
+	// A command acts on the running app, or checks files, instead of starting it.
+	if code, ok := cli.Main(os.Args[1:]); ok {
+		os.Exit(code)
+	}
 	agent.Client = agent.ClientInfo{Name: "scenra", Title: "Scenra", Version: "1"}
 	nsgo.Run(App, append([]nsgo.Option{nsgo.WindowSize(1440, 900), nsgo.WindowConstraints(core.WindowConstraints{MinWidth: 1000, MinHeight: 480}),
 		nsgo.WindowTitleBar(core.TitleBarHidden, scenraview.HeaderHeight)},
@@ -104,6 +109,9 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 		return e
 	})
 	shown = t
+	if srv != nil {
+		startControl(cx, srv, t)
+	}
 	stats.start()
 	demoOpen(t)
 	// Scenra files or folders opened from the Finder, or named on the
