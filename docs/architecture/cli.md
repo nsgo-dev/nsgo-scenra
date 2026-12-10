@@ -22,6 +22,12 @@
 - A call ends once its tab closes instead of waiting for its caller to give up, as the editor's scope drops the work posted to it; this holds for agents too.
 - Reading a hidden tab lays it out as the shown one, since hidden tabs stay laid out.
 
+## Changing the window
+
+- `show`, `select`, `zoom` and `set` act through tools only `Control` serves, over the editor's exported setters the menus use too, then show the tab they changed without bringing the window forward.
+- `select` fails on an element or node the file lacks, as a script would otherwise not learn its selection was dropped.
+- `set lang` takes only a language the project has messages in, since the editor shows the app's otherwise.
+
 ## Words and results
 
 - Its words are English only, like the tools' descriptions, as it runs before NSGo knows the user's language.
