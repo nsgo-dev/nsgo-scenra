@@ -184,11 +184,7 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 			}
 			desktop.SetTitle(cx, title)
 		})
-		// Only macOS leaves the command off the PATH: Windows and Linux packages put it there.
-		var install func()
-		if cx.Env().OS() == core.OSMacOS {
-			install = commandInstaller(cx, toasts, agents)
-		}
+		install := commandInstaller(cx, toasts, agents)
 		cx.Effect(func() { desktop.SetApplicationMenu(cx, menu(cx, t, settings, install)) })
 		cx.Effect(func() { desktop.SetDockMenu(cx, dockMenu(cx, t)) })
 		// Windows and Linux leave an editing role's keys to the focused field alone, so Undo and Redo reach the document by keys of their own (https://github.com/nsgo-dev/nsgo/issues/3599).
@@ -331,7 +327,7 @@ func tabBar(cx *core.Scope, t *tabs, titleBar bool, settings func()) core.Node {
 			}}}}
 }
 
-// menu is the application menu, whose document's items act on the tab shown; install, where not nil, puts the command line on the PATH.
+// menu is the application menu, whose document's items act on the tab shown; install, where not nil, puts the command line on the PATH, which only macOS asks for, as Windows and Linux packages put it there.
 func menu(cx *core.Scope, t *tabs, settings, install func()) []desktop.MenuItem {
 	tr, w := locales.For(cx), words.For(cx)
 	e := t.editorShown()
@@ -366,7 +362,8 @@ func menu(cx *core.Scope, t *tabs, settings, install func()) []desktop.MenuItem 
 		redoKey = "mod+shift+z"
 	}
 	app := []desktop.MenuItem{{Role: desktop.MenuAbout}, {Label: tr.CheckForUpdates(), OnSelect: func() { updater.Check(cx) }}}
-	if install != nil {
+	// The system is known once the window shows, so it is read here, where the menu follows it.
+	if install != nil && cx.Env().OS() == core.OSMacOS {
 		app = append(app, desktop.MenuItem{Label: tr.InstallCommand(), OnSelect: install})
 	}
 	app = append(app, desktop.MenuItem{Separator: true},
