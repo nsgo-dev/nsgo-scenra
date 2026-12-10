@@ -250,8 +250,27 @@ func (e *Editor) imageOf(path, id, variant, element string, done func(text strin
 		if cfg, err := png.DecodeConfig(bytes.NewReader(data)); err == nil && cfg.Width > 0 && cfg.Height > 0 {
 			dims += fmt.Sprintf(", %d×%d pixels", cfg.Width, cfg.Height)
 		}
-		done(fmt.Sprintf("Rendered %s (%s) to %s. Read this PNG file to inspect it.", desc, dims, filePath), false)
+		done(fmt.Sprintf("Rendered %s (%s)"+renderedTo+"%s"+renderedEnd, desc, dims, filePath), false)
 	})
+}
+
+// What get_image tells around the path of the PNG it rendered.
+const (
+	renderedTo  = " to "
+	renderedEnd = ". Read this PNG file to inspect it."
+)
+
+// RenderedPNG is the path of the PNG that get_image's answer text tells it rendered, "" when it tells of none.
+func RenderedPNG(text string) string {
+	rest, ok := strings.CutSuffix(text, renderedEnd)
+	if !ok {
+		return ""
+	}
+	_, path, ok := strings.Cut(rest, ")"+renderedTo)
+	if !ok {
+		return ""
+	}
+	return path
 }
 
 func writeTempPNG(stem string, data []byte) (string, error) {

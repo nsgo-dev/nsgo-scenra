@@ -119,6 +119,9 @@ func TestServerGetImage(t *testing.T) {
 	}
 	p := extractRenderedPath(t, out)
 	t.Cleanup(func() { os.Remove(p) })
+	if got := RenderedPNG(out); got != p {
+		t.Fatalf("RenderedPNG(%q) = %q, want %q", out, got, p)
+	}
 	data, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatalf("read rendered png %s: %v", p, err)

@@ -15,13 +15,19 @@ import (
 // are told. It leaves out how the designs lay out, as NSGo lays out only
 // in a window. It reads the files on the goroutine calling it.
 func Check(path string) (string, error) {
+	text, _, err := Checked(path)
+	return text, err
+}
+
+// Checked is Check, and whether it found problems, as a command line's exit code tells.
+func Checked(path string) (string, bool, error) {
 	path, err := filepath.Abs(path)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	dir := path
 	if !info.IsDir() {
@@ -44,21 +50,22 @@ func Check(path string) (string, error) {
 		b.WriteString(nesting(root, nested))
 		if len(files) == 0 {
 			b.WriteString("It has no Scenra files.\n")
-			return b.String(), nil
+			return b.String(), false, nil
 		}
 	} else {
 		rel, err := filepath.Rel(root, path)
 		rel = filepath.ToSlash(rel)
 		if err != nil || !slices.ContainsFunc(files, func(f fileView) bool { return f.path == rel }) {
-			return "", fmt.Errorf("%s is no Scenra file of the project in %s", path, root)
+			return "", false, fmt.Errorf("%s is no Scenra file of the project in %s", path, root)
 		}
 		keep = func(f fileView) bool { return f.path == rel }
 		fmt.Fprintf(&b, "%s is %s of the project in %s; the paths below are relative to it.\n", path, rel, root)
 	}
-	if p := problems(files, parts, pics, docs, keep); p != "" {
+	p := problems(files, parts, pics, docs, keep)
+	if p != "" {
 		b.WriteString(p)
 	} else {
 		b.WriteString("No problems found.\n")
 	}
-	return b.String(), nil
+	return b.String(), p != "", nil
 }

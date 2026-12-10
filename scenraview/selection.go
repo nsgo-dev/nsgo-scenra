@@ -20,12 +20,13 @@ type location struct{ node, element string }
 // fileView is what the server tells of a Scenra file of the open folder:
 // its path relative to the folder, its content as the editor has it, why
 // its latest version does not parse, and what the user selected in it
-// while it shows.
+// while it shows, and whether they changed it since it was saved.
 type fileView struct {
-	path   string
-	file   flowfile.File
-	broken string
-	shown  *location
+	path    string
+	file    flowfile.File
+	broken  string
+	shown   *location
+	unsaved bool
 }
 
 // Which notes get_view lists: all of the folder's, those of the file
@@ -82,6 +83,9 @@ func view(dir, root string, nested []string, files []fileView, parts components,
 			fmt.Fprintf(&b, "The user has selected element %s of %s:\n\n```\n%s```\n", path, which(f, f.Screens[screen].ID),
 				flowfile.FormatUI([]flowfile.Element{el}))
 		}
+	}
+	if shown != nil && shown.unsaved {
+		fmt.Fprintf(&b, "The user changed %s without saving it, so the editor shows more than its file holds and reads the file again only once they save.\n", shown.path)
 	}
 	var names []string
 	for _, name := range slices.Sorted(maps.Keys(parts)) {

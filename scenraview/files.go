@@ -319,7 +319,7 @@ func (e *Editor) readFolder(dir string) (string, []fileView, components, assets)
 		fv := fileViewOf(root, en)
 		if shown.path == path {
 			at := shown.at()
-			fv.file, fv.broken, fv.shown = shown.doc.GetUntracked(), shown.broken.GetUntracked(), &at
+			fv.file, fv.broken, fv.shown, fv.unsaved = shown.doc.GetUntracked(), shown.broken.GetUntracked(), &at, shown.dirty.GetUntracked()
 		}
 		files = append(files, fv)
 	}
