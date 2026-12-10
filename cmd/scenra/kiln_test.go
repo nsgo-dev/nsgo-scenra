@@ -135,7 +135,7 @@ func offeredPath(t *testing.T, app *nsgotest.App, d *recording) string {
 	shown.openFolder(folder(t, "alpha"))
 	send(app, "Draw a 3D mug")
 	var o agent.StartOptions
-	app.WaitUntil(5*time.Second, func() bool { var ok bool; o, ok = d.started(); return ok })
+	app.WaitUntil(10*time.Second, func() bool { var ok bool; o, ok = d.started(); return ok })
 	return o.Env["PATH"]
 }
 

@@ -105,6 +105,8 @@ github.com/oneo-me/nsgo-agio v0.4.1-0.20261208103620-ec838cde898f h1:DrlJZTU2mVS
 github.com/oneo-me/nsgo-agio v0.4.1-0.20261208103620-ec838cde898f/go.mod h1:jOw/Zi0zFuvdlXKubij/ICrfN2in2IgsGwUacD9npaY=
 github.com/oneo-me/nsgo-agio v0.4.1-0.20261209130534-3e19bd45e82f h1:RxnYWvctjpfAP/q7JgD1JASwrAWtDgEFnA6HMIvPHdY=
 github.com/oneo-me/nsgo-agio v0.4.1-0.20261209130534-3e19bd45e82f/go.mod h1:jOw/Zi0zFuvdlXKubij/ICrfN2in2IgsGwUacD9npaY=
+github.com/oneo-me/nsgo-agio v0.4.1-0.20261210003342-d988a12c0fe4 h1:ijmNQhKhr4spFDuiQhXyTtzwohfVSCIR29TTjSkaIKE=
+github.com/oneo-me/nsgo-agio v0.4.1-0.20261210003342-d988a12c0fe4/go.mod h1:jOw/Zi0zFuvdlXKubij/ICrfN2in2IgsGwUacD9npaY=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/segmentio/asm v1.1.3 h1:WM03sfUOENvvKexOLp+pCqgb/WDjsi7EK8gIsICtzhc=
 github.com/segmentio/asm v1.1.3/go.mod h1:Ld3L4ZXGNcSLRg4JBsZ3//1+f/TjYl0Mzen/DQy1EJg=
