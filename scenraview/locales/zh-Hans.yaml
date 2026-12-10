@@ -179,6 +179,9 @@ propBackdrop: 背景
 propVariants: 变体
 propComponent: 组件
 propIcon: 图标
+propCamera: 视角
+propSpin: 旋转
+degreesPerSecond: "{angle}/秒"
 propSlot: 插槽
 directionDown: 从上到下
 resizeSidebar: 调整侧边栏宽度

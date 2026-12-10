@@ -13,9 +13,11 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 | `scenraview/editor.go`, `folder.go`, `diagram.go`, `mockup.go` | The open folder and its scan, the document and its history, the flow chart, and drawing and playing designs. |
 | `scenraview/outlet.go`, `layout.go` | Designs filling others' outlets, and the folder laid out unseen for agents. |
 | `scenraview/assistant.go`, `chat.go`, `server.go`, `control.go`, `check.go` | The folder's conversations and their transcript and composer, the MCP server telling agents what the user sees, the control server a host's own clients drive, and problems told without an editor. |
+| `scenraview/model.go` | The interface a host draws 3D models through, and turning them on the canvas. |
 | `scenraview/showcase.go`, `cover.go`, `preview.go`, `thumbnail.go` | Read-only drawings: components together, a project drawn small, previews and thumbnails. |
 | `scenraview/locales/` | The views' messages. |
 | `cmd/scenra/` | The app: window, tabs, Home tab, menu, settings, agents and the Kiln offered to them, statistics, the website's demo build, QuickLook extensions and its own `locales/`. |
+| `cmd/scenra/models/` | 3D models drawn with Kiln, for the app and its QuickLook extensions. |
 | `cmd/scenra/cli/` | The `scenra` command line, which acts on the running app through its control server or checks files without it. |
 | `cmd/scenra/resources/skills/` | `scenra`, teaching agents the format and Kiln's command line anywhere, and `scenra-app`, teaching them the app's server. |
 | `tools/kiln.sh` | Builds the Kiln a release bundles for one target, the latest on Kiln's main branch unless `KILN_COMMIT` names another, with Kiln's license and notices. |
@@ -36,7 +38,7 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 - The skills ship as resources, not embedded, so agents read them from the app's package. The format's skill names no tool, so it serves agents editing files anywhere.
 - User-visible words live in `locales/`, in both languages.
 - Statistics never carry document content, messages or paths, and `nsgo dev` builds and test binaries send none.
-- 3D models come from [Kiln](https://github.com/nsgo-dev/kiln-app)'s command line, which agents run as any command once the app puts it on their PATH, never from `scenraview`, so pictures stay files of `assets/` whatever made them.
+- 3D models are files of `assets/` drawn in place by [Kiln](https://github.com/nsgo-dev/kiln-app), which only `cmd/scenra` links, so apps embedding `scenraview` carry no 3D engine. Agents make them with its command line, which the app puts on their PATH.
 
 ## Core flows
 

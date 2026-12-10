@@ -62,7 +62,7 @@ func IsFont(p string) bool {
 	return strings.HasPrefix(p, FontsDir+"/") && slices.Contains(FontExts, strings.ToLower(path.Ext(p)))
 }
 
-// Images are the srcs of els' images and the posters of their videos, and of those uses change, each once, in the order they are first written. A use's src ending in a video's extension is a video's, which Videos lists.
+// Images are the srcs of els' images and the posters of their videos, and of those uses change, each once, in the order they are first written. A use's src ending as a video's or a model's file does is one, which Videos or Models lists.
 func Images(els []Element) []string {
 	return sources(els, func(el Element) []string {
 		switch el.Kind {
@@ -72,7 +72,9 @@ func Images(els []Element) []string {
 			return []string{el.Attr("poster")}
 		}
 		return nil
-	}, func(attr, value string) bool { return attr == "poster" || attr == "src" && !namesVideo(value) })
+	}, func(attr, value string) bool {
+		return attr == "poster" || attr == "src" && !namesVideo(value) && !namesModel(value)
+	})
 }
 
 // Videos are the srcs of els' videos, and of those uses change, each once, in the order they are first written.

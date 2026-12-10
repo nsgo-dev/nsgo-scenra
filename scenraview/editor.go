@@ -56,6 +56,8 @@ type Options struct {
 	// one Remember kept, as an app showing an editor per folder, such as
 	// in tabs, gives each its own and keeps them itself.
 	Folder string
+	// Models, when set, draws the 3D models of designs, which the user can turn then; without it they are placeholders.
+	Models Models
 	// OnSend, when set, hears of each message sent to the assistant.
 	OnSend func()
 	// OnElementMenu and OnNodeMenu, when set, hear a secondary click, as

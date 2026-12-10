@@ -2,7 +2,7 @@
 
 A design holds a 3D object as a `model` element naming a source file of `assets/`, and Scenra draws it in place by linking [Kiln](https://github.com/nsgo-dev/headless-kiln) as a Go library. An agent makes one by writing files, as it makes designs.
 
-This is the agreed design, not yet built: [#86](https://github.com/nsgo-dev/nsgo-scenra/issues/86), [#87](https://github.com/nsgo-dev/nsgo-scenra/issues/87) and [#88](https://github.com/nsgo-dev/nsgo-scenra/issues/88) build it. Until then agents run Kiln's command line, as [Editor](editor.md#agents-and-the-server) says.
+[Making models](#making-models) is the agreed design, not yet built: [#87](https://github.com/nsgo-dev/nsgo-scenra/issues/87) and [#88](https://github.com/nsgo-dev/nsgo-scenra/issues/88) build it. Until then agents also run Kiln's command line, as [Editor](editor.md#agents-and-the-server) says.
 
 ## Why a library
 
@@ -14,7 +14,7 @@ This is the agreed design, not yet built: [#86](https://github.com/nsgo-dev/nsgo
 
 - Kiln owns the source formats, their checks and references, building, and the component that shows a model, so other NSGo apps use the same one.
 - `flowfile` knows only the element and where its file lies, never what the file holds.
-- `scenraview` draws models through an interface its host gives and never imports Kiln, so apps embedding it do not carry a 3D engine. `cmd/scenra` implements that interface with Kiln.
+- `scenraview` draws models through an interface its host gives and never imports Kiln, so apps embedding it do not carry a 3D engine. `cmd/scenra/models` implements that interface with Kiln, for the app and its QuickLook extensions.
 - Sources are files of `assets/` beside the pictures. What is built from them is a cache of the app's, never part of the project.
 
 ## Drawing
@@ -22,7 +22,11 @@ This is the agreed design, not yet built: [#86](https://github.com/nsgo-dev/nsgo
 - A model at rest is a still picture, and goes live only while it spins or the user turns it. A folder may show many models, and each live one holds a GPU surface.
 - Drawings that do not play, such as thumbnails and rendered PNGs, show the same still picture, so a model needs no poster.
 - Models build in the background, as building takes from milliseconds for a part to over half a minute for a detailed sculpt. A draft shows first, and the last good model stays when a build fails.
-- A model depends on the files its source uses, so a change to any of them draws it again.
+- A model depends on the files its source uses, which only Kiln knows, so what draws a model follows them. The scan tells only that a model is there, and a source changing draws no design again.
+- A design drawn again mounts its models afresh, as any change to its file does while an agent writes. A picture kept of each model covers the new drawing until it is ready, and stays while the source does not build.
+- A model selected rests, so the user turns it from its camera rather than from wherever its spin got to.
+- Turning a model takes the drag on a layer of the canvas's content over that model alone, so the camera around it still hears the wheel, pinches and presses. The design follows the camera without drawing again, and the file takes it once, as the drag ends.
+- A use's model is turned in its component, or by the use's `camera`, not by dragging the use.
 
 ## Making models
 

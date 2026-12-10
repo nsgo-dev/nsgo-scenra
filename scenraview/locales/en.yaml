@@ -230,6 +230,9 @@ propBackdrop: Backdrop
 propVariants: Variants
 propComponent: Component
 propIcon: Icon
+propCamera: Camera
+propSpin: Spin
+degreesPerSecond: "{angle}/s"
 propSlot: Slot
 directionDown: Top to Bottom
 resizeSidebar: Resize sidebar

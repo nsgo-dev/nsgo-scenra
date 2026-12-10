@@ -250,11 +250,12 @@ func groupHeading(cx *core.Scope, text string, at core.Point, width core.Points,
 // tight together under its name in whatever order wastes the least room,
 // once each has laid out at the size it needs, and scaled up to the least
 // area showcaseScales gives it. The captions and names keep their size on
-// screen at zoom, and bare hides the components' outlines. It only shows
-// them: nothing opens, plays or selects here. Without components it draws
+// screen at zoom, and bare hides the components' outlines. models draws
+// their 3D models, following their files when follow says so. It only
+// shows them: nothing opens, plays or selects here. Without components it draws
 // empty.
 func showcaseBoard(cx *core.Scope, files func() []entry, parts func() components, pics func() assets, bare func() bool, zoom func() float64,
-	locale func() string, appearance func() core.Appearance, empty core.Node, testID string) core.Node {
+	locale func() string, appearance func() core.Appearance, models Models, follow bool, empty core.Node, testID string) core.Node {
 	colors := ui.ColorsOf(cx)
 	lang := func() string {
 		if locale != nil {
@@ -338,6 +339,7 @@ func showcaseBoard(cx *core.Scope, files func() []entry, parts func() components
 		sel := stillSelection(cx, f.Screens, look.parts, look.assets)
 		sel.bare = bare
 		sel.locale = lang
+		sel.models, sel.follow = models, follow
 		if appearance != nil {
 			sel.appearance = appearance()
 		}
@@ -349,6 +351,9 @@ func showcaseBoard(cx *core.Scope, files func() []entry, parts func() components
 		for i, screen := range f.Screens {
 			s := sel
 			s.using = []string{screen.ID}
+			if follow {
+				s.zoom = func() float64 { return zoom() * placed.Get().scales[i] }
+			}
 			drawing := withVariants(cx, f, i, screenView(cx, f, i, s), s)
 			if list[i].kind != flowfile.Component {
 				w, _ := f.Size(i)
@@ -429,7 +434,7 @@ func showcasePane(cx *core.Scope, e *Editor) core.Node {
 		core.Text{Content: tr.ComponentsEmpty(), Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(320)},
 			StyleFunc: ui.Colored(colors.Muted)}}}
 	picture := showcaseBoard(cx, e.files.Get, e.parts.Get, e.assets.Get, e.OutlinesHidden, c.Zoom,
-		func() string { return e.shownLocale(cx) }, e.DesignTheme, empty, "showcase")
+		func() string { return e.shownLocale(cx) }, e.DesignTheme, e.opts.Models, true, empty, "showcase")
 	bar := canvasToolbar(cx, toolbar, append(zoomTools(cx, e, pc, "showcase-", nil),
 		designLocaleTool(cx, e, "showcase"),
 		designThemeTool(cx, e, "showcase"),
@@ -449,8 +454,10 @@ func showcasePane(cx *core.Scope, e *Editor) core.Node {
 // read or when the project has no component.
 type Showcase struct {
 	Project string
-	TestID  string
-	Style   core.Style
+	// Models, when set, draws the 3D models, placeholders without it.
+	Models Models
+	TestID string
+	Style  core.Style
 }
 
 // Render implements core.Node.
@@ -472,7 +479,7 @@ func (s Showcase) Render(cx *core.Scope) core.Node {
 	bare := func() bool { return true }
 	one := func() float64 { return 1 }
 	board := showcaseBoard(cx, func() []entry { return read.Get().files }, func() components { return read.Get().parts },
-		func() assets { return read.Get().pics }, bare, one, nil, nil, nil, "showcase")
+		func() assets { return read.Get().pics }, bare, one, nil, nil, s.Models, false, nil, "showcase")
 	return core.View{TestID: s.TestID, Style: core.Style{AlignItems: core.AlignStart}.Merge(s.Style), Children: []core.Node{board}}
 }
 

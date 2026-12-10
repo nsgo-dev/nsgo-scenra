@@ -37,7 +37,7 @@ import (
 // besides its text: classes, which add to its own, glass, those replacing its
 // own, the modes it shows, a text's message key, the note the using file keeps on it, and the variants and states
 // of what it draws.
-var OverrideAttrs = []string{"class", "glass", "mask", "mode", "key", "src", "poster", "rendering", "slice", "slice-scale", "repeat", "tile-scale", "tap", "panel", "note", "variant", "state"}
+var OverrideAttrs = []string{"class", "glass", "mask", "mode", "key", "src", "camera", "spin", "poster", "rendering", "slice", "slice-scale", "repeat", "tile-scale", "tap", "panel", "note", "variant", "state"}
 
 // useAttrs are the attributes a use takes besides the common ones and
 // what it changes by names: the variants of its component it draws,
@@ -63,7 +63,7 @@ func ReservedNames() []string {
 	out := slices.Concat(commonAttrs, useAttrs)
 	for _, s := range Elements {
 		for _, a := range s.Attrs {
-			if !slices.Contains(out, a) {
+			if !slices.Contains(out, a) && !slices.Contains(modelAttrs, a) {
 				out = append(out, a)
 			}
 		}
@@ -117,6 +117,11 @@ func parseOverride(key, value string) (Override, string) {
 			o.Value = m.String()
 		}
 	}
+	if attr == "camera" {
+		if c, err := ParseCamera(value); err == nil {
+			o.Value = c.String()
+		}
+	}
 	return o, ""
 }
 
@@ -152,6 +157,8 @@ func checkUseAttr(attr, value string) string {
 		if _, err := ParseImageTileScale(value); err != nil {
 			return err.Error()
 		}
+	case "camera", "spin":
+		return checkModelAttr(attr, value)
 	case "tap":
 		if _, err := ParseTap(value); err != nil {
 			return err.Error()
@@ -221,11 +228,11 @@ func (el Element) Overrides() []Override {
 	return out
 }
 
-// overrideKeys are the keys of attrs no element takes, sorted.
+// overrideKeys are the keys of attrs, a use's or a variant's, that change its component, sorted: those a use takes none of itself.
 func overrideKeys(attrs map[string]string) []string {
 	var out []string
 	for key := range attrs {
-		if !slices.Contains(attrOrder, key) {
+		if !slices.Contains(commonAttrs, key) && !slices.Contains(useAttrs, key) {
 			out = append(out, key)
 		}
 	}
@@ -619,7 +626,7 @@ func named(els []Element, name string) []Element {
 	return out
 }
 
-// OverrideProblems are what is wrong with what use changes in the component it draws, which parts finds by name: variants it does not have, states it draws nothing for, names no element of it has, text of boxes, src of what is no image or video, or of the other kind, poster of what is no video, icons, SVG and components that do not exist, and names inside elements that are no uses. A use of a missing component has none.
+// OverrideProblems are what is wrong with what use changes in the component it draws, which parts finds by name: variants it does not have, states it draws nothing for, names no element of it has, text of boxes, src of what is no image, video or model, or of another kind, poster of what is no video, camera and spin of what is no model, icons, SVG and components that do not exist, and names inside elements that are no uses. A use of a missing component has none.
 func OverrideProblems(use Element, parts Parts) []string {
 	part, ok := parts(use.Text)
 	if !ok {
@@ -728,10 +735,16 @@ func overrideProblem(o Override, path []string, name string, els []Element, part
 			return fmt.Sprintf("sets the mask of %s, a %s, which only boxes and images take", path[0], el.Kind)
 		case o.Attr == "key" && el.Kind != "text":
 			return fmt.Sprintf("sets the key of %s, a %s, which only texts take", path[0], el.Kind)
-		case o.Attr == "src" && el.Kind != "image" && el.Kind != "video":
-			return fmt.Sprintf("sets the src of %s, a %s, which only images and videos take", path[0], el.Kind)
+		case o.Attr == "src" && el.Kind != "image" && el.Kind != "video" && el.Kind != "model":
+			return fmt.Sprintf("sets the src of %s, a %s, which only images, videos and models take", path[0], el.Kind)
 		case o.Attr == "src" && el.Kind == "image" && namesVideo(o.Value):
 			return fmt.Sprintf("sets the src of %s, an image, to %s, a video; name a picture, or make %s a video", path[0], o.Value, path[0])
+		case o.Attr == "src" && el.Kind == "image" && namesModel(o.Value):
+			return fmt.Sprintf("sets the src of %s, an image, to %s, a 3D model; name a picture, or make %s a model", path[0], o.Value, path[0])
+		case o.Attr == "src" && el.Kind == "model" && !namesModel(o.Value):
+			return fmt.Sprintf("sets the src of %s, a model, to %s, which is no file ending in %s", path[0], o.Value, strings.Join(ModelExts, ", "))
+		case slices.Contains(modelAttrs, o.Attr) && el.Kind != "model":
+			return fmt.Sprintf("sets the %s of %s, a %s, which only models take", o.Attr, path[0], el.Kind)
 		case o.Attr == "src" && el.Kind == "video" && !namesVideo(o.Value):
 			return fmt.Sprintf("sets the src of %s, a video, to %s, which is no file ending in %s", path[0], o.Value, strings.Join(VideoExts, ", "))
 		case o.Attr == "poster" && el.Kind != "video":

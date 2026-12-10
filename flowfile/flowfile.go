@@ -39,6 +39,7 @@
 //	  image "A cup of coffee" class="h-40 rounded-2xl"
 //	  image "Latte art" src="assets/latte.jpg" class="h-40"   # or a URL; rendering=pixelated, slice=, slice-scale=, repeat=, tile-scale=
 //	  video "The cup turning" src="assets/cup.mp4" poster="assets/cup.png" class="h-40"   # or .mov, .m4v
+//	  model "The cup" src="assets/models/cup/cup.assembly.yaml" camera="35 20" spin=30 class="h-40"   # or .cad.yaml, .sculpt.yaml, .scene.yaml, .glb
 //	  svg "<svg viewBox='0 0 100 40'><path d='M0 30 L50 10 L100 20' stroke='#2563eb' fill='none'/></svg>"
 //	  box class="flex-1" outlet=content   # designs of other files fill it
 //	    text "Pick a tab"
@@ -133,6 +134,7 @@
 // object-none, object-scale-down and object-* positioning classes fit
 // non-tiled images inside their box.
 // A video plays a clip of the assets folder, muted and repeating, fitted as an image is, and else a placeholder its text describes; drawings that do not play, such as previews and rendered pictures, show its poster= picture, named as an image's src is, in its place.
+// A model draws a 3D object of the assets folder from its source or a built file, whole and over what is behind it, and else a placeholder its text describes. camera= is where it is seen from, the degrees around it, 0 in front and 90 at its right, and above it, and spin= the degrees a second it turns in the editor; drawings that do not play show it at rest there.
 // Both box and image take mask= for linear progress clipping (bottom,
 // top, left or right by percentage) and radial clock-sweep overlays
 // (sweep-cw or sweep-ccw by percentage or degrees, with optional from

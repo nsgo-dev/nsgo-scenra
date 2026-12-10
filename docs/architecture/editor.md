@@ -20,7 +20,7 @@ An editor is one folder's tab: the document shown, its history, its conversation
 - The panes compose NSGo's `camera.View` with their content, since NSGo's zooming scroll views exist only on Apple platforms and its flow diagram has no camera.
 - A file's designs or flows pack in rows, in order and the file's gap apart, where the whole fits a landscape pane at the largest scale.
 - The cameras run under the floating toolbar and composer, so panning works there. Designs and components fit clear of them by hand, as NSGo's camera fits within one margin on every edge; the flow chart keeps the camera's own fit, which follows its diagrams as they lay out.
-- Platforms hit-test views without the camera's transform, so the camera hands the pointer on in content points and the panes find the element from the elements' frames.
+- The camera hands the pointer on in content points and the panes find the element from the elements' frames, so what a press means is decided in one place, into uses and outlets too. Only turning a [3D model](models.md#drawing) takes the pointer in the content itself.
 - Elements are named by their paths, which the selection and the server use. A use's elements are hit-tested by keys joining the use's path and theirs, so their taps play while they select the use.
 - The flow pane keeps a diagram per flow index, following the document instead of remounting per file, and the design covers it while a design shows.
 - The chart fits only once a change's batch is over: remounting it, or fitting it while it takes new data, trips NSGo's commit check on macOS.
