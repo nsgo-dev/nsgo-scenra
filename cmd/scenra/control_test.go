@@ -157,3 +157,62 @@ func TestTheCommandLineOpensFolders(t *testing.T) {
 		t.Fatalf("the window came to the front %d times", fronted(app)-front)
 	}
 }
+
+func TestTheCommandLineSteersTheWindow(t *testing.T) {
+	app := startApp(t, macOS)
+	a, b := folder(t, "alpha"), folder(t, "beta")
+	os.WriteFile(filepath.Join(a, "multi.scenra"), []byte("design first\nbox\n  text \"One\"\nend\ndesign second\ntext \"Two\"\n"), 0o644)
+	for _, dir := range []string{a, b} {
+		if err := shown.openPath(filepath.Join(dir, "home.scenra")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app.WaitFor("design >> text:Welcome to beta", 5*time.Second)
+	front := fronted(app)
+
+	// show brings the tab of the file forward, where the window is.
+	if code, out, errOut := runCLI(app, "show", filepath.Join(a, "multi.scenra"), "--design", "second"); code != cli.ExitOK || out != "Scenra shows design second of multi.scenra.\n" {
+		t.Fatalf("show = %d %q %q", code, out, errOut)
+	}
+	app.WaitUntil(5*time.Second, func() bool { return shown.shown.GetUntracked().folder == a })
+	app.WaitFor("design >> text:Two", 5*time.Second)
+	if code, _, errOut := runCLI(app, "show", "--design", "third"); code != cli.ExitFailed || !strings.Contains(errOut, "multi.scenra has no design third") {
+		t.Fatalf("show of no design = %d %q", code, errOut)
+	}
+
+	// select acts on the tab shown, and the view tells what it selected.
+	if code, out, errOut := runCLI(app, "select", "--element", "0", "--design", "first"); code != cli.ExitOK || !strings.Contains(out, "Element 0 of design first in multi.scenra is selected.") {
+		t.Fatalf("select = %d %q %q", code, out, errOut)
+	}
+	if code, out, _ := runCLI(app, "view", "--notes", "none"); code != cli.ExitOK || !strings.Contains(out, "The user has selected element 0 of design first") {
+		t.Fatalf("view after select = %d %q", code, out)
+	}
+	if code, _, errOut := runCLI(app, "select", "--node", "x"); code != cli.ExitFailed || !strings.Contains(errOut, "whose elements are selected rather than nodes") {
+		t.Fatalf("select of a node in designs = %d %q", code, errOut)
+	}
+	for _, args := range [][]string{{"select"}, {"select", "--element", "0", "--clear"}, {"zoom", "sideways"}, {"set", "theme", "blue"}, {"set", "wireframe"}, {"show", "a.scenra", "b.scenra"}} {
+		if code, _, _ := runCLI(app, args...); code != cli.ExitUsage {
+			t.Fatalf("%v = %d", args, code)
+		}
+	}
+	if code, out, _ := runCLI(app, "select", "--clear"); code != cli.ExitOK || out != "Nothing is selected in multi.scenra.\n" {
+		t.Fatalf("select --clear = %d %q", code, out)
+	}
+
+	// set changes the tab it names, which comes forward too.
+	if code, out, errOut := runCLI(app, "set", "wireframe", "on", "--folder", b); code != cli.ExitOK || !strings.HasPrefix(out, "wireframe on, outlines on, panels on, theme app, lang app") {
+		t.Fatalf("set wireframe = %d %q %q", code, out, errOut)
+	}
+	if tb := shown.shown.GetUntracked(); tb.folder != b || !tb.e.Wireframe() {
+		t.Fatalf("set left %s shown, wireframe %v", tb.folder, tb.e.Wireframe())
+	}
+	if code, _, errOut := runCLI(app, "set", "lang", "fr"); code != cli.ExitFailed || !strings.Contains(errOut, "the project has no messages to show designs in fr") {
+		t.Fatalf("set lang fr = %d %q", code, errOut)
+	}
+	if code, out, _ := runCLI(app, "zoom", "in"); code != cli.ExitOK || out != "Scenra zoomed in.\n" {
+		t.Fatalf("zoom in = %d %q", code, out)
+	}
+	if fronted(app) != front {
+		t.Fatalf("the window came to the front %d times", fronted(app)-front)
+	}
+}

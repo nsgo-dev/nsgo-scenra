@@ -42,7 +42,8 @@ func startControl(cx *core.Scope, srv *scenraview.Server, t *tabs) {
 				done("error: no tool "+name, true)
 			}
 		},
-		Shown: func() *scenraview.Editor { return core.Untracked(cx, t.editorShown) },
+		Shown:  func() *scenraview.Editor { return core.Untracked(cx, t.editorShown) },
+		Reveal: t.reveal,
 	})
 	if err != nil {
 		return
@@ -54,6 +55,15 @@ func startControl(cx *core.Scope, srv *scenraview.Server, t *tabs) {
 		return
 	}
 	cx.Cleanup(remove)
+}
+
+// reveal shows the tab of e, where the window is, as every command but open leaves it.
+func (t *tabs) reveal(e *scenraview.Editor) {
+	for _, tb := range t.open.GetUntracked() {
+		if tb.e == e && t.shown.GetUntracked() != tb {
+			t.shown.Set(tb)
+		}
+	}
 }
 
 // list is the open tabs, in order, as JSON of []cli.Tab.

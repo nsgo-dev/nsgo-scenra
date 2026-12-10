@@ -95,6 +95,30 @@ var commands = []command{
 			return c.image(args, map[string]any{"design": *design, "variant": *variant, "element": *element}, *out)
 		}
 	}},
+	{name: "show", args: "[FILE]", summary: "Show FILE, or the file shown, in its tab, fitting the canvas to one design or the whole file.", app: true, tab: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+		design := fs.String("design", "", "the `ID` of the design to fit; the whole file when left out")
+		return func(c *run, args []string) int {
+			return c.steer(scenraview.ToolShow, args, map[string]any{"design": *design})
+		}
+	}},
+	{name: "select", args: "[FILE]", summary: "Select an element or node of FILE, or of the file shown, or nothing.", app: true, tab: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+		design := fs.String("design", "", "the `ID` of the design holding the element, or of the flow holding the node, in a file of several")
+		element := fs.String("element", "", "the `PATH` of the element to select, such as 0.2.1")
+		node := fs.String("node", "", "the `ID` of the flow's node to select")
+		clear := fs.Bool("clear", false, "select nothing")
+		return func(c *run, args []string) int {
+			if n := len(slices.DeleteFunc([]bool{*element != "", *node != "", *clear}, func(b bool) bool { return !b })); n != 1 {
+				return c.failed(ExitUsage, "scenra select: takes one of --element, --node or --clear")
+			}
+			return c.steer(scenraview.ToolSelect, args, map[string]any{"design": *design, "element": *element, "node": *node, "clear": *clear})
+		}
+	}},
+	{name: "zoom", args: "in|out|fit|actual", summary: "Zoom the canvas in or out, fit what it shows, or show it at its actual size.", app: true, tab: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+		return (*run).zoom
+	}},
+	{name: "set", args: "SETTING VALUE", summary: "Change how the tab shows designs: wireframe, outlines or panels on|off, theme light|dark|app, lang CODE|app.", app: true, tab: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+		return (*run).set
+	}},
 	{name: "check", args: "PATH...", summary: "Tell the problems of the Scenra files of folders or files, without the app; exits 1 when there are some.", flags: func(fs *flag.FlagSet) func(*run, []string) int {
 		return (*run).check
 	}},
@@ -526,4 +550,67 @@ func (c *run) check(args []string) int {
 		fmt.Fprint(c.stdout, r.Text)
 	}
 	return code
+}
+
+// steer calls the tool name changing what the tab shows, about the file args name, if any.
+func (c *run) steer(name string, args []string, a map[string]any) int {
+	switch len(args) {
+	case 0:
+	case 1:
+		path, _ := c.fileArg(name, args)
+		a["path"] = path
+	default:
+		return c.failed(ExitUsage, "scenra "+name+": takes at most one FILE")
+	}
+	if a["clear"] == false {
+		delete(a, "clear")
+	}
+	text, code := c.call(name, a)
+	if code != ExitOK {
+		return code
+	}
+	return c.say(text)
+}
+
+// zoom moves the canvas's camera as args say.
+func (c *run) zoom(args []string) int {
+	zooms := []string{scenraview.ZoomIn, scenraview.ZoomOut, scenraview.ZoomFit, scenraview.ZoomActual}
+	if len(args) != 1 || !slices.Contains(zooms, args[0]) {
+		return c.failed(ExitUsage, "scenra zoom: takes one of "+strings.Join(zooms, ", "))
+	}
+	text, code := c.call(scenraview.ToolZoom, map[string]any{"to": args[0]})
+	if code != ExitOK {
+		return code
+	}
+	return c.say(text)
+}
+
+// set changes the setting args name to the value they give.
+func (c *run) set(args []string) int {
+	const use = "scenra set: takes wireframe, outlines or panels with on or off, theme with light, dark or app, or lang with a language or app"
+	if len(args) != 2 {
+		return c.failed(ExitUsage, use)
+	}
+	a := map[string]any{}
+	switch setting, value := args[0], args[1]; setting {
+	case "wireframe", "outlines", "panels":
+		if value != "on" && value != "off" {
+			return c.failed(ExitUsage, use)
+		}
+		a[setting] = value == "on"
+	case "theme":
+		if !slices.Contains([]string{"light", "dark", scenraview.ThemeApp}, value) {
+			return c.failed(ExitUsage, use)
+		}
+		a[setting] = value
+	case "lang":
+		a[setting] = value
+	default:
+		return c.failed(ExitUsage, use)
+	}
+	text, code := c.call(scenraview.ToolSetView, a)
+	if code != ExitOK {
+		return code
+	}
+	return c.say(text)
 }
