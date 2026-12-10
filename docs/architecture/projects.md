@@ -54,6 +54,7 @@ A Scenra project is a folder an agent grows file by file. Everything a design na
 ## Pictures, words and values
 
 - Pictures are files of `assets/`, named by their path there, so the folder carries them. Custom `.ttf` and `.otf` font files in `assets/fonts/` travel beside them and register with NSGo once per content hash across editor and `Still` draws. When a folder opens its `design/` project, the project and its nested platforms also inherit pictures and fonts from the opened folder's `assets/` unless `design/assets/` overrides them, so repositories share their art and fonts without copies or `../`. The scan reads their bytes, up to a size, because NSGo refuses to load files from the device.
+- Clips are files of `assets/` too, but the scan only notices them change and the canvas plays a video from its file, so a clip costs no memory. Every other drawing, covers, thumbnails, previews, `Still` and rendered PNGs, shows its poster instead, since NSGo captures no native player offscreen and a host's files carry no clip.
 - Words in several languages are catalogs of `locales/`, named and matched to the interface's language as NSGo's are, so the app can take them as they are.
 - A text names its message by key rather than catalogs naming elements, so the words follow the text through edits.
 - Shared values live in `variables.yaml` rather than an NSGo theme file, which has neither modes beyond light and dark nor expressions. A brand or density is a mode, not a copy of the designs.
