@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -17,12 +18,13 @@ import (
 	"github.com/oneo-me/nsgo-scenra/scenraview"
 )
 
-// sessionsIn points Dir at a folder of the test's and returns it.
+// sessionsIn points Dir at a folder of the test's and returns it, and fails starting the app, as tests start none.
 func sessionsIn(t *testing.T) string {
 	dir := filepath.Join(t.TempDir(), "control")
-	old := Dir
+	old, launch := Dir, LaunchApp
 	Dir = func() (string, error) { return dir, nil }
-	t.Cleanup(func() { Dir = old })
+	LaunchApp = func(bool) error { return errors.New("tests start no app") }
+	t.Cleanup(func() { Dir, LaunchApp = old, launch })
 	return dir
 }
 
@@ -30,7 +32,7 @@ func sessionsIn(t *testing.T) string {
 func app(t *testing.T, call func(ctx context.Context, name string, args json.RawMessage) (string, bool)) *[]map[string]any {
 	var calls []map[string]any
 	var tools []mcp.Tool
-	for _, name := range []string{ToolTabs, scenraview.ToolView, scenraview.ToolLayout, scenraview.ToolImage} {
+	for _, name := range []string{ToolTabs, ToolOpen, ToolHome, scenraview.ToolView, scenraview.ToolLayout, scenraview.ToolImage} {
 		tools = append(tools, mcp.Tool{Name: name, InputSchema: map[string]any{"type": "object"}})
 	}
 	srv, err := mcp.Listen(mcp.Options{Name: "fake", Tools: tools, Call: func(ctx context.Context, name string, args json.RawMessage) (string, bool) {
@@ -92,7 +94,7 @@ func TestPublishWritesForTheUserAlone(t *testing.T) {
 
 func TestNoAppIsUnreachable(t *testing.T) {
 	dir := sessionsIn(t)
-	if code, _, errOut := runCLI("view"); code != ExitUnreachable || !strings.Contains(errOut, "not running") {
+	if code, _, errOut := runCLI("view"); code != ExitUnreachable || !strings.Contains(errOut, "Scenra is not running, and did not start: tests start no app") {
 		t.Fatalf("view without sessions = %d %q", code, errOut)
 	}
 	// A session whose process is gone goes; one whose server does not answer stays, as its app may be starting or closing.
@@ -101,7 +103,7 @@ func TestNoAppIsUnreachable(t *testing.T) {
 	os.WriteFile(gone, []byte(`{"pid":2147483646,"url":"http://127.0.0.1:1/mcp","token":"x"}`), 0o600)
 	quiet := filepath.Join(dir, "quiet.json")
 	os.WriteFile(quiet, []byte(`{"pid":`+strconv.Itoa(os.Getpid())+`,"url":"http://127.0.0.1:1/mcp","token":"x"}`), 0o600)
-	if code, out, _ := runCLI("tabs", "--json"); code != ExitUnreachable || !strings.Contains(out, "Scenra is not running, or did not answer") {
+	if code, out, _ := runCLI("tabs", "--json", "--no-launch"); code != ExitUnreachable || !strings.Contains(out, "Scenra is not running, or did not answer") {
 		t.Fatalf("tabs of no app answering = %d %q", code, out)
 	}
 	if _, err := os.Stat(gone); !os.IsNotExist(err) {
@@ -222,10 +224,160 @@ func TestUsage(t *testing.T) {
 		{[]string{"layout"}, ExitUsage, "takes one FILE"},
 		{[]string{"view", "--nope"}, ExitUsage, "flag provided but not defined"},
 		{[]string{"check"}, ExitUsage, "takes a folder or file"},
+		{[]string{"open"}, ExitUsage, "takes one folder or FILE"},
+		{[]string{"home", "x"}, ExitUsage, "takes no arguments"},
+		// Only commands about a tab take one.
+		{[]string{"open", ".", "--tab", "1a2b3c4d"}, ExitUsage, "flag provided but not defined: -tab"},
 	} {
 		code, out, errOut := runCLI(c.args...)
 		if code != c.code || !strings.Contains(out+errOut, c.want) {
 			t.Fatalf("%v = %d %q %q", c.args, code, out, errOut)
 		}
+	}
+}
+
+func TestOpenAndHome(t *testing.T) {
+	sessionsIn(t)
+	wd, _ := os.Getwd()
+	calls := app(t, func(_ context.Context, name string, args json.RawMessage) (string, bool) {
+		var a struct{ Path string }
+		json.Unmarshal(args, &a)
+		switch {
+		case name == ToolHome:
+			return "Scenra shows its home page.", false
+		case strings.HasSuffix(a.Path, "gone"):
+			return "error: " + a.Path + " does not exist", true
+		}
+		data, _ := json.Marshal(Tab{ID: "1a2b3c4d", Folder: a.Path, File: filepath.Join(a.Path, "home.scenra"), Shown: true})
+		return string(data), false
+	})
+	// The app takes the path whole, and brings the window to the front unless told not to.
+	if code, out, _ := runCLI("open", "."); code != ExitOK || out != "* 1a2b3c4d  "+wd+"  home.scenra\n" {
+		t.Fatalf("open = %d %q", code, out)
+	}
+	if c := (*calls)[len(*calls)-1]; c["tool"] != ToolOpen || c["path"] != wd || c["focus"] != true || c["tab"] != nil {
+		t.Fatalf("open called with %v", c)
+	}
+	var tab Tab
+	if code, out, _ := runCLI("open", "--no-focus", "--json", "."); code != ExitOK || json.Unmarshal([]byte(out), &tab) != nil || tab.Folder != wd {
+		t.Fatalf("open --json = %d %q", code, out)
+	}
+	if c := (*calls)[len(*calls)-1]; c["focus"] != false {
+		t.Fatalf("open --no-focus called with %v", c)
+	}
+	if code, _, errOut := runCLI("open", "gone"); code != ExitFailed || errOut != "error: "+filepath.Join(wd, "gone")+" does not exist\n" {
+		t.Fatalf("open of nothing = %d %q", code, errOut)
+	}
+	if code, out, _ := runCLI("home"); code != ExitOK || out != "Scenra shows its home page.\n" {
+		t.Fatalf("home = %d %q", code, out)
+	}
+}
+
+func TestCommandsStartTheApp(t *testing.T) {
+	sessionsIn(t)
+	old := launchWait
+	t.Cleanup(func() { launchWait = old })
+	var focused []bool
+	started := make(chan *[]map[string]any, 1)
+	LaunchApp = func(focus bool) error {
+		focused = append(focused, focus)
+		// The app publishes its session a while after it starts.
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			started <- app(t, func(context.Context, string, json.RawMessage) (string, bool) {
+				return `{"id":"1a2b3c4d","folder":"/p/alpha","shown":true}`, false
+			})
+		}()
+		return nil
+	}
+	if code, out, errOut := runCLI("open", "/p/alpha"); code != ExitOK || !strings.Contains(out, "1a2b3c4d") {
+		t.Fatalf("open of no app = %d %q %q", code, out, errOut)
+	}
+	calls := <-started
+	if len(*calls) != 1 || (*calls)[0]["path"] != "/p/alpha" {
+		t.Fatalf("the app started was called with %v", *calls)
+	}
+	// It runs now, so nothing starts again; only open starts it in front.
+	if code, _, _ := runCLI("open", "--no-focus", "/p/alpha"); code != ExitOK || len(focused) != 1 || !focused[0] {
+		t.Fatalf("started %v", focused)
+	}
+
+	sessionsIn(t)
+	launchWait = 300 * time.Millisecond
+	launched := 0
+	LaunchApp = func(focus bool) error {
+		launched++
+		if focus {
+			t.Error("home started the app in front")
+		}
+		return nil
+	}
+	if code, _, errOut := runCLI("home"); code != ExitUnreachable || errOut != "scenra: Scenra did not start within 300ms\n" || launched != 1 {
+		t.Fatalf("home of an app not starting = %d %q", code, errOut)
+	}
+	if code, _, _ := runCLI("home", "--no-launch"); code != ExitUnreachable || launched != 1 {
+		t.Fatalf("home --no-launch started the app")
+	}
+}
+
+func TestLaunchFiles(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "home.scenra")
+	os.WriteFile(file, nil, 0o644)
+	if got := LaunchFiles([]string{dir, file, filepath.Join(dir, "gone"), "-flag"}); len(got) != 2 || got[0] != dir || got[1] != file {
+		t.Fatalf("launch files %v", got)
+	}
+	if got := LaunchFiles([]string{"open", dir}); got != nil {
+		t.Fatalf("a command opens %v", got)
+	}
+}
+
+func TestHandOff(t *testing.T) {
+	sessionsIn(t)
+	const id = "me.oneo.nsgo-scenra"
+	var opened [][]string
+	old := runOpen
+	runOpen = func(args ...string) error { opened = append(opened, args); return nil }
+	t.Cleanup(func() { runOpen = old })
+	bundle := "/Applications/Scenra.app/Contents/MacOS/Scenra"
+	dir := t.TempDir()
+	// Nothing runs to hand to.
+	if handOff(nil, "darwin", id, false, 4242, bundle) {
+		t.Fatal("handed off to no app")
+	}
+	calls := app(t, func(context.Context, string, json.RawMessage) (string, bool) { return "[]", false })
+	// Only an installed build answering takes it, and app() publishes a development one.
+	if handOff(nil, "darwin", id, false, 4242, bundle) || len(*calls) != 0 {
+		t.Fatal("handed off to a development build")
+	}
+	srv, err := mcp.Listen(mcp.Options{Name: "fake", Tools: []mcp.Tool{{Name: ToolTabs, InputSchema: map[string]any{"type": "object"}}},
+		Call: func(context.Context, string, json.RawMessage) (string, bool) { return "[]", false }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { srv.Close() })
+	m := srv.Agent()
+	remove, err := Publish(Session{PID: os.Getpid(), URL: m.URL, Token: strings.TrimPrefix(m.Headers["Authorization"], "Bearer ")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(remove)
+	for _, c := range []struct {
+		goos string
+		dev  bool
+		ppid int
+		exe  string
+	}{
+		{"linux", false, 4242, bundle},
+		{"darwin", true, 4242, bundle},
+		{"darwin", false, 1, bundle},
+		{"darwin", false, 4242, "/usr/local/bin/scenra"},
+	} {
+		if handOff(nil, c.goos, id, c.dev, c.ppid, c.exe) {
+			t.Fatalf("%+v handed off", c)
+		}
+	}
+	if !handOff([]string{dir, "-x"}, "darwin", id, false, 4242, bundle) || len(opened) != 1 || strings.Join(opened[0], " ") != "-b "+id+" "+dir {
+		t.Fatalf("handed off with %v", opened)
 	}
 }

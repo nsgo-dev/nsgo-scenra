@@ -168,6 +168,15 @@ func (t *tabs) openFolder(dir string) *tab { return t.showFolder(dir, true) }
 
 // showFolder is openFolder, where a new tab opens on the file the folder showed last only when last is set, as a caller opening a file of its own does not want.
 func (t *tabs) showFolder(dir string, last bool) *tab {
+	tb, err := t.folderTab(dir, last)
+	if err != nil {
+		t.failed(dir, err)
+	}
+	return tb
+}
+
+// folderTab is showFolder telling why the folder did not open rather than the user.
+func (t *tabs) folderTab(dir string, last bool) (*tab, error) {
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
 	}
@@ -175,8 +184,7 @@ func (t *tabs) showFolder(dir string, last bool) *tab {
 		if err == nil {
 			err = fs.ErrNotExist
 		}
-		t.failed(dir, err)
-		return nil
+		return nil, err
 	}
 	i := slices.IndexFunc(t.open.GetUntracked(), func(tb *tab) bool { return tb.folder == dir })
 	var tb *tab
@@ -193,7 +201,7 @@ func (t *tabs) showFolder(dir string, last bool) *tab {
 		t.recent.touch(dir)
 		t.shown.Set(tb)
 	})
-	return tb
+	return tb, nil
 }
 
 // failed tells that the folder or file at path, "" when the picker failed, did not open, in words the user reads rather than the system's, offering to forget a recent folder no longer there.
@@ -219,34 +227,36 @@ func (t *tabs) failed(path string, err error) {
 	t.toasts.Show(c)
 }
 
-// openPath shows the folder at path in its tab, or the Scenra file at
-// path in the tab whose project holds it, else in a new tab of its
-// project; any other file fails with errNotScenra rather than opening
-// the folder it is in.
+// openPath shows the folder at path in its tab, or the Scenra file at path in the tab whose project holds it, else in a new tab of its project; any other file fails with errNotScenra rather than opening the folder it is in. It tells why the path did not open rather than the user.
 func (t *tabs) openPath(path string) error {
+	_, err := t.showPath(path)
+	return err
+}
+
+// showPath is openPath, returning the tab shown.
+func (t *tabs) showPath(path string) (*tab, error) {
 	if abs, err := filepath.Abs(path); err == nil {
 		path = abs
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if info.IsDir() {
-		t.openFolder(path)
-		return nil
+		return t.folderTab(path, true)
 	}
 	if !strings.EqualFold(filepath.Ext(path), scenraExt) {
-		return errNotScenra
+		return nil, errNotScenra
 	}
 	i := slices.IndexFunc(t.open.GetUntracked(), func(tb *tab) bool { return core.Untracked(t.cx, func() bool { return tb.e.Contains(path) }) })
 	var tb *tab
 	if i >= 0 {
 		tb = t.open.GetUntracked()[i]
 		t.shown.Set(tb)
-	} else if tb = t.showFolder(scenraview.ProjectOf(path), false); tb == nil {
-		return nil
+	} else if tb, err = t.folderTab(scenraview.ProjectOf(path), false); err != nil {
+		return nil, err
 	}
-	return tb.e.OpenPath(path)
+	return tb, tb.e.OpenPath(path)
 }
 
 // pick asks for a folder and shows its tab.

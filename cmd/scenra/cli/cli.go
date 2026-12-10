@@ -1,4 +1,4 @@
-// Package cli is Scenra's command line, the app's own executable run with a command: it acts on the running app through the control server the app publishes a session file for, so what it asks shows in the window at once, and checks files without the app. Its words are English only, as it runs before NSGo knows the user's language.
+// Package cli is Scenra's command line, the app's own executable run with a command: it acts on the running app, starting it when it is not running, through the control server the app publishes a session file for, so what it asks shows in the window at once, and checks files without the app. Its words are English only, as it runs before NSGo knows the user's language.
 package cli
 
 import (
@@ -33,8 +33,12 @@ const (
 	ExitTimeout
 )
 
-// ToolTabs is the app's tool listing its tabs, as JSON of []Tab.
-const ToolTabs = "list_tabs"
+// The app's own tools: ToolTabs lists its tabs as JSON of []Tab, ToolOpen opens a folder or file and answers its Tab as JSON, and ToolHome shows the home page.
+const (
+	ToolTabs = "list_tabs"
+	ToolOpen = "open"
+	ToolHome = "home"
+)
 
 // Tab is a folder open in the app: the ID its tools take, the folder, the file shown, whether the tab shows, its file has unsaved changes and an agent works in it.
 type Tab struct {
@@ -46,23 +50,30 @@ type Tab struct {
 	Working bool   `json:"working"`
 }
 
-// command is a command of the command line: what it takes, what it does, whether it needs the running app, and how it runs.
+// command is a command of the command line: what it takes, what it does, whether it needs the running app and acts on one of its tabs, and how it runs.
 type command struct {
 	name, args, summary string
-	app                 bool
+	app, tab            bool
 	flags               func(fs *flag.FlagSet) func(c *run, args []string) int
 }
 
 // commands are the command line's commands, in the order help lists them.
 var commands = []command{
+	{name: "open", args: "PATH", summary: "Open a folder, or a Scenra file in the tab of its project, and bring the window to the front.", app: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+		noFocus := fs.Bool("no-focus", false, "leave the window where it is, behind other windows too")
+		return func(c *run, args []string) int { return c.open(args, !*noFocus) }
+	}},
+	{name: "home", summary: "Show the home page, of the folders opened lately.", app: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+		return (*run).home
+	}},
 	{name: "tabs", summary: "List the open tabs, * marking the one shown.", app: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
 		return (*run).tabs
 	}},
-	{name: "view", summary: "Tell what the tab shows: the file open, the selection, the notes and the problems of its files.", app: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+	{name: "view", summary: "Tell what the tab shows: the file open, the selection, the notes and the problems of its files.", app: true, tab: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
 		notes := fs.String("notes", scenraview.NotesAll, "which notes to list: all, open or none")
 		return func(c *run, args []string) int { return c.view(args, *notes) }
 	}},
-	{name: "layout", args: "FILE", summary: "Tell where the elements of FILE's designs or component lay out.", app: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+	{name: "layout", args: "FILE", summary: "Tell where the elements of FILE's designs or component lay out.", app: true, tab: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
 		design := fs.String("design", "", "the `ID` of one design of a file of several")
 		variant := fs.String("variant", "", "the `ID` of the component's variant to lay out")
 		element := fs.String("element", "", "the `PATH` of one element, such as 0.2.1, to tell only it and what it holds")
@@ -75,7 +86,7 @@ var commands = []command{
 			return c.file(scenraview.ToolLayout, args, a)
 		}
 	}},
-	{name: "image", args: "FILE", summary: "Render a design, component, variant or element of FILE to a PNG.", app: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+	{name: "image", args: "FILE", summary: "Render a design, component, variant or element of FILE to a PNG.", app: true, tab: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
 		design := fs.String("design", "", "the `ID` of one design of a file of several")
 		variant := fs.String("variant", "", "the `ID` of the component's variant to render")
 		element := fs.String("element", "", "the `PATH` of one element to render alone")
@@ -89,24 +100,27 @@ var commands = []command{
 	}},
 }
 
-// run is a command running: where it writes, its common flags, and the session it found.
+// run is a command running: where it writes, its common flags, and whether Scenra, started for it, comes to the front.
 type run struct {
 	stdout, stderr io.Writer
 	json           bool
 	tab, folder    string
 	timeout        time.Duration
-	dev            bool
+	dev, noLaunch  bool
+	focus          bool
 }
 
 // Main runs the command args name, before the app starts, and returns its exit code; ok is false when args name no command, so the app starts with them.
 func Main(args []string) (code int, ok bool) {
-	if len(args) == 0 {
-		return 0, false
-	}
-	if !isHelp(args[0]) && !slices.ContainsFunc(commands, func(c command) bool { return c.name == args[0] }) {
+	if !isCommand(args) {
 		return 0, false
 	}
 	return Run(args, os.Stdout, os.Stderr), true
+}
+
+// isCommand says args name a command, or ask for help, rather than start the app.
+func isCommand(args []string) bool {
+	return len(args) > 0 && (isHelp(args[0]) || slices.ContainsFunc(commands, func(c command) bool { return c.name == args[0] }))
 }
 
 // isHelp says arg asks for help.
@@ -151,11 +165,14 @@ func (cmd command) flagSet(c *run, w io.Writer) (*flag.FlagSet, func(*run, []str
 	fs := flag.NewFlagSet("scenra "+cmd.name, flag.ContinueOnError)
 	fs.SetOutput(w)
 	fs.BoolVar(&c.json, "json", false, "write JSON")
-	if cmd.app {
+	if cmd.tab {
 		fs.StringVar(&c.tab, "tab", "", "the `ID` of the tab to act on, as scenra tabs lists it")
 		fs.StringVar(&c.folder, "folder", "", "the `DIR` open in the tab to act on; else the tab holding FILE or the working directory, else the tab shown")
+	}
+	if cmd.app {
 		fs.DurationVar(&c.timeout, "timeout", 30*time.Second, "how long to wait for the app; 0 waits as long as it takes")
 		fs.BoolVar(&c.dev, "dev", false, "prefer a development build of the app, run by nsgo dev, to the installed one")
+		fs.BoolVar(&c.noLaunch, "no-launch", false, "fail rather than start Scenra when it is not running")
 	}
 	do := cmd.flags(fs)
 	fs.Usage = func() {
@@ -186,7 +203,7 @@ func usage(w io.Writer) {
 	for _, c := range commands {
 		fmt.Fprintf(w, "  %-28s %s\n", strings.TrimSpace(c.name+" "+c.args), c.summary)
 	}
-	fmt.Fprint(w, "\nRun scenra help <command> for a command's flags. Without a command, scenra starts the app.\n\nExit codes: 0 done, 1 refused or problems found, 2 misused, 3 Scenra not running, 4 timed out.\n")
+	fmt.Fprint(w, "\nRun scenra help <command> for a command's flags. Without a command, scenra starts the app. A command needing the app starts it when it is not running, in front only for open.\n\nExit codes: 0 done, 1 refused or problems found, 2 misused, 3 Scenra not running and not started, 4 timed out.\n")
 }
 
 // failed tells why the command failed and returns code.
@@ -246,26 +263,64 @@ func (c *run) call(name string, args map[string]any) (string, int) {
 		ctx, cancel = context.WithTimeout(ctx, c.timeout)
 		defer cancel()
 	}
+	text, refused, err := c.reach(ctx, name, args)
+	if err != nil && ctx.Err() == nil && !c.noLaunch {
+		text, refused, err = c.launch(ctx, name, args)
+	}
+	switch {
+	case ctx.Err() != nil:
+		return "", c.failed(ExitTimeout, "scenra: Scenra did not answer within "+c.timeout.String())
+	case err != nil:
+		return "", c.failed(ExitUnreachable, "scenra: "+err.Error())
+	case refused:
+		return "", c.failed(ExitFailed, text)
+	}
+	return text, ExitOK
+}
+
+// reach calls the tool name with args of the first session answering, and says why none did.
+func (c *run) reach(ctx context.Context, name string, args map[string]any) (text string, refused bool, err error) {
 	found, err := sessions(c.dev || core.App().Development)
 	if err != nil {
-		return "", c.failed(ExitUnreachable, "scenra: "+err.Error())
+		return "", false, err
 	}
-	last := errors.New("Scenra is not running")
+	err = errors.New("Scenra is not running")
 	for _, s := range found {
-		text, refused, err := mcp.CallTool(ctx, s.server(), name, args)
+		text, refused, e := mcp.CallTool(ctx, s.server(), name, args)
 		switch {
 		case ctx.Err() != nil:
-			return "", c.failed(ExitTimeout, "scenra: Scenra did not answer within "+c.timeout.String())
-		case err != nil:
+			return "", false, ctx.Err()
+		case e != nil:
 			// Another app may have the process's ID now, or the app is closing.
-			last = fmt.Errorf("Scenra is not running, or did not answer: %w", err)
-		case refused:
-			return "", c.failed(ExitFailed, text)
+			err = fmt.Errorf("Scenra is not running, or did not answer: %w", e)
 		default:
-			return text, ExitOK
+			return text, refused, nil
 		}
 	}
-	return "", c.failed(ExitUnreachable, "scenra: "+last.Error())
+	return "", false, err
+}
+
+// launch starts Scenra, then calls the tool name with args once it publishes its session, and says why it did not.
+func (c *run) launch(ctx context.Context, name string, args map[string]any) (string, bool, error) {
+	if err := LaunchApp(c.focus); err != nil {
+		return "", false, fmt.Errorf("Scenra is not running, and did not start: %w", err)
+	}
+	wait := time.NewTimer(launchWait)
+	defer wait.Stop()
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return "", false, ctx.Err()
+		case <-wait.C:
+			return "", false, fmt.Errorf("Scenra did not start within %s", launchWait)
+		case <-tick.C:
+			if text, refused, err := c.reach(ctx, name, args); err == nil || ctx.Err() != nil {
+				return text, refused, err
+			}
+		}
+	}
 }
 
 // tabs lists the open tabs.
@@ -289,27 +344,71 @@ func (c *run) tabs(args []string) int {
 		return ExitOK
 	}
 	for _, t := range tabs {
-		mark := " "
-		if t.Shown {
-			mark = "*"
-		}
-		line := mark + " " + t.ID + "  " + t.Folder
-		if t.File != "" {
-			if rel, err := filepath.Rel(t.Folder, t.File); err == nil && !strings.HasPrefix(rel, "..") {
-				line += "  " + filepath.ToSlash(rel)
-			} else {
-				line += "  " + t.File
-			}
-		}
-		if t.Unsaved {
-			line += "  (unsaved)"
-		}
-		if t.Working {
-			line += "  (agent working)"
-		}
-		fmt.Fprintln(c.stdout, line)
+		fmt.Fprintln(c.stdout, t.line())
 	}
 	return ExitOK
+}
+
+// line is the tab as tabs lists it.
+func (t Tab) line() string {
+	mark := " "
+	if t.Shown {
+		mark = "*"
+	}
+	line := mark + " " + t.ID + "  " + t.Folder
+	if t.File != "" {
+		if rel, err := filepath.Rel(t.Folder, t.File); err == nil && !strings.HasPrefix(rel, "..") {
+			line += "  " + filepath.ToSlash(rel)
+		} else {
+			line += "  " + t.File
+		}
+	}
+	if t.Unsaved {
+		line += "  (unsaved)"
+	}
+	if t.Working {
+		line += "  (agent working)"
+	}
+	return line
+}
+
+// open shows the folder or file args name in its tab, bringing the window to the front with focus.
+func (c *run) open(args []string, focus bool) int {
+	if len(args) != 1 {
+		return c.failed(ExitUsage, "scenra open: takes one folder or FILE")
+	}
+	// The app runs elsewhere, so it takes the path whole.
+	path, err := filepath.Abs(args[0])
+	if err != nil {
+		return c.failed(ExitUsage, "scenra: "+err.Error())
+	}
+	c.focus = focus
+	text, code := c.call(ToolOpen, map[string]any{"path": path, "focus": focus})
+	if code != ExitOK {
+		return code
+	}
+	var t Tab
+	if err := json.Unmarshal([]byte(text), &t); err != nil {
+		return c.failed(ExitFailed, "scenra: the app told of the tab unreadably: "+err.Error())
+	}
+	if c.json {
+		c.writeJSON(t)
+	} else {
+		fmt.Fprintln(c.stdout, t.line())
+	}
+	return ExitOK
+}
+
+// home shows the home page.
+func (c *run) home(args []string) int {
+	if len(args) > 0 {
+		return c.failed(ExitUsage, "scenra home: takes no arguments")
+	}
+	text, code := c.call(ToolHome, nil)
+	if code != ExitOK {
+		return code
+	}
+	return c.say(text)
 }
 
 // view tells what the tab shows.

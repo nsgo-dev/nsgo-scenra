@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -82,5 +83,66 @@ func TestTheCommandLineReadsTheWindow(t *testing.T) {
 	}
 	if code, _, errOut := runCLI(app, "layout", filepath.Join(t.TempDir(), "x.scenra")); code != cli.ExitFailed || !strings.Contains(errOut, "no Scenra tab has a folder holding") {
 		t.Fatalf("layout of a file in no tab = %d %q", code, errOut)
+	}
+}
+
+// fronted counts the times the window came to the front.
+func fronted(app *nsgotest.App) int {
+	n := 0
+	for _, s := range app.Surfaces() {
+		for _, r := range s.Window() {
+			if r.Action == nsgotest.WindowOrderFront {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+func TestTheCommandLineOpensFolders(t *testing.T) {
+	app := startApp(t, macOS)
+	a, b := folder(t, "alpha"), folder(t, "beta")
+	front := fronted(app)
+
+	// A folder opens in a tab of its own, in front.
+	code, out, errOut := runCLI(app, "open", a, "--json")
+	var tab cli.Tab
+	if code != cli.ExitOK || json.Unmarshal([]byte(out), &tab) != nil || tab.Folder != a || !tab.Shown {
+		t.Fatalf("open = %d %q %q", code, out, errOut)
+	}
+	app.WaitUntil(5*time.Second, func() bool { return slices.Equal(tabNames(app), []string{"alpha"}) })
+	if fronted(app) != front+1 {
+		t.Fatal("open left the window behind")
+	}
+	// A file opens in the tab of its project, and without focus the window stays where it is.
+	if code, out, _ := runCLI(app, "open", "--no-focus", filepath.Join(b, "home.scenra")); code != cli.ExitOK || !strings.HasPrefix(out, "* ") || !strings.Contains(out, b+"  home.scenra") {
+		t.Fatalf("open --no-focus = %d %q", code, out)
+	}
+	app.WaitFor("design >> text:Welcome to beta", 5*time.Second)
+	if code, _, _ := runCLI(app, "open", a, "--no-focus"); code != cli.ExitOK || len(shown.open.GetUntracked()) != 2 || shown.shown.GetUntracked().folder != a {
+		t.Fatal("open of a folder open made another tab")
+	}
+	// What does not open says why, with no toast.
+	other := filepath.Join(a, "notes.txt")
+	os.WriteFile(other, []byte("x"), 0o644)
+	if code, _, errOut := runCLI(app, "open", other); code != cli.ExitFailed || errOut != "error: "+other+" is not a folder or Scenra file\n" {
+		t.Fatalf("open of a text file = %d %q", code, errOut)
+	}
+	if code, _, errOut := runCLI(app, "open", filepath.Join(a, "gone")); code != cli.ExitFailed || !strings.Contains(errOut, "does not exist") {
+		t.Fatalf("open of nothing = %d %q", code, errOut)
+	}
+	if len(app.Query("text:“notes.txt” is not a folder or Scenra file")) > 0 {
+		t.Fatal("a toast told the user too")
+	}
+
+	// Home shows the home page, and only open brought the window to the front.
+	if code, out, _ := runCLI(app, "home"); code != cli.ExitOK || out != "Scenra shows its home page.\n" {
+		t.Fatalf("home = %d %q", code, out)
+	}
+	app.WaitUntil(5*time.Second, func() bool { return shown.shown.GetUntracked() == nil })
+	runCLI(app, "tabs")
+	runCLI(app, "view", "--folder", a)
+	if fronted(app) != front+1 {
+		t.Fatalf("the window came to the front %d times", fronted(app)-front)
 	}
 }
