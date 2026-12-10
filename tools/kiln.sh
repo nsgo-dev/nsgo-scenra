@@ -7,8 +7,8 @@
 set -eu
 
 # The kiln-app commit every release bundles, which a change here moves; kiln-app has no releases to pin instead.
-KILN_COMMIT=e338a832c36cb2d2a6c7dc4c72ea8f7615fd0f81
-KILN_REPO=https://github.com/nsgo-dev/kiln-app
+KILN_COMMIT=043452c7ffc8a926a70bceff2bdd9448a3df92ab
+KILN_REPO=https://github.com/nsgo-dev/headless-kiln
 
 [ $# -eq 2 ] || { echo "usage: $0 <target> <dir>" >&2; exit 2; }
 target=$1
