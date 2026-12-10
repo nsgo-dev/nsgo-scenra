@@ -8,8 +8,10 @@ file_types:
 
 quicklook:
   main: ./quicklook
+  resources: []
 quicklook_thumbnail:
   main: ./thumbnail
+  resources: []
 
 dev:
   target: native

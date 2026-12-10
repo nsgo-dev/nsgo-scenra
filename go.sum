@@ -87,6 +87,8 @@ github.com/nsgo-dev/nsgo v0.5.1-nightly.20261207.0.20261208103002-6a8ffb5b83bc h
 github.com/nsgo-dev/nsgo v0.5.1-nightly.20261207.0.20261208103002-6a8ffb5b83bc/go.mod h1:UFbd8I9VCnbwPS/Wg1Fd6Iy6Xt9wEmMHeEIh8CbfLIY=
 github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261208175335-7b88c218c627 h1:IDp8m5XHTJabRSfbof6oYlWumGRPNSf0IXN3Hnrv9qk=
 github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261208175335-7b88c218c627/go.mod h1:UFbd8I9VCnbwPS/Wg1Fd6Iy6Xt9wEmMHeEIh8CbfLIY=
+github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261209235613-9c46606a5505 h1:3kptzIn4LJiZGGmyRg2C3cnA5af63fKYz2HuxaKF038=
+github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261209235613-9c46606a5505/go.mod h1:UjrZlVCNQITmBbplBdn3MW2hMjW5Ye43NNdP6ZXR4m8=
 github.com/oneo-me/nsgo v0.0.0-20261109142343-48361112bf0e h1:eoN4iZyLPrPJhNg+04YkDPdBlgWbDkYNNsjkTQdt/AE=
 github.com/oneo-me/nsgo v0.0.0-20261109142343-48361112bf0e/go.mod h1:F3+8EfWgGWoEN8ZfBfXPhLKKOTNClkj5uUOCa2P36iM=
 github.com/oneo-me/nsgo-agio v0.1.1-0.20261117183144-dd5c9b78d4e0 h1:IpDn2YQdLzY8qjN8nqqMIMGrg99ycg+ckXwoImCrj38=
