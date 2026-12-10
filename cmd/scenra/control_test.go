@@ -17,10 +17,13 @@ import (
 )
 
 // runCLI runs the command line with args while app runs, and returns its exit code and what it wrote.
-func runCLI(app *nsgotest.App, args ...string) (int, string, string) {
+func runCLI(app *nsgotest.App, args ...string) (int, string, string) { return feedCLI(app, "", args...) }
+
+// feedCLI is runCLI reading in on standard input.
+func feedCLI(app *nsgotest.App, in string, args ...string) (int, string, string) {
 	var out, errOut bytes.Buffer
 	done := make(chan int, 1)
-	go func() { done <- cli.Run(args, &out, &errOut) }()
+	go func() { done <- cli.Run(args, strings.NewReader(in), &out, &errOut) }()
 	var code int
 	app.WaitUntil(10*time.Second, func() bool {
 		select {
@@ -211,6 +214,56 @@ func TestTheCommandLineSteersTheWindow(t *testing.T) {
 	}
 	if code, out, _ := runCLI(app, "zoom", "in"); code != cli.ExitOK || out != "Scenra zoomed in.\n" {
 		t.Fatalf("zoom in = %d %q", code, out)
+	}
+	if fronted(app) != front {
+		t.Fatalf("the window came to the front %d times", fronted(app)-front)
+	}
+}
+
+func TestTheCommandLineEdits(t *testing.T) {
+	app := startApp(t, macOS)
+	a, b := folder(t, "alpha"), folder(t, "beta")
+	for _, dir := range []string{a, b} {
+		if err := shown.openPath(filepath.Join(dir, "home.scenra")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app.WaitFor("design >> text:Welcome to beta", 5*time.Second)
+	front := fronted(app)
+
+	// What is written shows at once, in the tab of the file, which undo takes back.
+	if code, out, errOut := feedCLI(app, "design\ntext \"Rewritten\"\n", "write", filepath.Join(a, "home.scenra")); code != cli.ExitOK || out != "Scenra wrote home.scenra and shows it.\nNo problems found.\n" {
+		t.Fatalf("write = %d %q %q", code, out, errOut)
+	}
+	app.WaitFor("design >> text:Rewritten", 5*time.Second)
+	if code, out, errOut := runCLI(app, "undo"); code != cli.ExitOK || !strings.Contains(out, "Scenra undid a change of home.scenra") {
+		t.Fatalf("undo = %d %q %q", code, out, errOut)
+	}
+	app.WaitFor("design >> text:Welcome to alpha", 5*time.Second)
+	if code, out, _ := runCLI(app, "tabs"); code != cli.ExitOK || !strings.Contains(out, a+"  home.scenra  (unsaved)") {
+		t.Fatalf("tabs after undo = %q", out)
+	}
+	// Unsaved changes refuse a write, unless forced, which saves them first.
+	if code, _, errOut := feedCLI(app, "design\n", "write", "home.scenra", "--folder", a); code != cli.ExitFailed || !strings.Contains(errOut, "home.scenra has changes the user has not saved") {
+		t.Fatalf("write over unsaved changes = %d %q", code, errOut)
+	}
+	if code, out, errOut := feedCLI(app, "design\ntext \"New\"\n", "write", "views/new.scenra", "--folder", a, "--force"); code != cli.ExitOK || !strings.HasPrefix(out, "Scenra made views/new.scenra and shows it.\n") {
+		t.Fatalf("write --force = %d %q %q", code, out, errOut)
+	}
+	app.WaitFor("design >> text:New", 5*time.Second)
+	if data, _ := os.ReadFile(filepath.Join(a, "home.scenra")); !strings.Contains(string(data), "Welcome to alpha") {
+		t.Fatalf("forcing saved %q", data)
+	}
+	if code, out, _ := runCLI(app, "save"); code != cli.ExitOK || out != "views/new.scenra has no unsaved changes.\n" {
+		t.Fatalf("save = %d %q", code, out)
+	}
+	if code, _, errOut := runCLI(app, "redo"); code != cli.ExitFailed || !strings.Contains(errOut, "has no change to redo") {
+		t.Fatalf("redo = %d %q", code, errOut)
+	}
+	for _, args := range [][]string{{"write"}, {"write", "a.scenra", "b.scenra"}, {"save", "x"}, {"undo", "x"}} {
+		if code, _, _ := runCLI(app, args...); code != cli.ExitUsage {
+			t.Fatalf("%v = %d", args, code)
+		}
 	}
 	if fronted(app) != front {
 		t.Fatalf("the window came to the front %d times", fronted(app)-front)

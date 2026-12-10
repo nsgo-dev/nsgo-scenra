@@ -119,13 +119,27 @@ var commands = []command{
 	{name: "set", args: "SETTING VALUE", summary: "Change how the tab shows designs: wireframe, outlines or panels on|off, theme light|dark|app, lang CODE|app.", app: true, tab: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
 		return (*run).set
 	}},
+	{name: "write", args: "FILE", summary: "Write FILE, a Scenra file of the tab's project, from standard input through the app, which shows it at once, opening a new file, and tell its problems.", app: true, tab: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+		force := fs.Bool("force", false, "save the file shown's unsaved changes first, and write even while an agent is at work")
+		return func(c *run, args []string) int { return c.write(args, *force) }
+	}},
+	{name: "save", summary: "Save the file the tab shows.", app: true, tab: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+		return func(c *run, args []string) int { return c.edit(scenraview.EditSave, args) }
+	}},
+	{name: "undo", summary: "Undo a change of the file the tab shows, leaving it unsaved.", app: true, tab: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+		return func(c *run, args []string) int { return c.edit(scenraview.EditUndo, args) }
+	}},
+	{name: "redo", summary: "Redo a change of the file the tab shows, leaving it unsaved.", app: true, tab: true, flags: func(fs *flag.FlagSet) func(*run, []string) int {
+		return func(c *run, args []string) int { return c.edit(scenraview.EditRedo, args) }
+	}},
 	{name: "check", args: "PATH...", summary: "Tell the problems of the Scenra files of folders or files, without the app; exits 1 when there are some.", flags: func(fs *flag.FlagSet) func(*run, []string) int {
 		return (*run).check
 	}},
 }
 
-// run is a command running: where it writes, its common flags, and whether Scenra, started for it, comes to the front.
+// run is a command running: what it reads and where it writes, its common flags, and whether Scenra, started for it, comes to the front.
 type run struct {
+	stdin          io.Reader
 	stdout, stderr io.Writer
 	json           bool
 	tab, folder    string
@@ -139,7 +153,7 @@ func Main(args []string) (code int, ok bool) {
 	if !isCommand(args) {
 		return 0, false
 	}
-	return Run(args, os.Stdout, os.Stderr), true
+	return Run(args, os.Stdin, os.Stdout, os.Stderr), true
 }
 
 // isCommand says args name a command, or ask for help, rather than start the app.
@@ -150,8 +164,8 @@ func isCommand(args []string) bool {
 // isHelp says arg asks for help.
 func isHelp(arg string) bool { return slices.Contains([]string{"help", "-h", "-help", "--help"}, arg) }
 
-// Run runs the command args name, writing to stdout and stderr, and returns its exit code.
-func Run(args []string, stdout, stderr io.Writer) int {
+// Run runs the command args name, reading stdin and writing to stdout and stderr, and returns its exit code.
+func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 || isHelp(args[0]) {
 		if len(args) > 1 {
 			if i := slices.IndexFunc(commands, func(c command) bool { return c.name == args[1] }); i >= 0 {
@@ -172,7 +186,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		usage(stderr)
 		return ExitUsage
 	}
-	c := &run{stdout: stdout, stderr: stderr}
+	c := &run{stdin: stdin, stdout: stdout, stderr: stderr}
 	fs, do := commands[i].flagSet(c, stderr)
 	rest, err := parse(fs, args[1:])
 	if errors.Is(err, flag.ErrHelp) {
@@ -263,8 +277,9 @@ func (c *run) call(name string, args map[string]any) (string, int) {
 	if args == nil {
 		args = map[string]any{}
 	}
+	// Flags left empty are left out; a file's content is what write was given, empty too.
 	for k, v := range args {
-		if v == "" {
+		if v == "" && k != "content" {
 			delete(args, k)
 		}
 	}
@@ -609,6 +624,50 @@ func (c *run) set(args []string) int {
 		return c.failed(ExitUsage, use)
 	}
 	text, code := c.call(scenraview.ToolSetView, a)
+	if code != ExitOK {
+		return code
+	}
+	return c.say(text)
+}
+
+// write writes the file args name with what standard input holds, through the app, forced as force says.
+func (c *run) write(args []string, force bool) int {
+	if len(args) != 1 {
+		return c.failed(ExitUsage, "scenra write: takes one FILE, and its content on standard input")
+	}
+	if f, ok := c.stdin.(*os.File); ok {
+		if info, err := f.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
+			return c.failed(ExitUsage, "scenra write: takes FILE's content on standard input, such as scenra write "+args[0]+" < draft.scenra")
+		}
+	}
+	path, _ := c.fileArg("write", args)
+	// A new file is there from the working directory when its folder is, unless the flags name the tab, whose project a path there is relative to.
+	if _, err := os.Stat(filepath.Dir(path)); err == nil && !filepath.IsAbs(path) && c.tab == "" && c.folder == "" {
+		if abs, err := filepath.Abs(path); err == nil {
+			path = abs
+		}
+	}
+	data, err := io.ReadAll(c.stdin)
+	if err != nil {
+		return c.failed(ExitUsage, "scenra write: "+err.Error())
+	}
+	a := map[string]any{"path": path, "content": string(data)}
+	if force {
+		a["force"] = true
+	}
+	text, code := c.call(scenraview.ToolWrite, a)
+	if code != ExitOK {
+		return code
+	}
+	return c.say(text)
+}
+
+// edit saves the file the tab shows, or undoes or redoes a change of it, as action says.
+func (c *run) edit(action string, args []string) int {
+	if len(args) > 0 {
+		return c.failed(ExitUsage, "scenra "+action+": takes no arguments")
+	}
+	text, code := c.call(scenraview.ToolEdit, map[string]any{"action": action})
 	if code != ExitOK {
 		return code
 	}

@@ -32,7 +32,7 @@ func sessionsIn(t *testing.T) string {
 func app(t *testing.T, call func(ctx context.Context, name string, args json.RawMessage) (string, bool)) *[]map[string]any {
 	var calls []map[string]any
 	var tools []mcp.Tool
-	for _, name := range []string{ToolTabs, ToolOpen, ToolHome, scenraview.ToolView, scenraview.ToolLayout, scenraview.ToolImage} {
+	for _, name := range []string{ToolTabs, ToolOpen, ToolHome, scenraview.ToolView, scenraview.ToolLayout, scenraview.ToolImage, scenraview.ToolWrite, scenraview.ToolEdit} {
 		tools = append(tools, mcp.Tool{Name: name, InputSchema: map[string]any{"type": "object"}})
 	}
 	srv, err := mcp.Listen(mcp.Options{Name: "fake", Tools: tools, Call: func(ctx context.Context, name string, args json.RawMessage) (string, bool) {
@@ -56,9 +56,12 @@ func app(t *testing.T, call func(ctx context.Context, name string, args json.Raw
 }
 
 // runCLI runs the command line with args and returns its exit code and what it wrote.
-func runCLI(args ...string) (int, string, string) {
+func runCLI(args ...string) (int, string, string) { return feedCLI("", args...) }
+
+// feedCLI is runCLI reading in on standard input.
+func feedCLI(in string, args ...string) (int, string, string) {
 	var out, errOut bytes.Buffer
-	code := Run(args, &out, &errOut)
+	code := Run(args, strings.NewReader(in), &out, &errOut)
 	return code, out.String(), errOut.String()
 }
 
@@ -379,5 +382,56 @@ func TestHandOff(t *testing.T) {
 	}
 	if !handOff([]string{dir, "-x"}, "darwin", id, false, 4242, bundle) || len(opened) != 1 || strings.Join(opened[0], " ") != "-b "+id+" "+dir {
 		t.Fatalf("handed off with %v", opened)
+	}
+}
+
+func TestWriteAndEdit(t *testing.T) {
+	sessionsIn(t)
+	wd, _ := os.Getwd()
+	calls := app(t, func(_ context.Context, name string, args json.RawMessage) (string, bool) {
+		var a struct{ Path, Action string }
+		json.Unmarshal(args, &a)
+		switch {
+		case name == scenraview.ToolEdit:
+			return "Scenra saved home.scenra.", false
+		case strings.Contains(a.Path, "unsaved"):
+			return "error: home.scenra has changes the user has not saved", true
+		}
+		return "Scenra wrote " + a.Path + ".\nNo problems found.\n", false
+	})
+	last := func() map[string]any { return (*calls)[len(*calls)-1] }
+	// A file goes whole to the app, with its path from the working directory when its folder is there.
+	if code, out, _ := feedCLI("design\n", "write", "new.scenra"); code != ExitOK || out != "Scenra wrote "+filepath.Join(wd, "new.scenra")+".\nNo problems found.\n" {
+		t.Fatalf("write = %d %q", code, out)
+	}
+	if c := last(); c["tool"] != scenraview.ToolWrite || c["content"] != "design\n" || c["force"] != nil || c["cwd"] != wd {
+		t.Fatalf("write called with %v", c)
+	}
+	// Else, or when the flags name the tab, the path is the project's.
+	feedCLI("design\n", "write", "views/new.scenra")
+	if c := last(); c["path"] != "views/new.scenra" {
+		t.Fatalf("write of a folder not here called with %v", c)
+	}
+	feedCLI("design\n", "write", "new.scenra", "--tab", "1a2b3c4d", "--force")
+	if c := last(); c["path"] != "new.scenra" || c["tab"] != "1a2b3c4d" || c["force"] != true {
+		t.Fatalf("write --tab --force called with %v", c)
+	}
+	// An empty file is written too, as content.
+	feedCLI("", "write", "empty.scenra")
+	if c := last(); c["content"] != "" {
+		t.Fatalf("write of nothing called with %v", c)
+	}
+	if code, _, errOut := feedCLI("design\n", "write", "unsaved.scenra"); code != ExitFailed || errOut != "error: home.scenra has changes the user has not saved\n" {
+		t.Fatalf("a refused write = %d %q", code, errOut)
+	}
+	for _, action := range []string{scenraview.EditSave, scenraview.EditUndo, scenraview.EditRedo} {
+		if code, out, _ := runCLI(action); code != ExitOK || out != "Scenra saved home.scenra.\n" || last()["action"] != action {
+			t.Fatalf("%s = %d %q, called with %v", action, code, out, last())
+		}
+	}
+	for _, args := range [][]string{{"write"}, {"save", "x"}, {"redo", "x"}} {
+		if code, _, _ := runCLI(args...); code != ExitUsage {
+			t.Fatalf("%v = %d", args, code)
+		}
 	}
 }
