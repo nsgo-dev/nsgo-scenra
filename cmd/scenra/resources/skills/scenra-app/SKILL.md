@@ -11,6 +11,8 @@ The Scenra app opens each folder in a tab of its own, beside a home page of the 
 
 Give every tool of the `scenra` MCP server `tab`, the ID your instructions give, such as `tab="1f3a9c02"`. Other tabs show other folders, so a call naming none, or another's, fails rather than telling of a folder you are not working in; when one fails because the tab is gone, the user closed it: say so instead of guessing another.
 
+The `scenra` command, when your shell has it, acts on the same tab given `--tab` and its ID; the scenra skill says what it does. Use it to show the user a design you made, not to write files.
+
 ## Working on files
 
 1. Before you change files, call `get_view`. It names the open folder, and the folder holding its Scenra files when that is its `design/` folder, as a repository with no Scenra files of its own keeps them there; you still work in the open folder, so write files where it names. It names the file the user is looking at and what they selected, lists the notes on elements and the problems of the folder's files. Work on what is selected when a request may be about it, such as "make this bigger". Once you have read the notes, pass `notes="open"` for only those of the open file and the components it uses, or `notes="none"`; the problems show in full either way.

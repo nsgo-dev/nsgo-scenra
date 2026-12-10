@@ -29,6 +29,15 @@ When a design or flow is about code at hand, read the code first and draw what i
 
 When asked to build designs in an NSGo app, read [references/nsgo.md](references/nsgo.md) for the components each one becomes.
 
+## The scenra command
+
+When `command -v scenra` finds the Scenra app's command line, use it beside your file tools; `scenra help <command>` tells a command's flags.
+
+- `scenra check <file or folder>...` reports the problems the editor would, except layout, without the app; run it after writing files when no editor reports them.
+- While the app has the folder open, `scenra view` tells what the user sees and selected and the problems, layout included; `scenra layout <file>` and `scenra image <file>` give the real frames and a PNG, as the scenra-app skill's tools do.
+- `scenra show <file> --design <id>` and `scenra select <file> --element <path>` show the user what you made, without bringing the window to the front; only `scenra open <path>` does.
+- `scenra write <file> < source` has the app write a file, which then shows at once, a new one opened; it refuses while the user has unsaved changes there or an agent of the app works, so write with your own tools when it refuses, and always when you are that agent.
+
 ## Format
 
 A file's first line says what it holds: `design`, with `device=` phone (390 by 800 points, the default), tablet (820 by 1080) or desktop (1200 by 760), and optional `width=` and `height=` in points, 100 to 4000, which replace the device's size where the screen needs another, such as `design device=desktop width=1440 height=900` or a long page; `component`, a piece designs share, with `width=`, `width=fill`, `height=`, `device=` and `backdrop=` as Components says, or `flow`, with `direction=down` (the default) to lay it out top to bottom or `direction=right` left to right. Any of these lines may take `name="…"`, the name the editor shows, such as `design name="Sign in" device=phone`; the first line's names the file in place of its file name. Give one when a readable title in the user's language says more than the file name, which stays short and in English. Where the project keeps catalogs, give the line `key=` instead, naming the message that holds the name, group and all, in each language, such as `component key=backButton` with `backButton: Navigation/Back button` in `locales/en.yaml` and `backButton: 导航/返回按钮` in `locales/zh-Hans.yaml`; the editor shows it in its own language as it shows texts, else the line's `name=`.

@@ -76,6 +76,20 @@ On macOS, `.scenra` files open with the app from the Finder; on Windows and Linu
 
 The [`flowfile` package comment](flowfile/) describes the file format.
 
+## Command line
+
+`scenra` drives the running Scenra from a terminal, a script or a coding agent, starting it when it is not running; what it changes shows in the window at once. The Windows and Linux installers put it on the PATH; on macOS, choose **Install Command Line Tool…** in the Scenra menu, which links `~/.local/bin/scenra` to the app.
+
+```sh
+scenra open ~/projects/shop                      # open a folder and bring the window to the front
+scenra show home.scenra --design sign-in         # show a design without taking the focus
+scenra view                                      # what the tab shows, its selection and problems
+scenra write home.scenra < draft.scenra          # have the app write a file, refused over unsaved changes
+scenra check designs/                            # report problems without the app
+```
+
+`scenra help` lists every command. Only `open` brings the window forward, and any program you run can use the command, as it can edit your files.
+
 ## Usage statistics
 
 Release builds send anonymous usage statistics to Umami: how often and how long the app is used, under a random install ID. No chart, message or file path is sent. Turn them off under **Settings** → **Statistics**. Builds of `nsgo dev` and tests send nothing.

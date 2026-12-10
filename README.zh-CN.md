@@ -76,6 +76,20 @@ go tool nsgo build cmd/scenra   # build macOS, Windows and Linux into cmd/scenra
 
 文件格式见 [`flowfile` 包注释](flowfile/)。
 
+## 命令行
+
+`scenra` 让终端、脚本或编程 agent 操作正在运行的 Scenra，没在运行时会先启动它；它做的改动立刻显示在窗口中。Windows 和 Linux 的安装程序会把它加入 PATH；在 macOS 上，选择 Scenra 菜单中的**安装命令行工具…**，会把 `~/.local/bin/scenra` 链接到本应用。
+
+```sh
+scenra open ~/projects/shop                      # 打开文件夹，并把窗口带到前面
+scenra show home.scenra --design sign-in         # 显示一个设计，不抢焦点
+scenra view                                      # 标签页显示的内容、选中项和问题
+scenra write home.scenra < draft.scenra          # 由应用写入文件，有未保存的修改时拒绝
+scenra check designs/                            # 不用应用，直接报告问题
+```
+
+`scenra help` 列出所有命令。只有 `open` 会把窗口带到前面；你运行的任何程序都能使用这个命令，就像它们能修改你的文件一样。
+
 ## 使用统计
 
 正式构建会向 Umami 发送匿名使用统计：应用的使用次数和时长，附带一个随机的安装 ID。不会发送流程图、消息或文件路径。可在**设置** → **统计**中关闭。`nsgo dev` 的构建和测试不发送任何统计。

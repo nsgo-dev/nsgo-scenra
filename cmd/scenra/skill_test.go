@@ -93,6 +93,20 @@ func TestTheSkillTeachesKiln(t *testing.T) {
 	}
 }
 
+// The format's skill teaches the app's command line wherever the shell has it, and the app's skill how to name its tab.
+func TestTheSkillsTeachTheCommandLine(t *testing.T) {
+	format, _ := os.ReadFile("resources/skills/scenra/SKILL.md")
+	for _, w := range []string{"`command -v scenra`", "`scenra check", "`scenra view`", "`scenra layout", "`scenra image", "`scenra show", "`scenra select", "`scenra open", "`scenra write"} {
+		if !strings.Contains(string(format), w) {
+			t.Errorf("the skill does not mention %s", w)
+		}
+	}
+	app, _ := os.ReadFile("resources/skills/scenra-app/SKILL.md")
+	if !strings.Contains(string(app), "`--tab`") {
+		t.Error("the app's skill does not name the command's tab")
+	}
+}
+
 // The skills' references ship beside them, so each one links must be
 // there.
 func TestTheSkillLinksItsReferences(t *testing.T) {
