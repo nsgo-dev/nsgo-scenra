@@ -214,6 +214,7 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 		cx.Post(flash)
 	})
 	sel := selection{
+		live:     true,
 		bare:     e.OutlinesHidden,
 		selected: func() string { return e.cur().element.Get() },
 		choose: func(path string) {
@@ -405,6 +406,7 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 			still.bare = sel.bare
 			still.wireframe = sel.wireframe
 			still.zoom = sel.zoom
+			still.live = sel.live
 			still.locale = sel.locale
 			still.appearance = sel.appearance
 			screens = []core.Node{withVariants(cx, s, 0, framed(0, screenView(cx, s, 0, sel)), still)}

@@ -613,7 +613,7 @@ func layerLabel(f flowfile.File, pics assets, lang, key string, tr locales.Messa
 		if el.Text != "" {
 			return el.Text
 		}
-	case "image":
+	case "image", "video":
 		if el.Text != "" {
 			return el.Text
 		}
@@ -708,6 +708,8 @@ func layerIcon(f flowfile.File, key string, colors ui.Colors) (func() *core.SVG,
 		return lucide.Shapes, colors.Muted
 	case "image":
 		return lucide.Image, colors.Muted
+	case "video":
+		return lucide.Video, colors.Muted
 	case "svg":
 		return lucide.PenTool, colors.Muted
 	case "use":

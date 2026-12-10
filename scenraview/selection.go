@@ -281,7 +281,7 @@ func problems(files []fileView, parts components, pics assets, shared designs, k
 		}
 		return out
 	})
-	section("Pictures that images cannot show:", func(f fileView) []string {
+	section("Pictures and clips that images and videos cannot show:", func(f fileView) []string {
 		var out []string
 		for _, s := range f.file.Screens {
 			for _, p := range imageProblems(s.UI, pics) {
@@ -389,9 +389,7 @@ func notedFiles(files []fileView, shown *fileView, parts components, notes strin
 	return func(f fileView) bool { return slices.Contains(paths, f.path) }
 }
 
-// imageProblems are what is wrong with the pictures the images of els,
-// and the uses changing theirs, name in the folder: those outside the
-// assets folder or of a kind it does not show, and those missing.
+// imageProblems are what is wrong with the pictures and clips the images and videos of els, and the uses changing theirs, name in the folder: those outside the assets folder or of a kind it does not show, and those missing.
 func imageProblems(els []flowfile.Element, pics assets) []string {
 	var out []string
 	for _, src := range flowfile.Images(els) {
@@ -402,6 +400,16 @@ func imageProblems(els []flowfile.Element, pics assets) []string {
 			out = append(out, fmt.Sprintf("src %q: put the picture in %s/, as a file ending in %s, and name it there", src, flowfile.AssetsDir, strings.Join(flowfile.AssetExts, ", ")))
 		case pics[p].data == nil:
 			out = append(out, fmt.Sprintf("src %q: there is no %s", src, p))
+		}
+	}
+	for _, src := range flowfile.Videos(els) {
+		p, ok := flowfile.AssetPath(src)
+		_, there := pics[p]
+		switch {
+		case !ok || !flowfile.IsVideo(p):
+			out = append(out, fmt.Sprintf("video src %q: put the clip in %s/, as a file ending in %s, and name it there", src, flowfile.AssetsDir, strings.Join(flowfile.VideoExts, ", ")))
+		case !there:
+			out = append(out, fmt.Sprintf("video src %q: there is no %s", src, p))
 		}
 	}
 	return out

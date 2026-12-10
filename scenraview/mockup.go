@@ -37,6 +37,8 @@ type selection struct {
 	// wireframe draws designs as outlines without fills, shadows, glass
 	// or images, with hairline strokes scaled by zoom when set.
 	wireframe bool
+	// live says the drawing is the editor's canvas, where videos play; every other drawing is still and shows their posters, as a native player is not captured offscreen.
+	live bool
 	// loads, when set, counts the images drawn that have not loaded yet, which a capture waits for.
 	loads  *imageLoads
 	isView bool
@@ -727,49 +729,8 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireBoxStyle(cx)),
 			Children: []core.Node{core.Icon{SVG: icon(), Class: "size-8 text-muted-foreground"}}}
 	}
-	// children draws what the element draws inside it, unless it cannot.
-	children := func() ([]core.Node, bool) {
-		els, in, under, ok := sel.inside(el, path, sel.parts)
-		inner := sel
-		inner.scope, inner.holder = in, key
-		return elements(cx, els, under, inner), ok
-	}
-	switch el.Kind {
-	case "box":
-		kids, _ := children()
-		boxSel := sel
-		if el.Attr("outlet") != "" {
-			boxSel.tone = wireView
-		}
-		boxStyle := glass
-		boxStyle.Mask = mask.Mask
-		return core.View{Class: class, Style: boxStyle, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, boxSel.wireBoxStyle(cx)), Selected: selected,
-			Children: kids}
-	case "slot":
-		kids, _ := children()
-		if len(kids) == 0 && sel.slots == nil {
-			// The component's own file shows where its empty slots are.
-			kids = []core.Node{core.Icon{SVG: lucide.SquareDashed(), Class: "size-5 text-muted-foreground"}}
-			class = "min-h-10 items-center justify-center rounded-lg border border-dashed border-border " + class
-		}
-		return core.View{Class: class, Style: glass, Label: el.Text, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireBoxStyle(cx)), Selected: selected,
-			Children: kids}
-	case "text":
-		if key := el.Attr("key"); key != "" {
-			return core.Text{ContentFunc: func() string { return sel.assets.say(sel.lang(cx), key, el.Text) }, Class: class,
-				OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
-		}
-		return core.Text{Content: el.Text, Class: class, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
-	case "icon":
-		return core.Icon{SVG: iconNamed(el.Text)(), Class: class, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
-	case "image":
-		if sel.wireframe {
-			return sel.wireImage(cx, class, el.Text, testID, press, layout, hide)
-		}
-		src := el.Attr("src")
-		if src == "" {
-			return placeholder(lucide.Image)
-		}
+	// picture draws the picture src names, as an image does, or a placeholder when the folder lacks it.
+	picture := func(src string) core.Node {
 		source := core.Src(src)
 		var imgW, imgH int
 		if p, ok := flowfile.AssetPath(src); ok {
@@ -814,6 +775,77 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 		}
 		return core.Image{Source: source, ResizeMode: core.Cover, Sampling: imageSampling(el), Style: mask, Class: "h-40 overflow-hidden " + class, Label: el.Text,
 			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide, OnLoadEnd: sel.loads.add()}
+	}
+	// children draws what the element draws inside it, unless it cannot.
+	children := func() ([]core.Node, bool) {
+		els, in, under, ok := sel.inside(el, path, sel.parts)
+		inner := sel
+		inner.scope, inner.holder = in, key
+		return elements(cx, els, under, inner), ok
+	}
+	switch el.Kind {
+	case "box":
+		kids, _ := children()
+		boxSel := sel
+		if el.Attr("outlet") != "" {
+			boxSel.tone = wireView
+		}
+		boxStyle := glass
+		boxStyle.Mask = mask.Mask
+		return core.View{Class: class, Style: boxStyle, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, boxSel.wireBoxStyle(cx)), Selected: selected,
+			Children: kids}
+	case "slot":
+		kids, _ := children()
+		if len(kids) == 0 && sel.slots == nil {
+			// The component's own file shows where its empty slots are.
+			kids = []core.Node{core.Icon{SVG: lucide.SquareDashed(), Class: "size-5 text-muted-foreground"}}
+			class = "min-h-10 items-center justify-center rounded-lg border border-dashed border-border " + class
+		}
+		return core.View{Class: class, Style: glass, Label: el.Text, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireBoxStyle(cx)), Selected: selected,
+			Children: kids}
+	case "text":
+		if key := el.Attr("key"); key != "" {
+			return core.Text{ContentFunc: func() string { return sel.assets.say(sel.lang(cx), key, el.Text) }, Class: class,
+				OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
+		}
+		return core.Text{Content: el.Text, Class: class, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
+	case "icon":
+		return core.Icon{SVG: iconNamed(el.Text)(), Class: class, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
+	case "image":
+		if sel.wireframe {
+			return sel.wireImage(cx, class, el.Text, testID, press, layout, hide)
+		}
+		src := el.Attr("src")
+		if src == "" {
+			return placeholder(lucide.Image)
+		}
+		return picture(src)
+	case "video":
+		if sel.wireframe {
+			return sel.wireImage(cx, class, el.Text, testID, press, layout, hide)
+		}
+		src := el.Attr("src")
+		if src == "" {
+			return placeholder(lucide.Video)
+		}
+		p, ok := flowfile.AssetPath(src)
+		clip, there := sel.assets[p]
+		there = there && ok && flowfile.IsVideo(p)
+		if sel.live && !there {
+			return placeholder(lucide.VideoOff)
+		}
+		// The player opens the clip from its file rather than its bytes, so only a live canvas showing a project on the local disk plays it.
+		if sel.live && clip.file != "" {
+			return core.Video{Source: clip.file, Muted: true, Repeat: true, ResizeMode: core.Cover, Class: "h-40 overflow-hidden " + class, Label: el.Text,
+				OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide}
+		}
+		if poster := el.Attr("poster"); poster != "" {
+			return picture(poster)
+		}
+		if !there {
+			return placeholder(lucide.VideoOff)
+		}
+		return placeholder(lucide.Video)
 	case "svg":
 		doc, err := core.ParseSVG([]byte(el.Text))
 		if err != nil {
