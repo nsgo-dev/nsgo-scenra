@@ -43,6 +43,8 @@ var LaunchApp = func(focus bool) error {
 		exe = strings.TrimSuffix(exe, filepath.Ext(exe)) + ".exe"
 	}
 	cmd := exec.Command(exe)
+	// The app outlives the command, so it should not hold the command's working directory, which Windows then refuses to delete.
+	cmd.Dir = filepath.Dir(exe)
 	detach(cmd)
 	if err := cmd.Start(); err != nil {
 		return err

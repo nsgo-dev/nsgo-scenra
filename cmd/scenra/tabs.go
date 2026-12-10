@@ -178,7 +178,7 @@ func (t *tabs) showFolder(dir string, last bool) *tab {
 // folderTab is showFolder telling why the folder did not open rather than the user.
 func (t *tabs) folderTab(dir string, last bool) (*tab, error) {
 	if abs, err := filepath.Abs(dir); err == nil {
-		dir = abs
+		dir = t.named(abs)
 	}
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		if err == nil {
@@ -236,7 +236,7 @@ func (t *tabs) openPath(path string) error {
 // showPath is openPath, returning the tab shown.
 func (t *tabs) showPath(path string) (*tab, error) {
 	if abs, err := filepath.Abs(path); err == nil {
-		path = abs
+		path = t.named(abs)
 	}
 	info, err := os.Stat(path)
 	if err != nil {
@@ -257,6 +257,25 @@ func (t *tabs) showPath(path string) (*tab, error) {
 		return nil, err
 	}
 	return tb, tb.e.OpenPath(path)
+}
+
+// named is the absolute path as the open tab whose folder holds it names it, the deepest such folder winning, or else path: a folder has several names, such as a link to it or /tmp and /private/tmp on macOS, and a tab knows it by the one it was opened by, so another name would open a second tab of the same files.
+func (t *tabs) named(path string) string {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return path
+	}
+	named, depth := path, -1
+	for _, tb := range t.open.GetUntracked() {
+		dir, err := filepath.EvalSymlinks(tb.folder)
+		if err != nil || len(dir) <= depth {
+			continue
+		}
+		if rel, err := filepath.Rel(dir, real); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			named, depth = filepath.Join(tb.folder, rel), len(dir)
+		}
+	}
+	return named
 }
 
 // pick asks for a folder and shows its tab.

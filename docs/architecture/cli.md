@@ -25,5 +25,5 @@
 ## Words and results
 
 - Its words are English only, like the tools' descriptions, as it runs before NSGo knows the user's language.
-- Exit codes tell callers apart: 0 done, 1 refused or problems found, 2 misused, 3 Scenra not running, 4 timed out. `--json` writes what a script reads.
+- Exit codes tell callers apart: 0 done, 1 refused or problems found, 2 misused, 3 Scenra not running and not started, 4 timed out. `--json` writes what a script reads.
 - `check` needs no app: it reports what the server would through `scenraview.Checked`, without layout.

@@ -122,6 +122,17 @@ func TestTheCommandLineOpensFolders(t *testing.T) {
 	if code, _, _ := runCLI(app, "open", a, "--no-focus"); code != cli.ExitOK || len(shown.open.GetUntracked()) != 2 || shown.shown.GetUntracked().folder != a {
 		t.Fatal("open of a folder open made another tab")
 	}
+	// Another name of a folder open, or of a file in it, shows its tab too.
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(a, link); err == nil {
+		if code, out, errOut := runCLI(app, "open", "--no-focus", link); code != cli.ExitOK || len(shown.open.GetUntracked()) != 2 || !strings.Contains(out, a) {
+			t.Fatalf("open of a link to a folder open = %d %q %q", code, out, errOut)
+		}
+		runCLI(app, "open", "--no-focus", b)
+		if code, out, errOut := runCLI(app, "open", "--no-focus", filepath.Join(link, "home.scenra")); code != cli.ExitOK || len(shown.open.GetUntracked()) != 2 || shown.shown.GetUntracked().folder != a {
+			t.Fatalf("open of a file through a link = %d %q %q", code, out, errOut)
+		}
+	}
 	// What does not open says why, with no toast.
 	other := filepath.Join(a, "notes.txt")
 	os.WriteFile(other, []byte("x"), 0o644)
