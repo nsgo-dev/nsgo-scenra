@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -28,6 +29,9 @@ var (
 	errTranslocated = errors.New("the app runs from a temporary copy")
 )
 
+// installing serializes installs, as a second choice of the menu item while the first runs would take its temporary link's name.
+var installing sync.Mutex
+
 // commandDir is the folder in home the command is linked into: the one the XDG base directories give user executables, which needs no administrator, unlike /usr/local/bin.
 func commandDir(home string) string { return filepath.Join(home, ".local", "bin") }
 
@@ -36,6 +40,8 @@ func installCommand(home, exe string) (string, error) {
 	if strings.Contains(exe, "/AppTranslocation/") {
 		return "", errTranslocated
 	}
+	installing.Lock()
+	defer installing.Unlock()
 	dir := commandDir(home)
 	link := filepath.Join(dir, commandName)
 	if err := os.MkdirAll(dir, 0o755); err != nil {

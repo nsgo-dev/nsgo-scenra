@@ -36,7 +36,7 @@ When `command -v scenra` finds the Scenra app's command line, use it beside your
 - `scenra check <file or folder>...` reports the problems the editor would, except layout, without the app; run it after writing files when no editor reports them.
 - While the app has the folder open, `scenra view` tells what the user sees and selected and the problems, layout included; `scenra layout <file>` and `scenra image <file>` give the real frames and a PNG, as the scenra-app skill's tools do.
 - `scenra show <file> --design <id>` and `scenra select <file> --element <path>` show the user what you made, without bringing the window to the front; only `scenra open <path>` does.
-- `scenra write <file> < source` has the app write a file, which then shows at once, a new one opened; it refuses while the user has unsaved changes there or an agent of the app works, so write with your own tools when it refuses, and always when you are that agent.
+- `scenra write <file> < source` has the app write a file, which then shows at once, a new one opened. It refuses while the user has unsaved changes there, which the editor keeps over anything written to the file until they save, so ask them to save, or pass `--force` once they agree to have their changes saved first; it refuses too while an agent of the app works, so wait for it. When you are that agent, write with your own tools instead.
 
 ## Format
 

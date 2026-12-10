@@ -120,3 +120,23 @@ func TestTheMenuInstallsTheCommandLine(t *testing.T) {
 		}
 	}
 }
+
+// TestInstallCommandTwiceAtOnce installs from two choices of the menu item at once, which share the temporary link's name, and both succeed.
+func TestInstallCommandTwiceAtOnce(t *testing.T) {
+	exe := bundleExe(t, t.TempDir())
+	for range 20 {
+		home := t.TempDir()
+		errs := make(chan error, 8)
+		for range cap(errs) {
+			go func() {
+				_, err := installCommand(home, exe)
+				errs <- err
+			}()
+		}
+		for range cap(errs) {
+			if err := <-errs; err != nil {
+				t.Fatalf("installing at once: %v", err)
+			}
+		}
+	}
+}
