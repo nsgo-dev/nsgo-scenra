@@ -258,7 +258,7 @@ func (c *run) call(name string, args map[string]any) (string, int) {
 			return "", c.failed(ExitTimeout, "scenra: Scenra did not answer within "+c.timeout.String())
 		case err != nil:
 			// Another app may have the process's ID now, or the app is closing.
-			last = err
+			last = fmt.Errorf("Scenra is not running, or did not answer: %w", err)
 		case refused:
 			return "", c.failed(ExitFailed, text)
 		default:

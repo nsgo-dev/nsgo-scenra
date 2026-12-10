@@ -101,8 +101,8 @@ func TestNoAppIsUnreachable(t *testing.T) {
 	os.WriteFile(gone, []byte(`{"pid":2147483646,"url":"http://127.0.0.1:1/mcp","token":"x"}`), 0o600)
 	quiet := filepath.Join(dir, "quiet.json")
 	os.WriteFile(quiet, []byte(`{"pid":`+strconv.Itoa(os.Getpid())+`,"url":"http://127.0.0.1:1/mcp","token":"x"}`), 0o600)
-	if code, _, _ := runCLI("tabs", "--json"); code != ExitUnreachable {
-		t.Fatalf("tabs of no app answering = %d", code)
+	if code, out, _ := runCLI("tabs", "--json"); code != ExitUnreachable || !strings.Contains(out, "Scenra is not running, or did not answer") {
+		t.Fatalf("tabs of no app answering = %d %q", code, out)
 	}
 	if _, err := os.Stat(gone); !os.IsNotExist(err) {
 		t.Fatal("the session of a process gone stays")
