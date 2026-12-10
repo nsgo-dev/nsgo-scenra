@@ -56,7 +56,7 @@ func TestProjectFilesReadWhatAStillOfTheFileReads(t *testing.T) {
 		t.Errorf("parts %v, from the folder %v", parts, diskParts)
 	}
 	if !maps.EqualFunc(pics, diskPics, func(a, b asset) bool {
-		return string(a.data) == string(b.data) && maps.Equal(a.msgs, b.msgs) && a.err == b.err && len(a.lent) == len(b.lent)
+		return string(a.bytes()) == string(b.bytes()) && maps.Equal(a.msgs, b.msgs) && a.err == b.err && len(a.lent) == len(b.lent)
 	}) {
 		t.Errorf("pics %v, from the folder %v", pics, diskPics)
 	}

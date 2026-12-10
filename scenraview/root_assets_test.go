@@ -32,10 +32,10 @@ func TestDesignProjectInheritsRootAssetsWithLocalPrecedence(t *testing.T) {
 	// design/ inherits repo/assets/ with design/assets/ taking precedence,
 	// without escaping repo/.
 	_, _, pics, cache, _, _ := tree{bound: repo}.scan(design, nil)
-	if got := string(pics["assets/shared/hud/plate.png"].data); got != "root-plate" {
+	if got := string(pics["assets/shared/hud/plate.png"].bytes()); got != "root-plate" {
 		t.Fatalf("inherited plate = %q, want %q", got, "root-plate")
 	}
-	if got := string(pics["assets/icon.png"].data); got != "local-icon" {
+	if got := string(pics["assets/icon.png"].bytes()); got != "local-icon" {
 		t.Fatalf("overridden icon = %q, want %q", got, "local-icon")
 	}
 	if _, ok := pics["assets/outside.png"]; ok {
@@ -50,19 +50,19 @@ func TestDesignProjectInheritsRootAssetsWithLocalPrecedence(t *testing.T) {
 	if _, ok := bounded["assets/shared/hud/plate.png"]; ok {
 		t.Fatal("bounded scan of design/ escaped into repo/assets/")
 	}
-	if got := string(bounded["assets/icon.png"].data); got != "local-icon" {
+	if got := string(bounded["assets/icon.png"].bytes()); got != "local-icon" {
 		t.Fatalf("bounded local icon = %q, want %q", got, "local-icon")
 	}
 
 	// Nested platform project under design/ inherits both design/assets/ and repo/assets/.
 	_, _, mobilePics, _, _, _ := tree{bound: repo}.scan(mobile, nil)
-	if got := string(mobilePics["assets/shared/hud/plate.png"].data); got != "root-plate" {
+	if got := string(mobilePics["assets/shared/hud/plate.png"].bytes()); got != "root-plate" {
 		t.Fatalf("mobile inherited plate = %q, want %q", got, "root-plate")
 	}
-	if got := string(mobilePics["assets/icon.png"].data); got != "local-icon" {
+	if got := string(mobilePics["assets/icon.png"].bytes()); got != "local-icon" {
 		t.Fatalf("mobile inherited local icon = %q, want %q", got, "local-icon")
 	}
-	if got := string(mobilePics["assets/badge.png"].data); got != "mobile-badge" {
+	if got := string(mobilePics["assets/badge.png"].bytes()); got != "mobile-badge" {
 		t.Fatalf("mobile own badge = %q, want %q", got, "mobile-badge")
 	}
 
@@ -76,10 +76,10 @@ func TestDesignProjectInheritsRootAssetsWithLocalPrecedence(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, pics2, cache, _, _ := tree{bound: repo}.scan(design, cache)
-	if got := string(pics2["assets/shared/hud/plate.png"].data); got != "root-plate-v2" {
+	if got := string(pics2["assets/shared/hud/plate.png"].bytes()); got != "root-plate-v2" {
 		t.Fatalf("rescanned plate = %q, want %q", got, "root-plate-v2")
 	}
-	if got := string(pics2["assets/shared/hud/new.png"].data); got != "new-asset" {
+	if got := string(pics2["assets/shared/hud/new.png"].bytes()); got != "new-asset" {
 		t.Fatalf("rescanned added asset = %q, want %q", got, "new-asset")
 	}
 	if sameAssets(pics, pics2) {
@@ -106,10 +106,10 @@ func TestDesignNestedPlatformOnlyInheritsRootAssets(t *testing.T) {
 	})
 	mobile := filepath.Join(repo, "design", "mobile")
 	_, _, pics, _, _, _ := tree{bound: repo}.scan(mobile, nil)
-	if got := string(pics["assets/plate.png"].data); got != "root-plate" {
+	if got := string(pics["assets/plate.png"].bytes()); got != "root-plate" {
 		t.Fatalf("plate = %q, want %q", got, "root-plate")
 	}
-	if got := string(pics["assets/icon.png"].data); got != "design-icon" {
+	if got := string(pics["assets/icon.png"].bytes()); got != "design-icon" {
 		t.Fatalf("icon = %q, want %q", got, "design-icon")
 	}
 	for _, path := range []string{mobile, filepath.Join(mobile, "hud.scenra")} {
@@ -160,7 +160,7 @@ func TestCheckAndServerResolveInheritedRootAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.WaitUntil(5*time.Second, func() bool {
-		return string(e.assets.GetUntracked()["assets/shared/hud/plate.png"].data) == "root-plate"
+		return string(e.assets.GetUntracked()["assets/shared/hud/plate.png"].bytes()) == "root-plate"
 	})
 	if got := e.viewOf(); strings.Contains(got, "there is no") || strings.Contains(got, "assets/shared/hud/plate.png") {
 		t.Fatalf("server view reported asset problem:\n%s", got)
@@ -222,7 +222,7 @@ func TestProjectFilesAndStillInheritRootAssets(t *testing.T) {
 	_, _, givenPics, _, _, _ := tree{files: given}.scan("design", nil)
 	_, _, diskPics, _, _, _ := scan(filepath.Join(repo, "design"), nil)
 	if !maps.EqualFunc(givenPics, diskPics, func(a, b asset) bool {
-		return string(a.data) == string(b.data)
+		return string(a.bytes()) == string(b.bytes())
 	}) {
 		t.Fatalf("given pics %v != disk pics %v", givenPics, diskPics)
 	}

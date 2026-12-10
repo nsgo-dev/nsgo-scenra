@@ -41,7 +41,7 @@ func TestNestedProjectsDrawWhatTheyLackFromTheirParent(t *testing.T) {
 	if msgs := pics.messages("en"); msgs["own"] != "Own" || msgs["hi"] != "Hello" {
 		t.Fatalf("messages %v", msgs)
 	}
-	if string(pics["assets/logo.png"].data) != "logo" {
+	if string(pics["assets/logo.png"].bytes()) != "logo" {
 		t.Fatalf("pics %v", pics)
 	}
 	for _, path := range []string{dir, mobile, filepath.Join(mobile, "x.scenra")} {

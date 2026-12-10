@@ -100,7 +100,7 @@ const variantGap = 32
 // show them: nothing selects or plays.
 func stillSelection(cx *core.Scope, screens []flowfile.Screen, parts components, pics assets) selection {
 	play := newPlayer(cx, func() string { return "" })
-	sel := selection{selected: func() string { return "" }, frames: map[string]frame{}, laidOut: core.NewSignal(cx, 0), play: play,
+	sel := selection{selected: func() string { return "" }, frames: map[string]frame{}, play: play,
 		parts: parts, assets: pics, choose: func(string) {}, tap: func(flowfile.Tap, int, string) {}}
 	play.scan(screens, parts, sel.top)
 	return sel
@@ -263,8 +263,12 @@ func showcaseBoard(cx *core.Scope, files func() []entry, parts func() components
 		return i18n.Language(cx)
 	}
 	entries := core.NewMemoFunc(cx, func() []entry { return componentEntries(localized(files(), pics(), lang())) }, slices.Equal[[]entry])
-	look := core.NewMemoFunc(cx, func() lookOf { return lookOf{parts: parts(), assets: pics()} },
-		func(a, b lookOf) bool { return sameComponents(a.parts, b.parts) && sameAssets(a.assets, b.assets) })
+	look := core.NewMemoFunc(cx, func() lookOf {
+		p, a := parts(), pics()
+		return lookOf{parts: p, assets: a, deps: lookDeps{assets: collectPartsAssets(p)}}
+	}, func(a, b lookOf) bool {
+		return sameComponents(a.parts, b.parts) && sameAssetsFor(a.assets, b.assets, a.deps.assets)
+	})
 	// measured are the sizes the components laid out at, by index.
 	measured := core.NewSignalFunc(cx, []core.Size(nil), slices.Equal[[]core.Size])
 	// layout is where each component is in the plane, the size it laid

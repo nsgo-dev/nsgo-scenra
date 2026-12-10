@@ -28,9 +28,15 @@ type selection struct {
 	// use its component's file, on a double press, and says it did.
 	enter func(key string) bool
 	// report, when set, hears where each element was laid out, and
-	// unseen says nothing drawn is seen, so tests find none of it.
+	// unseen says nothing drawn is seen, so tests find none of it and
+	// images lay out as plain boxes without decoding pixels.
 	report func(key string, f frame)
 	unseen bool
+	// still decodes only the first frame of animated GIFs (for static
+	// thumbnails such as Home covers), and maxPixels caps ImageIO's
+	// decoded raster size when positive.
+	still     bool
+	maxPixels int
 	// bare, when set, says whether a component draws without the dashed
 	// line marking its bounds.
 	bare func() bool
@@ -48,10 +54,11 @@ type selection struct {
 	// the plane. A key is the index of the element's design, a slash and
 	// its path, and in a component the key of the use drawing it, a colon
 	// and its path in the component.
-	frames  map[string]frame
-	origins []core.Point
-	laidOut *core.Signal[int]
-	play    *player
+	frames    map[string]frame
+	origins   []core.Point
+	laidOut   *core.Signal[int]
+	onLaidOut func()
+	play      *player
 	// screen is the index of the design drawn.
 	screen int
 	// parts are the components a use draws, and fills what the outlets
@@ -666,11 +673,19 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			stand.at(b)
 			b.Origin = core.Point{}
 		}
-		sel.frames[key] = frame{b, sel.holder}
+		next := frame{b, sel.holder}
+		prev, existed := sel.frames[key]
+		sel.frames[key] = next
 		if sel.report != nil {
-			sel.report(key, frame{b, sel.holder})
+			sel.report(key, next)
 		}
-		sel.laidOut.Update(func(n int) int { return n + 1 })
+		if !existed || prev != next {
+			if sel.onLaidOut != nil {
+				sel.onLaidOut()
+			} else if sel.laidOut != nil {
+				sel.laidOut.Update(func(n int) int { return n + 1 })
+			}
+		}
 	}
 	id, testID := key, "element-"+key
 	if sel.unseen {
@@ -738,8 +753,20 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			if !ok {
 				return placeholder(lucide.ImageOff)
 			}
-			source = core.ImageSource{Data: pic.data}
-			imgW, imgH = imageSize(pic)
+			if sel.still {
+				if frame := pic.stillFrame(); frame != nil {
+					source = core.ImageSource{Pixels: frame}
+					imgW, imgH = frame.Rect.Dx(), frame.Rect.Dy()
+				}
+			}
+			if source.Pixels == nil {
+				data := pic.bytes()
+				if len(data) == 0 {
+					return placeholder(lucide.ImageOff)
+				}
+				source = core.ImageSource{Data: data}
+				imgW, imgH = imageSize(pic)
+			}
 		}
 		if sl, ok := el.ImageSlice(); ok && imgW > 0 && imgH > 0 {
 			scale := el.ImageSliceScale()
@@ -773,7 +800,7 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 				},
 			}
 		}
-		return core.Image{Source: source, ResizeMode: core.Cover, Sampling: imageSampling(el), Style: mask, Class: "h-40 overflow-hidden " + class, Label: el.Text,
+		return core.Image{Source: source, ResizeMode: core.Cover, Sampling: imageSampling(el), MaxPixels: sel.maxPixels, Style: mask, Class: "h-40 overflow-hidden " + class, Label: el.Text,
 			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide, OnLoadEnd: sel.loads.add()}
 	}
 	// children draws what the element draws inside it, unless it cannot.
@@ -814,6 +841,9 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 	case "image":
 		if sel.wireframe {
 			return sel.wireImage(cx, class, el.Text, testID, press, layout, hide)
+		}
+		if sel.unseen {
+			return core.View{Class: "h-40 overflow-hidden " + class, Label: el.Text, OnLayout: layout, StyleFunc: hide}
 		}
 		src := el.Attr("src")
 		if src == "" {

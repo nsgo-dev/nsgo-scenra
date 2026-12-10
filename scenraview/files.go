@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -43,6 +44,13 @@ const diffEvery = 3 * time.Second
 // each time it reads the open folder for its Scenra files.
 const scanEvery = 4
 
+// sameScanCache reports whether two scan caches hold the exact same paths at
+// the exact same file stamps, so watch can skip posting to the UI thread when
+// nothing on disk changed.
+func sameScanCache(a, b map[string]scanned) bool {
+	return maps.EqualFunc(a, b, func(x, y scanned) bool { return x.stamp == y.stamp })
+}
+
 // watch reads the open files again as they change, and the open folder
 // for its Scenra files, off the UI's goroutine, until the editor's scope
 // ends.
@@ -52,11 +60,14 @@ func (e *Editor) watch() {
 	go func() {
 		tick := time.NewTicker(watchEvery)
 		defer tick.Stop()
-		var cache map[string]scanned
-		var diffs changes
+		var prevCache map[string]scanned
+		var prevNested []string
+		var prevTabs []sideTab
+		var diffs, prevDiffs changes
 		var diffed time.Time
 		ticks, last := 0, ""
 		for {
+			forced := false
 			select {
 			case <-done:
 				return
@@ -66,20 +77,21 @@ func (e *Editor) watch() {
 					continue
 				}
 			case <-e.rescan:
+				forced = true
 			}
 			e.mu.Lock()
-			dir, sub := e.scanning, e.sub
+			dir, sub, cache := e.scanning, e.sub, e.scanCache
 			e.mu.Unlock()
 			if dir == "" {
 				continue
 			}
-			var files []entry
-			var parts components
-			var pics assets
-			var docs designs
-			var nested []string
 			root := projectRoot(dir, sub)
-			files, parts, pics, cache, docs, nested = tree{bound: dir}.scan(root, cache)
+			files, parts, pics, nextCache, docs, nested := tree{bound: dir}.scan(root, cache)
+			e.mu.Lock()
+			if e.scanning == dir && e.sub == sub {
+				e.scanCache = nextCache
+			}
+			e.mu.Unlock()
 			tabs := tabsOf(projectDir(dir), projectsIn(projectDir(dir)))
 			first := root != last
 			last = root
@@ -88,6 +100,14 @@ func (e *Editor) watch() {
 			if first || time.Since(diffed) >= diffEvery {
 				diffs, diffed = gitChanges(root), time.Now()
 			}
+			if !first && !forced &&
+				sameScanCache(prevCache, nextCache) &&
+				slices.Equal(nested, prevNested) &&
+				slices.Equal(tabs, prevTabs) &&
+				sameChanges(diffs, prevDiffs) {
+				continue
+			}
+			prevCache, prevNested, prevTabs, prevDiffs = nextCache, nested, tabs, diffs
 			found := diffs
 			e.cx.Post(func() { e.scannedFiles(dir, sub, root, files, nested, tabs, parts, docs, pics, found, first) })
 		}
@@ -114,15 +134,16 @@ func (e *Editor) reload(d *document) {
 	if path == "" {
 		return
 	}
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
 		e.lost(d)
 		return
 	}
 	d.gone = false
-	if d.dirty.GetUntracked() {
+	if d.dirty.GetUntracked() || err != nil {
 		return
 	}
-	now := stampOf(path)
+	now := stamp{info.Size(), info.ModTime()}
 	if now == d.stamp || now == (stamp{}) {
 		return
 	}
@@ -431,12 +452,29 @@ func (e *Editor) readFolder(dir string) (string, []fileView, components, assets)
 	e.reload(e.shown())
 	sub := e.project.GetUntracked()
 	root := projectRoot(dir, sub)
-	found, parts, pics, _, docs, nested := tree{bound: dir}.scan(root, nil)
+	e.mu.Lock()
+	cache := e.scanCache
+	e.mu.Unlock()
+	found, parts, pics, nextCache, docs, nested := tree{bound: dir}.scan(root, cache)
+	e.mu.Lock()
+	if e.scanning == dir && e.sub == sub {
+		e.scanCache = nextCache
+	}
+	e.mu.Unlock()
 	e.scannedFiles(dir, sub, root, found, nested, nil, parts, docs, pics, e.changes.GetUntracked(), false)
 	shown := e.shown()
 	for _, en := range found {
 		path := filepath.Join(root, filepath.FromSlash(en.path))
-		fv := fileViewOf(root, en)
+		fv := fileView{path: en.path}
+		if c, ok := nextCache[path]; ok {
+			if c.file != nil {
+				fv.file = *c.file
+			} else {
+				fv.broken = c.err
+			}
+		} else {
+			fv = fileViewOf(root, en)
+		}
 		if shown.path == path {
 			at := shown.at()
 			fv.file, fv.broken, fv.shown, fv.unsaved = shown.doc.GetUntracked(), shown.broken.GetUntracked(), &at, shown.dirty.GetUntracked()

@@ -161,6 +161,7 @@ type Editor struct {
 	parts     *core.Signal[components]
 	designs   *core.Signal[designs]
 	assets    *core.Signal[assets]
+	langs     *core.Memo[[]string]
 	changes   *core.Signal[changes]
 	active    *core.Signal[*document]
 	// blank stands for the document shown while none is open.
@@ -226,6 +227,7 @@ type Editor struct {
 	mu            sync.Mutex
 	scanning, sub string
 	scans         int
+	scanCache     map[string]scanned
 	rescan        chan struct{}
 }
 
@@ -242,6 +244,7 @@ func New(cx *core.Scope, opts Options) *Editor {
 		active:  core.NewSignal[*document](cx, nil),
 		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), covered: core.NewSignal(cx, core.Points(0)), trailed: core.NewSignal(cx, 0), sidebarWidth: core.NewSignal(cx, core.Points(sidebarWidth)), inspectorWidth: core.NewSignal(cx, core.Points(inspectorWidth)), layersHeight: core.NewSignal(cx, core.Points(layersHeight)), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), designLocale: core.NewSignal(cx, ""), designTheme: core.NewSignal(cx, core.AppearanceSystem), rescan: make(chan struct{}, 1),
 		focus: core.NewSignal(cx, focusing{}), page: core.NewSignal(cx, ""), probe: core.NewSignal[*probe](cx, nil)}
+	e.langs = core.NewMemoFunc(cx, func() []string { return e.assets.Get().languages() }, slices.Equal[[]string])
 	e.blank = e.newDocument(flowfile.File{}, "")
 	e.a = newAssistant(cx, e)
 	e.watch()
@@ -523,7 +526,7 @@ func (e *Editor) setFolder(dir string) {
 		dir = abs
 	}
 	e.mu.Lock()
-	e.scanning, e.sub = dir, ""
+	e.scanning, e.sub, e.scanCache = dir, "", nil
 	e.mu.Unlock()
 	e.lastShown = nil
 	e.cx.Batch(func() {
@@ -1272,7 +1275,7 @@ func (e *Editor) SetDesignTheme(a core.Appearance) { e.designTheme.Set(a) }
 // shownLocale is the language designs show in: the one chosen in the
 // toolbar when the project has a catalog for it, else the app's.
 func (e *Editor) shownLocale(cx *core.Scope) string {
-	if lang := e.designLocale.Get(); lang != "" && slices.Contains(e.assets.Get().languages(), lang) {
+	if lang := e.designLocale.Get(); lang != "" && slices.Contains(e.langs.Get(), lang) {
 		return lang
 	}
 	return i18n.Language(cx)

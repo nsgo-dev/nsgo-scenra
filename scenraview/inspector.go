@@ -942,9 +942,11 @@ func parseSVGSource(value string, pics assets) (*core.SVG, bool) {
 		return doc, err == nil
 	}
 	if p, ok := flowfile.AssetPath(s); ok && strings.EqualFold(path.Ext(p), ".svg") {
-		if pic, ok := pics[p]; ok && len(pic.data) > 0 {
-			doc, err := core.ParseSVG(pic.data)
-			return doc, err == nil
+		if pic, ok := pics[p]; ok {
+			if data := pic.bytes(); len(data) > 0 {
+				doc, err := core.ParseSVG(data)
+				return doc, err == nil
+			}
 		}
 	}
 	return nil, false

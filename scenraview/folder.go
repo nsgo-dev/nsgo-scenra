@@ -2,6 +2,7 @@ package scenraview
 
 import (
 	"crypto/sha256"
+	"image"
 	"io/fs"
 	"maps"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/oneo-me/nsgo-scenra/flowfile"
 )
@@ -92,20 +94,61 @@ func (en entry) screen() flowfile.Screen {
 }
 
 // scanned is what a scan read of a file, kept while the file stays the
-// same: a component's elements too, a picture's bytes, or a catalog's
-// messages or why they do not read.
+// same: a component's elements too, a picture's bytes or lazy loader, or a
+// catalog's messages or why they do not read.
 type scanned struct {
 	stamp  stamp
 	entry  entry
 	part   flowfile.Part
 	file   *flowfile.File
 	data   []byte
+	blob   *assetBlob
 	hash   [32]byte
 	width  int
 	height int
 	msgs   flowfile.Messages
 	vars   *flowfile.Variables
 	err    string
+}
+
+// assetBlob lazily reads an image file's bytes from disk on first use and
+// caches its pixel dimensions and static first frame. Sharing one *assetBlob
+// across scans while the file's stamp is unchanged keeps the same byte slice
+// pointer so NSGo keeps its decoded image.
+type assetBlob struct {
+	path string
+
+	once   sync.Once
+	data   []byte
+	width  int
+	height int
+
+	stillOnce sync.Once
+	still     *image.RGBA
+}
+
+func (b *assetBlob) load() {
+	b.once.Do(func() {
+		b.data, _ = os.ReadFile(b.path)
+		b.width, b.height = decodeImageSize(b.data)
+	})
+}
+
+func (b *assetBlob) bytes() []byte {
+	b.load()
+	return b.data
+}
+
+func (b *assetBlob) dimensions() (int, int) {
+	b.load()
+	return b.width, b.height
+}
+
+func (b *assetBlob) stillFrame() *image.RGBA {
+	b.stillOnce.Do(func() {
+		b.still = decodeGIFStillFrame(b.bytes())
+	})
+	return b.still
 }
 
 // components are what the open folder's designs use, by name: its
@@ -143,12 +186,48 @@ type asset struct {
 	lent   []stamp
 	file   string
 	data   []byte
+	blob   *assetBlob
 	hash   [32]byte
 	width  int
 	height int
 	msgs   flowfile.Messages
 	vars   *flowfile.Variables
 	err    string
+}
+
+// present reports whether the image asset exists and is within assetLimit,
+// without forcing a disk read for lazy blobs.
+func (a asset) present() bool {
+	return a.blob != nil || len(a.data) > 0
+}
+
+// bytes returns the asset's raw bytes, reading from disk on first use for lazy
+// image assets.
+func (a asset) bytes() []byte {
+	if a.blob != nil {
+		return a.blob.bytes()
+	}
+	return a.data
+}
+
+// dimensions returns the cached pixel dimensions of the image asset.
+func (a asset) dimensions() (int, int) {
+	if a.blob != nil {
+		return a.blob.dimensions()
+	}
+	if a.width > 0 && a.height > 0 {
+		return a.width, a.height
+	}
+	return decodeImageSize(a.data)
+}
+
+// stillFrame returns the decoded first frame of a GIF asset for static
+// thumbnails, or nil when the asset is not a decodable GIF.
+func (a asset) stillFrame() *image.RGBA {
+	if a.blob != nil {
+		return a.blob.stillFrame()
+	}
+	return decodeGIFStillFrame(a.data)
 }
 
 func sameAssets(a, b assets) bool {
@@ -392,11 +471,16 @@ func (s scanner) asset(p, rel string) (asset, bool) {
 	case flowfile.IsAsset(rel):
 		c := s.read(p, func(c *scanned) {
 			if c.stamp.size > 0 && c.stamp.size <= assetLimit {
-				c.data, _ = s.readFile(p)
-				c.width, c.height = decodeImageSize(c.data)
+				if s.files == nil {
+					c.blob = &assetBlob{path: p}
+				} else {
+					c.data, _ = s.readFile(p)
+					c.width, c.height = decodeImageSize(c.data)
+				}
 			}
 		})
-		return asset{stamp: c.stamp, data: c.data, width: c.width, height: c.height}, len(c.data) > 0
+		a := asset{stamp: c.stamp, data: c.data, blob: c.blob, width: c.width, height: c.height}
+		return a, a.present()
 	case flowfile.IsFont(rel):
 		c := s.read(p, func(c *scanned) {
 			if c.stamp.size > 0 && c.stamp.size <= assetLimit {
@@ -430,15 +514,18 @@ func (s scanner) asset(p, rel string) (asset, bool) {
 }
 
 // scenra reads the Scenra file at p: what it holds and the line of its
-// first design, a design's file too and a component's elements.
+// first design, its parsed file and any read or parse error, and a
+// component's elements.
 func (s scanner) scenra(p string) scanned {
 	return s.read(p, func(c *scanned) {
 		data, err := s.readFile(p)
 		if err != nil {
+			c.err = err.Error()
 			return
 		}
 		f, err := flowfile.Parse(string(data))
 		if err != nil {
+			c.err = err.Error()
 			return
 		}
 		c.entry.kind, c.entry.name, c.entry.key = f.Kind, f.Title(), f.TitleKey()
@@ -447,9 +534,7 @@ func (s scanner) scenra(p string) scanned {
 			head.UI = nil
 			c.entry.head = &head
 		}
-		if f.Kind == flowfile.Design {
-			c.file = &f
-		}
+		c.file = &f
 		if f.Kind == flowfile.Component && len(f.Screens) > 0 {
 			c.part = flowfile.Part{UI: f.Screens[0].UI, Variants: f.Screens[0].Variants}
 		}
@@ -515,7 +600,7 @@ func (t tree) scan(root string, cache map[string]scanned) ([]entry, components, 
 		}
 		// A design at the top wins over a view of its name, which the
 		// server tells of.
-		if name, ok := designNameOf(rel); ok && c.file != nil {
+		if name, ok := designNameOf(rel); ok && c.file != nil && c.file.Kind == flowfile.Design {
 			if _, taken := docs[name]; !taken || !strings.Contains(rel, "/") {
 				docs[name] = *c.file
 				docPaths[name] = rel
@@ -538,7 +623,7 @@ func (t tree) scan(root string, cache map[string]scanned) ([]entry, components, 
 			if _, taken := docs[name]; en.IsDir() || !ok || taken || skipped(en.Name()) {
 				continue
 			}
-			if c := s.scenra(t.join(root, rel, en.Name())); c.file != nil {
+			if c := s.scenra(t.join(root, rel, en.Name())); c.file != nil && c.file.Kind == flowfile.Design {
 				docs[name] = *c.file
 			}
 		}
@@ -563,7 +648,7 @@ func (s scanner) inherit(root string, parts components, pics assets, docs design
 				continue
 			}
 			p := s.join(up, viewsDir, en.Name())
-			if c := s.scenra(p); c.file != nil {
+			if c := s.scenra(p); c.file != nil && c.file.Kind == flowfile.Design {
 				docs[name] = *c.file
 				paths[name], _ = s.rel(root, p)
 			}

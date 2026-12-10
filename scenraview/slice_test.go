@@ -133,16 +133,19 @@ func TestScanCachesImageDimensions(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, pics, cache, _, _ := scan(dir, nil)
-	if got := pics["assets/plate.png"]; got.width != 48 || got.height != 36 {
-		t.Fatalf("plate.png cached size = (%d, %d), want (48, 36)", got.width, got.height)
+	if w, h := imageSize(pics["assets/plate.png"]); w != 48 || h != 36 {
+		t.Fatalf("plate.png cached size = (%d, %d), want (48, 36)", w, h)
 	}
-	if got := pics["assets/dock.webp"]; got.width != 96 || got.height != 24 {
-		t.Fatalf("dock.webp cached size = (%d, %d), want (96, 24)", got.width, got.height)
+	if w, h := imageSize(pics["assets/dock.webp"]); w != 96 || h != 24 {
+		t.Fatalf("dock.webp cached size = (%d, %d), want (96, 24)", w, h)
 	}
-	// Second scan reuses cached dimensions.
+	// Second scan reuses cached dimensions via the shared assetBlob.
 	_, _, pics2, _, _, _ := scan(dir, cache)
-	if got := pics2["assets/plate.png"]; got.width != 48 || got.height != 36 {
-		t.Fatalf("rescan plate.png size = (%d, %d), want (48, 36)", got.width, got.height)
+	if pics2["assets/plate.png"].blob != pics["assets/plate.png"].blob {
+		t.Fatalf("rescan did not reuse plate.png assetBlob")
+	}
+	if w, h := imageSize(pics2["assets/plate.png"]); w != 48 || h != 36 {
+		t.Fatalf("rescan plate.png size = (%d, %d), want (48, 36)", w, h)
 	}
 }
 

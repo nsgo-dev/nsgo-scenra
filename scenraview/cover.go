@@ -73,6 +73,8 @@ func (c Cover) Render(cx *core.Scope) core.Node {
 		}
 		sel := stillSelection(cx, p.file.Screens[:1], p.parts, p.pics)
 		sel.bare = func() bool { return true }
+		sel.still = true
+		sel.maxPixels = 512
 		return core.View{OnLayout: func(b core.Bounds) { size.Set(b.Size) },
 			StyleFunc: func() core.Style {
 				k, b, s := scale(), box.Get(), size.Get()

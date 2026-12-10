@@ -4,7 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"image"
-	_ "image/gif"
+	"image/draw"
+	"image/gif"
 	_ "image/jpeg"
 	_ "image/png"
 
@@ -70,13 +71,35 @@ func decodeWebPSize(data []byte) (int, int) {
 	return 0, 0
 }
 
-// imageSize returns the cached pixel dimensions of pic, decoding from
-// pic.data if not yet populated.
-func imageSize(pic asset) (int, int) {
-	if pic.width > 0 && pic.height > 0 {
-		return pic.width, pic.height
+// decodeGIFStillFrame decodes only the first frame of a GIF into an *image.RGBA
+// so static thumbnails (such as Home covers) avoid decoding and animating all
+// frames of large animated GIFs (workaround until core.Image exposes a Still
+// option: https://github.com/nsgo-dev/nsgo/issues/3745). Returns nil for
+// non-GIF or undecodable data.
+func decodeGIFStillFrame(data []byte) *image.RGBA {
+	if len(data) < 6 || (!bytes.HasPrefix(data, []byte("GIF87a")) && !bytes.HasPrefix(data, []byte("GIF89a"))) {
+		return nil
 	}
-	return decodeImageSize(pic.data)
+	img, err := gif.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil
+	}
+	b := img.Bounds()
+	if b.Empty() {
+		return nil
+	}
+	if rgba, ok := img.(*image.RGBA); ok && b.Min == (image.Point{}) {
+		return rgba
+	}
+	rgba := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	draw.Draw(rgba, rgba.Bounds(), img, b.Min, draw.Src)
+	return rgba
+}
+
+// imageSize returns the cached pixel dimensions of pic, loading from disk on
+// first use for lazy image assets.
+func imageSize(pic asset) (int, int) {
+	return pic.dimensions()
 }
 
 // sliceRegion is one DrawImageFrom call in a 9-slice draw: source

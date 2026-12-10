@@ -398,7 +398,7 @@ func imageProblems(els []flowfile.Element, pics assets) []string {
 		case !ok:
 		case !flowfile.IsAsset(p):
 			out = append(out, fmt.Sprintf("src %q: put the picture in %s/, as a file ending in %s, and name it there", src, flowfile.AssetsDir, strings.Join(flowfile.AssetExts, ", ")))
-		case pics[p].data == nil:
+		case !pics[p].present():
 			out = append(out, fmt.Sprintf("src %q: there is no %s", src, p))
 		}
 	}

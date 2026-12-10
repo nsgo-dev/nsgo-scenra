@@ -4,6 +4,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/base/camera"
@@ -105,13 +106,217 @@ func captionScale(zoom float64, room core.Points) float64 {
 	return min(1/zoom, float64(room)/(captionGap+captionHeight))
 }
 
+// lookDeps lists the components, image assets and designs a file's rendering
+// actually depends on, so unrelated asset churn (such as Kiln writing turntable
+// frames under assets/models/) does not remount the design canvas.
+type lookDeps struct {
+	parts      map[string]struct{}
+	assets     map[string]struct{}
+	designs    map[string]struct{}
+	allDesigns bool
+}
+
+// collectLookDeps walks f, the components it uses transitively, its outlet
+// hosts and any designs currently shown in its outlets to collect the exact
+// components, image and video assets, posters included, and designs whose changes affect rendering.
+func collectLookDeps(name string, f flowfile.File, parts components, ds designs, shown fills) lookDeps {
+	deps := lookDeps{
+		parts:   map[string]struct{}{},
+		assets:  map[string]struct{}{},
+		designs: map[string]struct{}{},
+	}
+	walkedParts := map[string]bool{}
+	var walkEls func(els []flowfile.Element)
+	addAttrs := func(attrs map[string]string) {
+		for k, v := range attrs {
+			if k == "src" || k == "poster" || strings.HasSuffix(k, ".src") || strings.HasSuffix(k, ".poster") {
+				if p, ok := flowfile.AssetPath(v); ok {
+					deps.assets[p] = struct{}{}
+				}
+			}
+		}
+	}
+	addPart := func(pName string) {
+		deps.parts[pName] = struct{}{}
+		if walkedParts[pName] {
+			return
+		}
+		walkedParts[pName] = true
+		if part, ok := parts[pName]; ok {
+			walkEls(part.UI)
+			for _, v := range part.Variants {
+				addAttrs(v.Attrs)
+			}
+		}
+	}
+	walkEls = func(els []flowfile.Element) {
+		for _, el := range els {
+			addAttrs(el.Attrs)
+			switch el.Kind {
+			case "use":
+				addPart(el.Text)
+			case "box":
+				if el.Attr("outlet") != "" {
+					deps.allDesigns = true
+				}
+			}
+			walkEls(el.Children)
+		}
+	}
+	walkFile := func(file flowfile.File) {
+		for _, s := range file.Screens {
+			walkEls(s.UI)
+			for _, v := range s.Variants {
+				addAttrs(v.Attrs)
+			}
+		}
+	}
+	walkFile(f)
+	withSelf := ds.with(name, f)
+	for i := range f.Screens {
+		if _, in := f.HostOf(i); !in {
+			continue
+		}
+		hops, msg := withSelf.hosts(place{name, i})
+		if msg != "" {
+			// Host chain is currently broken; track all designs so adding a
+			// missing host redraws.
+			deps.allDesigns = true
+			continue
+		}
+		for _, h := range hops {
+			deps.designs[h.name] = struct{}{}
+			if hf, ok := withSelf[h.name]; ok && h.index < len(hf.Screens) {
+				walkEls(hf.Screens[h.index].UI)
+			}
+		}
+	}
+	for _, stack := range shown {
+		if len(stack) == 0 {
+			continue
+		}
+		top := stack[len(stack)-1]
+		deps.designs[top.name] = struct{}{}
+		if sf, ok := withSelf[top.name]; ok && top.index < len(sf.Screens) {
+			walkEls(sf.Screens[top.index].UI)
+		}
+	}
+	return deps
+}
+
+// collectPartsAssets returns the image and video asset paths, posters included, referenced by any component
+// in parts (including variants).
+func collectPartsAssets(parts components) map[string]struct{} {
+	out := map[string]struct{}{}
+	addAttrs := func(attrs map[string]string) {
+		for k, v := range attrs {
+			if k == "src" || k == "poster" || strings.HasSuffix(k, ".src") || strings.HasSuffix(k, ".poster") {
+				if p, ok := flowfile.AssetPath(v); ok {
+					out[p] = struct{}{}
+				}
+			}
+		}
+	}
+	var walkEls func(els []flowfile.Element)
+	walkEls = func(els []flowfile.Element) {
+		for _, el := range els {
+			addAttrs(el.Attrs)
+			walkEls(el.Children)
+		}
+	}
+	for _, part := range parts {
+		walkEls(part.UI)
+		for _, v := range part.Variants {
+			addAttrs(v.Attrs)
+		}
+	}
+	return out
+}
+
+func samePart(x, y flowfile.Part) bool {
+	return x.Path == y.Path && flowfile.FormatUI(x.UI) == flowfile.FormatUI(y.UI) && slices.EqualFunc(x.Variants, y.Variants, func(v, w flowfile.Variant) bool {
+		return v.ID == w.ID && maps.Equal(v.Attrs, w.Attrs)
+	})
+}
+
+func sameComponentsFor(a, b components, names map[string]struct{}) bool {
+	for name := range names {
+		x, okA := a[name]
+		y, okB := b[name]
+		if okA != okB || (okA && !samePart(x, y)) {
+			return false
+		}
+	}
+	return true
+}
+
+func sameAsset(x, y asset) bool {
+	return x.stamp == y.stamp && slices.Equal(x.lent, y.lent)
+}
+
+// sameAssetsFor reports whether a and b agree on all non-image assets (locales,
+// variables, fonts) and on every image asset in used, ignoring unrelated image
+// files.
+func sameAssetsFor(a, b assets, used map[string]struct{}) bool {
+	for p := range used {
+		x, okA := a[p]
+		y, okB := b[p]
+		if okA != okB || (okA && !sameAsset(x, y)) {
+			return false
+		}
+	}
+	for k, x := range a {
+		if flowfile.IsAsset(k) {
+			continue
+		}
+		if y, ok := b[k]; !ok || !sameAsset(x, y) {
+			return false
+		}
+	}
+	for k := range b {
+		if flowfile.IsAsset(k) {
+			continue
+		}
+		if _, ok := a[k]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func sameDesignsFor(a, b designs, names map[string]struct{}, all bool) bool {
+	if all {
+		return sameDesigns(a, b)
+	}
+	for name := range names {
+		x, okA := a[name]
+		y, okB := b[name]
+		if okA != okB || (okA && x.Format() != y.Format()) {
+			return false
+		}
+	}
+	return true
+}
+
 // lookOf is what a design is drawn from: its text, and the components,
 // pictures and the designs it may use or fill.
 type lookOf struct {
 	text    string
+	name    string
+	doc     flowfile.File
 	parts   components
 	assets  assets
 	designs designs
+	deps    lookDeps
+}
+
+func sameLook(a, b lookOf) bool {
+	if a.text != b.text || a.name != b.name {
+		return false
+	}
+	return sameComponentsFor(a.parts, b.parts, a.deps.parts) &&
+		sameAssetsFor(a.assets, b.assets, a.deps.assets) &&
+		sameDesignsFor(a.designs, b.designs, a.deps.designs, a.deps.allDesigns)
 }
 
 // designPane is the designs of the file shown on the canvas, packed under
@@ -145,17 +350,21 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 		e.covered.Get()
 		cx.Post(pc.refit)
 	})
-	// A design is drawn again as it, a component or a picture changes.
-	look := core.NewMemoFunc(cx, func() lookOf {
-		return lookOf{e.cur().doc.Get().Format(), e.parts.Get(), e.assets.Get(), e.designs.Get()}
-	}, func(a, b lookOf) bool {
-		return a.text == b.text && sameComponents(a.parts, b.parts) && sameAssets(a.assets, b.assets) && sameDesigns(a.designs, b.designs)
-	})
 	play := newPlayer(cx, func() string { return e.designName(e.cur().path) })
+	// A design is drawn again only when it, a component, picture, locale,
+	// variable or host design it actually depends on changes.
+	look := core.NewMemoFunc(cx, func() lookOf {
+		d := e.cur()
+		f := d.doc.Get()
+		name := e.designName(d.path)
+		parts, pics, ds := e.parts.Get(), e.assets.Get(), e.designs.Get()
+		deps := collectLookDeps(name, f, parts, ds, play.shown.Get())
+		return lookOf{text: f.Format(), name: name, doc: f, parts: parts, assets: pics, designs: ds, deps: deps}
+	}, sameLook)
 	// The outlets play the folder's designs, the one shown as it is here.
 	play.designs = func() designs {
-		d := e.cur()
-		return look.Get().designs.with(e.designName(d.path), d.doc.Get())
+		lk := look.Get()
+		return lk.designs.with(lk.name, lk.doc)
 	}
 	// hosted are the outlets the designs filling them lay out at, by the
 	// designs' index.
@@ -252,6 +461,17 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 		frames:  map[string]frame{},
 		laidOut: core.NewSignal(cx, 0),
 		play:    play,
+	}
+	laidOutPending := false
+	sel.onLaidOut = func() {
+		if laidOutPending {
+			return
+		}
+		laidOutPending = true
+		cx.Post(func() {
+			laidOutPending = false
+			sel.laidOut.Update(func(n int) int { return n + 1 })
+		})
 	}
 	// usedAt is the component the element at key of the file shown uses,
 	// and whether it is a use of one.
