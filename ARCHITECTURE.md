@@ -32,7 +32,7 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 - Agents edit the files with their own tools, as the skill teaches, because plain text is what they edit best. The editor's MCP server tells them what they cannot see.
 - The files are the only channel between the user and the agent: sending a message saves the user's changes, and the user cannot edit while the agent works.
 - Every change to a document goes through the editor, which records it for undo; what an agent writes in one turn undoes together.
-- Files are made only by agents, as the skill teaches where each kind goes, so the editor has no way to make one and ⌘N starts a conversation.
+- Files are made by agents, as the skill teaches where each kind goes, or by the command line's `write`, so the editor has no way to make one and ⌘N starts a conversation.
 - The skills ship as resources, not embedded, so agents read them from the app's package. The format's skill names no tool, so it serves agents editing files anywhere.
 - User-visible words live in `locales/`, in both languages.
 - Statistics never carry document content, messages or paths, and `nsgo dev` builds and test binaries send none.

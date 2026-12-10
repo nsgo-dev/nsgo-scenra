@@ -28,6 +28,13 @@
 - `select` fails on an element or node the file lacks, as a script would otherwise not learn its selection was dropped.
 - `set lang` takes only a language the project has messages in, since the editor shows the app's otherwise.
 
+## Editing
+
+- `write` has the app write a file as an agent's does, so the file shown takes it at once as a change undo reverts, and a new file where the sidebar lists it shows. A file written otherwise reaches the window within a second, and one made outside an agent's turn does not open.
+- It refuses while the file shown has unsaved changes, which the editor keeps over the file until they are saved, and while an agent works, whose turn would undo the write with its own; `--force` saves the changes first and writes anyway.
+- It writes only Scenra files of the tab's project, links resolved, and only what parses, and answers the file's problems as `view` tells them. A path is the working directory's when the file or its folder is there and no flag names the tab, else the project's.
+- `save`, `undo` and `redo` act on the file shown as the menu does, so undo waits for the agent too.
+
 ## Words and results
 
 - Its words are English only, like the tools' descriptions, as it runs before NSGo knows the user's language.
