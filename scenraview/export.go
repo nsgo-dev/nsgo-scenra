@@ -24,7 +24,9 @@ import (
 const (
 	exportCaptureRetries = 3
 	exportCaptureDelay   = 60 * time.Millisecond
-	exportFlowPadding    = core.Points(24)
+	// exportImageWait is how long a capture waits for its images to load before it captures without those left.
+	exportImageWait   = 5 * time.Second
+	exportFlowPadding = core.Points(24)
 )
 
 // CanExportPNG reports whether the open document can be exported to a PNG image.
@@ -326,8 +328,9 @@ func (e *Editor) renderTargetPNG(target layoutTarget, element string, done func(
 			Height: core.Points(math.Max(1, math.Ceil(float64(rect.Size.Height)))),
 		}
 		parts, pics, ds := e.parts.GetUntracked(), e.assets.GetUntracked(), e.allDesigns()
-		e.captureInWindow(winSize, func(wcx *core.Scope, ref *core.Ref, onReady func()) core.Node {
+		e.captureInWindow(winSize, func(wcx *core.Scope, ref *core.Ref, onReady func(), loads *imageLoads) core.Node {
 			still := stillSelection(wcx, target.file.Screens, parts, pics)
+			still.loads = loads
 			still.origins = []core.Point{{}}
 			still.bare = func() bool { return true }
 			still.wireframe = e.Wireframe()
@@ -391,7 +394,7 @@ func (e *Editor) renderFlowPNG(f flowfile.File, flowIndex int, done func(data []
 		Height: core.Points(math.Ceil(float64(total.Height + 2*exportFlowPadding))),
 	}
 	pics := e.assets.GetUntracked()
-	e.captureInWindow(winSize, func(wcx *core.Scope, ref *core.Ref, onReady func()) core.Node {
+	e.captureInWindow(winSize, func(wcx *core.Scope, ref *core.Ref, onReady func(), _ *imageLoads) core.Node {
 		colors := ui.ColorsOf(wcx)
 		var charts []*uiflow.State
 		chart := func(i int) *uiflow.State {
@@ -433,9 +436,8 @@ func (e *Editor) finishCapture() {
 	e.capturing = false
 }
 
-// captureInWindow opens a temporary borderless window sized to size, mounts
-// build inside it, captures targetRef to PNG, closes the window, and invokes done.
-func (e *Editor) captureInWindow(size core.Size, build func(wcx *core.Scope, ref *core.Ref, onReady func()) core.Node, done func([]byte, error)) {
+// captureInWindow opens a temporary borderless window sized to size, mounts build inside it, captures targetRef to PNG once it is laid out and the images counted in loads have loaded, closes the window, and invokes done.
+func (e *Editor) captureInWindow(size core.Size, build func(wcx *core.Scope, ref *core.Ref, onReady func(), loads *imageLoads) core.Node, done func([]byte, error)) {
 	e.enqueueCapture(func(release func()) {
 		var win *core.Window
 		finished := false
@@ -452,6 +454,7 @@ func (e *Editor) captureInWindow(size core.Size, build func(wcx *core.Scope, ref
 		}
 
 		var targetRef core.Ref
+		loads := &imageLoads{}
 		started := false
 		win = e.cx.OpenWindow(core.WindowOptions{
 			Width:         size.Width,
@@ -490,18 +493,20 @@ func (e *Editor) captureInWindow(size core.Size, build func(wcx *core.Scope, ref
 					return
 				}
 				started = true
-				if desktop.IsAvailable(wcx) {
-					// Give the native window compositor one brief tick to paint its first frame.
-					time.AfterFunc(exportCaptureDelay, func() {
-						wcx.Post(func() { attempt(0) })
-					})
-					return
-				}
-				wcx.Post(func() { attempt(0) })
+				loads.wait(wcx, exportImageWait, func() {
+					if desktop.IsAvailable(wcx) {
+						// Give the native window compositor one brief tick to paint its first frame.
+						time.AfterFunc(exportCaptureDelay, func() {
+							wcx.Post(func() { attempt(0) })
+						})
+						return
+					}
+					wcx.Post(func() { attempt(0) })
+				})
 			}
 			// Fallback in case OnLayout does not fire before the next post.
 			wcx.Post(func() { wcx.Post(trigger) })
-			return build(wcx, &targetRef, trigger)
+			return build(wcx, &targetRef, trigger, loads)
 		})
 		if win == nil {
 			finish(nil, core.Unavailable("capture window is unavailable on this platform"))
@@ -549,4 +554,47 @@ func sanitizeExportName(s string) string {
 		return "export"
 	}
 	return out
+}
+
+// imageLoads counts the images of a capture that have not loaded yet, so that it does not capture an image before its pixels arrive. Its methods run on the UI goroutine.
+type imageLoads struct {
+	pending int
+	then    func()
+}
+
+// add counts one image more and returns its OnLoadEnd, which counts it as loaded, once, after it loads or fails; nil on a nil imageLoads, as drawings other than captures have.
+func (l *imageLoads) add() func() {
+	if l == nil {
+		return nil
+	}
+	l.pending++
+	ended := false
+	return func() {
+		if ended {
+			return
+		}
+		ended = true
+		l.pending--
+		if l.pending == 0 {
+			l.release()
+		}
+	}
+}
+
+// wait runs then once no image counted is loading, or after limit, so that an image whose load never ends does not hold the capture.
+func (l *imageLoads) wait(cx *core.Scope, limit time.Duration, then func()) {
+	if l.pending == 0 {
+		then()
+		return
+	}
+	l.then = then
+	time.AfterFunc(limit, func() { cx.Post(l.release) })
+}
+
+// release runs the function waiting, if any, once.
+func (l *imageLoads) release() {
+	if then := l.then; then != nil {
+		l.then = nil
+		then()
+	}
 }

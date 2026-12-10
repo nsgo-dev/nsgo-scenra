@@ -37,8 +37,10 @@ type selection struct {
 	// wireframe draws designs as outlines without fills, shadows, glass
 	// or images, with hairline strokes scaled by zoom when set.
 	wireframe bool
-	isView    bool
-	zoom      func() float64
+	// loads, when set, counts the images drawn that have not loaded yet, which a capture waits for.
+	loads  *imageLoads
+	isView bool
+	zoom   func() float64
 	// frames are the elements' frames in their parents', by key, which
 	// laidOut counts the changes of, and origins where each design is in
 	// the plane. A key is the index of the element's design, a slash and
@@ -811,7 +813,7 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			}
 		}
 		return core.Image{Source: source, ResizeMode: core.Cover, Sampling: imageSampling(el), Style: mask, Class: "h-40 overflow-hidden " + class, Label: el.Text,
-			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide}
+			OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide, OnLoadEnd: sel.loads.add()}
 	case "svg":
 		doc, err := core.ParseSVG([]byte(el.Text))
 		if err != nil {

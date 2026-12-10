@@ -269,3 +269,49 @@ func TestUserExportPNG(t *testing.T) {
 		t.Fatalf("flow export save = %+v", app.Saves[3])
 	}
 }
+
+// TestACaptureWaitsForItsImages holds a capture until every image counted has loaded or failed, each once, or until the wait's limit when one never ends.
+func TestACaptureWaitsForItsImages(t *testing.T) {
+	var cx *core.Scope
+	app := nsgotest.Start(t, func(c *core.Scope) core.Node {
+		cx = c
+		return core.View{}
+	})
+	ran := 0
+	count := func() { ran++ }
+
+	var none imageLoads
+	none.wait(cx, time.Hour, count)
+	if ran != 1 {
+		t.Fatalf("with no image loading, the capture ran %d times, want 1", ran)
+	}
+
+	var two imageLoads
+	first, second := two.add(), two.add()
+	two.wait(cx, time.Hour, count)
+	first()
+	first()
+	if ran != 1 {
+		t.Fatalf("with one of two images loaded, though told twice, the capture ran %d times, want still 1", ran)
+	}
+	second()
+	if ran != 2 {
+		t.Fatalf("with both images loaded, the capture ran %d times in all, want 2", ran)
+	}
+
+	var stuck imageLoads
+	never := stuck.add()
+	app.Post(func() { stuck.wait(cx, 10*time.Millisecond, count) })
+	app.WaitUntil(5*time.Second, func() bool { return ran == 3 })
+	late := false
+	app.Post(func() { never(); late = true })
+	app.WaitUntil(5*time.Second, func() bool { return late })
+	if ran != 3 {
+		t.Fatalf("an image loading after the limit ran the capture again: %d runs, want 3", ran)
+	}
+
+	var plain *imageLoads
+	if plain.add() != nil {
+		t.Fatal("a drawing that is no capture counts its images")
+	}
+}
