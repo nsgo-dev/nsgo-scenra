@@ -1,16 +1,25 @@
 #!/bin/sh
 # Builds the Kiln a release bundles for one nsgo target into a directory of the app's resources, with Kiln's license and its dependencies' notices beside it, as Apache-2.0 and their licenses ask of a redistribution.
 #
-# usage: tools/kiln.sh <target> <dir>, such as tools/kiln.sh macos_arm64 cmd/scenra/resources/bin
+# usage: tools/kiln.sh <target> <dir>, such as tools/kiln.sh macos_arm64 cmd/scenra/resources/bin, or tools/kiln.sh commit
 #
+# KILN_COMMIT names the Kiln commit to build, the latest on Kiln's main branch by default, so releases ship the newest Kiln; a release sets it once for all its targets, and setting it holds a release back from a Kiln commit that breaks.
 # KILN_SRC names where kiln-app is checked out, $TMPDIR/kiln-app by default; it is fetched at KILN_COMMIT when it holds another commit.
 set -eu
 
-# The kiln-app commit every release bundles, which a change here moves; kiln-app has no releases to pin instead.
-KILN_COMMIT=043452c7ffc8a926a70bceff2bdd9448a3df92ab
 KILN_REPO=https://github.com/nsgo-dev/headless-kiln
 
-[ $# -eq 2 ] || { echo "usage: $0 <target> <dir>" >&2; exit 2; }
+if [ -z "${KILN_COMMIT:-}" ]; then
+	KILN_COMMIT=$(git ls-remote "$KILN_REPO" refs/heads/main | cut -f1)
+	[ -n "$KILN_COMMIT" ] || { echo "$0: found no main branch at $KILN_REPO" >&2; exit 1; }
+fi
+# tools/kiln.sh commit prints the commit the build takes, which a release resolves once so that every target bundles the same Kiln.
+if [ $# -eq 1 ] && [ "$1" = commit ]; then
+	echo "$KILN_COMMIT"
+	exit 0
+fi
+[ $# -eq 2 ] || { echo "usage: $0 <target> <dir> | $0 commit" >&2; exit 2; }
+echo "$0: Kiln at $KILN_COMMIT" >&2
 target=$1
 out=$2
 

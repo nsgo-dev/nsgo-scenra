@@ -18,7 +18,7 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 | `cmd/scenra/` | The app: window, tabs, Home tab, menu, settings, agents and the Kiln offered to them, statistics, the website's demo build, QuickLook extensions and its own `locales/`. |
 | `cmd/scenra/cli/` | The `scenra` command line, which acts on the running app through its control server or checks files without it. |
 | `cmd/scenra/resources/skills/` | `scenra`, teaching agents the format and Kiln's command line anywhere, and `scenra-app`, teaching them the app's server. |
-| `tools/kiln.sh` | Builds the Kiln a release bundles for one target, at the kiln-app commit it pins, with Kiln's license and notices. |
+| `tools/kiln.sh` | Builds the Kiln a release bundles for one target, the latest on Kiln's main branch unless `KILN_COMMIT` names another, with Kiln's license and notices. |
 | `tools/iconsgen/` | Generates the Lucide icon names `flowfile` accepts and the map `scenraview` draws them from. |
 | `website/` | The official static site in English and Simplified Chinese, deployed to GitHub Pages at scenra.nsgo.dev. |
 
