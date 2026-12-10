@@ -343,3 +343,160 @@ func TestTheControlZoomsTheCanvas(t *testing.T) {
 		t.Fatalf("zooming out of %v went to %v", fit, z)
 	}
 }
+
+func TestControlWritesAndEdits(t *testing.T) {
+	srv, err := Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { srv.Close() })
+	dir := folderOfFiles(t, map[string]string{"home.scenra": "design\ntext \"One\"\n", "notes.txt": "x"})
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(dir, "out")); err != nil {
+		t.Fatal(err)
+	}
+	var e *Editor
+	var ctl *Control
+	revealed := 0
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		e = New(cx, Options{Folder: dir})
+		srv.Attach(e)
+		ctl, err = srv.Control(cx, ControlOptions{Shown: func() *Editor { return e }, Reveal: func(*Editor) { revealed++ }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return core.View{}
+	})
+	home := filepath.Join(dir, "home.scenra")
+	openPath(t, app, e, home)
+	call := func(tool string, args map[string]any) (string, bool) {
+		t.Helper()
+		type result struct {
+			text   string
+			failed bool
+			err    error
+		}
+		r := await(app, func() result {
+			text, failed, err := mcp.CallTool(context.Background(), ctl.Endpoint(), tool, args)
+			return result{text, failed, err}
+		})
+		if r.err != nil {
+			t.Fatalf("%s %v: %v", tool, args, r.err)
+		}
+		return r.text, r.failed
+	}
+	ok := func(tool string, args map[string]any, want ...string) {
+		t.Helper()
+		out, failed := call(tool, args)
+		for _, w := range want {
+			if failed || !strings.Contains(out, w) {
+				t.Fatalf("%s %v = %q, want %q", tool, args, out, w)
+			}
+		}
+	}
+	fails := func(tool string, args map[string]any, want string) {
+		t.Helper()
+		if out, failed := call(tool, args); !failed || !strings.Contains(out, want) {
+			t.Fatalf("%s %v = %q, want a failure %q", tool, args, out, want)
+		}
+	}
+	untracked := func(f func() string) string {
+		var v string
+		app.Post(func() { v = f() })
+		app.Settle()
+		return v
+	}
+	shownText := func() string {
+		return untracked(func() string { d := e.shown(); return d.path + " " + d.doc.GetUntracked().Format() })
+	}
+	disk := func(path string) string { data, _ := os.ReadFile(path); return string(data) }
+
+	// The file shown takes what is written at once, as a change undo reverts, and the file keeps it as written.
+	two := "design\n# kept as written\ntext \"Two\"\n"
+	ok(ToolWrite, map[string]any{"path": "home.scenra", "content": two}, "Scenra wrote home.scenra and shows it.\nNo problems found.")
+	if got := shownText(); !strings.Contains(got, `"Two"`) || disk(home) != two || revealed != 1 {
+		t.Fatalf("after writing it shows %q, the file holds %q, revealed %d", got, disk(home), revealed)
+	}
+	ok(ToolEdit, map[string]any{"action": EditUndo}, "Scenra undid a change of home.scenra")
+	if got := shownText(); !strings.Contains(got, `"One"`) || untracked(func() string { return fmt.Sprint(e.Edited()) }) != "true" {
+		t.Fatalf("undo left %q", got)
+	}
+	// Changes the user has not saved refuse a write, which forcing saves first.
+	fails(ToolWrite, map[string]any{"path": "home.scenra", "content": two}, "home.scenra has changes the user has not saved")
+	if disk(home) != two {
+		t.Fatal("a refused write wrote")
+	}
+	ok(ToolEdit, map[string]any{"action": EditRedo}, "Scenra redid a change of home.scenra")
+	fails(ToolEdit, map[string]any{"action": EditRedo}, "home.scenra has no change to redo")
+	ok(ToolEdit, map[string]any{"action": EditSave}, "Scenra saved home.scenra.")
+	ok(ToolEdit, map[string]any{"action": EditSave}, "home.scenra has no unsaved changes.")
+	fails(ToolEdit, map[string]any{"action": "print"}, "edit takes action: save, undo, redo")
+	app.Post(func() {
+		f, _ := flowfile.Parse("design\ntext \"Three\"\n")
+		e.shown().change(f, "")
+	})
+	app.Settle()
+	// A new file shows at once, and its problems answer, the layout's left out as nothing lays this editor out.
+	ok(ToolWrite, map[string]any{"path": filepath.Join(dir, "views", "bad.scenra"), "content": "design\ntext \"x\" class=\"bg-nope\"\n", "force": true},
+		"Scenra made views/bad.scenra and shows it.", "bg-nope")
+	if !strings.Contains(disk(home), `"Three"`) {
+		t.Fatalf("forcing saved nothing: %q", disk(home))
+	}
+	if got := shownText(); !strings.HasPrefix(got, filepath.Join(dir, "views", "bad.scenra")+" ") {
+		t.Fatalf("the new file shows not: %q", got)
+	}
+	// A file in a folder the sidebar does not list is made, not shown.
+	ok(ToolWrite, map[string]any{"path": "flows/old/a.scenra", "content": "design\n"}, "Scenra made flows/old/a.scenra.\n", "Files in folders, which the editor does not show")
+	// One of a project nested in the one shown tells that project's problems.
+	ok(ToolWrite, map[string]any{"path": "drafts/a.scenra", "content": "design\n"}, "Scenra made drafts/a.scenra.\n", "is a.scenra of the project in "+filepath.Join(dir, "drafts"), "No problems found.")
+
+	// Nothing is written outside the project, through a link neither, nor what does not parse or is no Scenra file.
+	fails(ToolWrite, map[string]any{"path": "../x.scenra", "content": "design\n"}, "is not a path in "+dir)
+	fails(ToolWrite, map[string]any{"tab": e.ID(), "path": filepath.Join(outside, "x.scenra"), "content": "design\n"}, "is not in "+dir)
+	fails(ToolWrite, map[string]any{"path": "out/x.scenra", "content": "design\n"}, "out/x.scenra leads out of "+dir+" through a link")
+	fails(ToolWrite, map[string]any{"path": "notes.txt", "content": "design\n"}, "notes.txt is not a Scenra file")
+	fails(ToolWrite, map[string]any{"path": "home.scenra", "content": "design\ntext \"open\n"}, "home.scenra was not written, as what it was given does not parse")
+	fails(ToolWrite, map[string]any{"path": "home.scenra"}, "write_file takes path and content")
+	if _, err := os.Stat(filepath.Join(outside, "x.scenra")); err == nil || !strings.Contains(disk(home), `"Three"`) {
+		t.Fatal("a refused write wrote")
+	}
+
+	// Agents get none of these tools.
+	for _, tool := range tools() {
+		if tool.Name == ToolWrite || tool.Name == ToolEdit {
+			t.Fatalf("agents get %s", tool.Name)
+		}
+	}
+}
+
+func TestWritingWaitsForTheAgent(t *testing.T) {
+	app, e, d := startAssistant(t)
+	dir := folderOfFiles(t, map[string]string{"home.scenra": "design\ntext \"One\"\n"})
+	openPath(t, app, e, filepath.Join(dir, "home.scenra"))
+	waitComposer(app)
+	hold := make(chan struct{})
+	d.script(reply{hold: hold, text: "Done."})
+	send(app, "Wait")
+	app.WaitUntil(5*time.Second, func() bool { return core.Untracked(e.cx, e.Working) })
+	write := func(force bool) error {
+		var err error
+		app.Post(func() { _, _, err = e.writeAsked("home.scenra", "design\ntext \"Two\"\n", force) })
+		app.Settle()
+		return err
+	}
+	if err := write(false); err == nil || !strings.Contains(err.Error(), "an agent is at work in the folder") {
+		t.Fatalf("a write while the agent works = %v", err)
+	}
+	var undone error
+	app.Post(func() { _, undone = e.edit(EditUndo) })
+	app.Settle()
+	if undone == nil || !strings.Contains(undone.Error(), "an agent is at work in the folder; undo waits") {
+		t.Fatalf("undo while the agent works = %v", undone)
+	}
+	if err := write(true); err != nil {
+		t.Fatal(err)
+	}
+	app.WaitFor("design >> text:Two", 5*time.Second)
+	close(hold)
+	app.WaitFor("text:Done.", 5*time.Second)
+}

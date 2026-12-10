@@ -194,6 +194,111 @@ func (e *Editor) saveQuietly() { e.SaveChanges() }
 // at work in the folder.
 func (e *Editor) locked() bool { return e.a.busy() }
 
+// agentAtWork says an agent of any of the folder's conversations is at work now, as the backend has it for the one shown, for actions to check.
+func (e *Editor) agentAtWork() bool { return e.a.busy() || core.Untracked(e.cx, e.a.anyWorking) }
+
+// Write replaces the Scenra file at path, relative to the project shown with slashes, with data, or makes it, as an agent writing it does, so the editor shows it at once: the file shown reads it again as a change undo reverts, and a file made where the sidebar lists it shows. It fails, writing nothing, on a path outside the project, through a link too, on data that does not parse, and while the file shown has changes the user has not saved, which it would otherwise read only once they save. It runs on the UI goroutine.
+func (e *Editor) Write(path string, data []byte) error {
+	_, _, err := e.write(path, data)
+	return err
+}
+
+// write is Write, telling the file's absolute path and whether it made it.
+func (e *Editor) write(path string, data []byte) (string, bool, error) {
+	abs, rel, err := e.target(path)
+	if err != nil {
+		return "", false, err
+	}
+	if _, err := flowfile.Parse(string(data)); err != nil {
+		return "", false, fmt.Errorf("%s was not written, as what it was given does not parse: %w", rel, err)
+	}
+	if d := e.shown(); d.path == abs && d.dirty.GetUntracked() {
+		return "", false, fmt.Errorf("%s has changes the user has not saved", rel)
+	}
+	_, err = os.Stat(abs)
+	made := errors.Is(err, fs.ErrNotExist)
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		return "", false, err
+	}
+	if err := writeFile(abs, string(data)); err != nil {
+		return "", false, err
+	}
+	if d := e.shown(); d.path == abs {
+		// The file's stamp may not change within the clock's resolution, so it reads again whatever it holds.
+		d.stamp = stamp{}
+		e.reload(d)
+	}
+	e.scanNow()
+	if made && inLayout(rel) {
+		if err := e.OpenPath(abs); err != nil {
+			return abs, made, err
+		}
+	}
+	return abs, made, nil
+}
+
+// target is the absolute path of the Scenra file at path, relative to the project shown with slashes, and that path cleaned, or why it is no file Write may write.
+func (e *Editor) target(path string) (string, string, error) {
+	dir := e.folder.GetUntracked()
+	if dir == "" {
+		return "", "", errors.New("no folder is open")
+	}
+	root := projectRoot(dir, e.project.GetUntracked())
+	local := filepath.FromSlash(path)
+	if filepath.IsAbs(path) || !filepath.IsLocal(local) {
+		return "", "", fmt.Errorf("%s is not a path in %s, the project Scenra shows of the folder, such as main.scenra", path, root)
+	}
+	rel := filepath.ToSlash(filepath.Clean(local))
+	if filepath.Ext(rel) != ".scenra" {
+		return "", "", fmt.Errorf("%s is not a Scenra file", rel)
+	}
+	abs := filepath.Join(root, local)
+	if !within(realPath(root), realPath(abs)) {
+		return "", "", fmt.Errorf("%s leads out of %s through a link", rel, root)
+	}
+	if info, err := os.Stat(abs); err == nil && info.IsDir() {
+		return "", "", fmt.Errorf("%s is a folder", rel)
+	}
+	return abs, rel, nil
+}
+
+// problemsOf has done hear the problems of the Scenra file at path, absolute, in the project shown, as get_view tells them, and how its designs lay out; read hears them first, before they lay out.
+func (e *Editor) problemsOf(path string, read, done func(string)) {
+	dir := e.folder.GetUntracked()
+	if dir == "" {
+		read("No folder is open in Scenra.\n")
+		done("No folder is open in Scenra.\n")
+		return
+	}
+	root, files, parts, pics := e.readFolder(dir)
+	rel := e.relTo(root, path)
+	if !slices.ContainsFunc(files, func(f fileView) bool { return f.path == rel }) {
+		// A file of a project nested in the one shown is that project's, which Check tells of.
+		text, _, err := Checked(path)
+		if err != nil {
+			text = err.Error() + "\n"
+		}
+		read(text)
+		done(text)
+		return
+	}
+	text := problems(files, parts, pics, e.designs.GetUntracked(), func(f fileView) bool { return f.path == rel })
+	tell := func(text string) string {
+		if text == "" {
+			return "No problems found.\n"
+		}
+		return text
+	}
+	read(tell(text))
+	var targets []layoutTarget
+	for _, f := range files {
+		if f.path == rel {
+			targets = targetsOf(f.path, f.file, e.allDesigns())
+		}
+	}
+	e.layOut(targets, func(out []laidOut) { done(tell(text + layoutSection(out))) })
+}
+
 // Working says the agent is at work in the folder, while which the user
 // cannot change its files; a caller reading it follows.
 func (e *Editor) Working() bool { return e.a.working() }

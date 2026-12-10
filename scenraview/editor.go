@@ -1010,17 +1010,25 @@ func (e *Editor) Save() {
 // save writes d to its file, and says it did. A document whose file
 // never parsed leaves the file as it is.
 func (e *Editor) save(d *document) bool {
-	if core.Untracked(e.cx, d.unread) {
-		return true
-	}
-	if err := writeFile(d.path, d.doc.GetUntracked().Format()); err != nil {
+	if err := e.store(d); err != nil {
 		e.toasts.Show(ui.ToastContent{Type: ui.ToastError, Title: locales.For(e.cx).SaveFailed(err.Error())})
 		return false
+	}
+	return true
+}
+
+// store writes d to its file as save does, saying why it could not rather than telling the user.
+func (e *Editor) store(d *document) error {
+	if core.Untracked(e.cx, d.unread) {
+		return nil
+	}
+	if err := writeFile(d.path, d.doc.GetUntracked().Format()); err != nil {
+		return err
 	}
 	d.mark()
 	d.gone = false
 	d.dirty.Set(false)
-	return true
+	return nil
 }
 
 // writeFile replaces the file at path with text, leaving the old one

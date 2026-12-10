@@ -11,10 +11,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	agentio "github.com/oneo-me/nsgo-agio/agent"
 	"github.com/oneo-me/nsgo-agio/mcp"
+
+	"github.com/oneo-me/nsgo-scenra/flowfile"
 )
 
 // Control is a second MCP server on the loopback interface, for a host's own clients rather than its agents, such as a command line acting on the window: it answers the agents' tools about any editor attached to its Server, and the host's own tools. Agents never get its address or token, so tools a host adds that change what the user sees stay out of their reach.
@@ -48,6 +51,19 @@ const (
 	ToolZoom    = "zoom"
 )
 
+// The tools a Control adds that change a project's files, as the user does: ToolWrite writes a Scenra file through the editor, which shows it at once, and ToolEdit saves the file shown, or undoes or redoes a change of it.
+const (
+	ToolWrite = "write_file"
+	ToolEdit  = "edit"
+)
+
+// Edits ToolEdit takes.
+const (
+	EditSave = "save"
+	EditUndo = "undo"
+	EditRedo = "redo"
+)
+
 // Zooms ToolZoom takes.
 const (
 	ZoomIn     = "in"
@@ -68,7 +84,7 @@ const ControlName = ServerName + "-control"
 // Control starts a Control serving the editors attached to s, until cx ends.
 func (s *Server) Control(cx *core.Scope, o ControlOptions) (*Control, error) {
 	c := &Control{s: s, cx: cx, o: o, gone: make(chan struct{})}
-	srv, err := mcp.Listen(mcp.Options{Name: ControlName, Tools: slices.Concat(controlTools(), steerTools(), o.Tools), Call: c.call})
+	srv, err := mcp.Listen(mcp.Options{Name: ControlName, Tools: slices.Concat(controlTools(), steerTools(), editTools(), o.Tools), Call: c.call})
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +160,7 @@ func steerTools() []mcp.Tool {
 // call answers a client's call.
 func (c *Control) call(ctx context.Context, name string, arguments json.RawMessage) (string, bool) {
 	switch name {
-	case ToolView, ToolLayout, ToolImage, ToolShow, ToolSelect, ToolSetView, ToolZoom:
+	case ToolView, ToolLayout, ToolImage, ToolShow, ToolSelect, ToolSetView, ToolZoom, ToolWrite, ToolEdit:
 	default:
 		return c.host(ctx, name, arguments)
 	}
@@ -159,6 +175,10 @@ func (c *Control) call(ctx context.Context, name string, arguments json.RawMessa
 	switch name {
 	case ToolShow, ToolSelect, ToolSetView, ToolZoom:
 		return c.steer(ctx, a, name, arguments)
+	case ToolWrite:
+		return c.write(ctx, a, arguments)
+	case ToolEdit:
+		return c.edit(ctx, a, arguments)
 	}
 	return answer(ctx, a, name, arguments)
 }
@@ -494,4 +514,178 @@ func (e *Editor) viewSettings() string {
 	}
 	return fmt.Sprintf("wireframe %s, outlines %s, panels %s, theme %s, lang %s\n", onOff(e.wireframe.GetUntracked()), onOff(!e.outlinesHidden.GetUntracked()),
 		onOff(!e.panelsHidden.GetUntracked()), theme, lang)
+}
+
+// editTools are the tools changing a project's files, which only a Control offers, as agents write the files themselves.
+func editTools() []mcp.Tool {
+	return []mcp.Tool{{Name: ToolWrite,
+		Description: "Write a Scenra file of the project shown, or make it, through the editor, which shows it at once: the file shown takes it as a change undo reverts, and a new file shows. It refuses while the file shown has changes the user has not saved, or an agent is at work in the folder, unless forced, which saves those changes first; and content that does not parse. It answers the file's problems.",
+		InputSchema: map[string]any{"type": "object", "required": []string{"path", "content"}, "properties": naming(map[string]any{
+			"path":    map[string]any{"type": "string", "description": "The file's path in the project shown, such as main.scenra or views/detail.scenra"},
+			"content": map[string]any{"type": "string", "description": "What the file is to hold"},
+			"force":   map[string]any{"type": "boolean", "description": "Save the user's changes and write even while an agent is at work"},
+		})}}, {Name: ToolEdit,
+		Description: "Save the file shown, or undo or redo a change of it, as the menu's items do.",
+		InputSchema: map[string]any{"type": "object", "required": []string{"action"}, "properties": naming(map[string]any{
+			"action": map[string]any{"type": "string", "enum": []string{EditSave, EditUndo, EditRedo}},
+		})}}}
+}
+
+// onEditor has do answer on the UI goroutine of the editor of at, calling done once, and waits for it, until the caller gives up or the editor goes.
+func onEditor(ctx context.Context, at attached, do func(done func(text string, failed bool))) (string, bool) {
+	type reply struct {
+		text   string
+		failed bool
+	}
+	done := make(chan reply, 1)
+	at.e.cx.Post(func() {
+		var once sync.Once
+		do(func(text string, failed bool) { once.Do(func() { done <- reply{text, failed} }) })
+	})
+	select {
+	case r := <-done:
+		return r.text, r.failed
+	case <-at.gone:
+		return "error: the Scenra tab closed before it answered", true
+	case <-ctx.Done():
+		return "error: " + ctx.Err().Error(), true
+	}
+}
+
+// write answers a call of ToolWrite about the editor of at, and has the host reveal the editor once it wrote.
+func (c *Control) write(ctx context.Context, at attached, arguments json.RawMessage) (string, bool) {
+	var w struct {
+		Path    string
+		Content *string
+		Force   bool
+	}
+	if err := json.Unmarshal(arguments, &w); err != nil {
+		return "error: " + err.Error(), true
+	}
+	if w.Path == "" || w.Content == nil {
+		return "error: " + ToolWrite + " takes path and content", true
+	}
+	e := at.e
+	return onEditor(ctx, at, func(done func(string, bool)) {
+		abs, said, err := e.writeAsked(w.Path, *w.Content, w.Force)
+		if err != nil {
+			done("error: "+err.Error(), true)
+			return
+		}
+		if c.o.Reveal != nil {
+			c.o.Reveal(e)
+		}
+		// The problems without how the file lays out answer if laying out takes too long.
+		var timer *time.Timer
+		e.problemsOf(abs, func(quick string) {
+			timer = time.AfterFunc(callLimit, func() { done(said+"\n"+quick, false) })
+		}, func(problems string) {
+			timer.Stop()
+			done(said+"\n"+problems, false)
+		})
+	})
+}
+
+// writeAsked writes content to the Scenra file at path, absolute or relative to the project shown, as ToolWrite asks, on the UI goroutine, saving the user's changes first when force says to, and tells the file's absolute path and what it did.
+func (e *Editor) writeAsked(path, content string, force bool) (string, string, error) {
+	rel, ok := e.inProject(path)
+	if !ok {
+		return "", "", errors.New(strings.TrimSuffix(rel, "."))
+	}
+	if _, _, err := e.target(rel); err != nil {
+		return "", "", err
+	}
+	// Content that cannot be written saves nothing either.
+	if _, err := flowfile.Parse(content); err != nil {
+		return "", "", fmt.Errorf("%s was not written, as what it was given does not parse: %w", rel, err)
+	}
+	d := e.shown()
+	unsaved := d.dirty.GetUntracked() && !d.gone
+	if !force {
+		if unsaved {
+			return "", "", fmt.Errorf("%s has changes the user has not saved; save them, or force writing, which saves them first", e.rel(d.path))
+		}
+		if e.agentAtWork() {
+			return "", "", errors.New("an agent is at work in the folder; wait for it to finish, or force writing")
+		}
+	}
+	if unsaved {
+		if err := e.store(d); err != nil {
+			return "", "", fmt.Errorf("%s could not be saved: %w", e.rel(d.path), err)
+		}
+	}
+	abs, made, err := e.write(rel, []byte(content))
+	if err != nil {
+		return "", "", err
+	}
+	shows := e.shown().path == abs
+	switch {
+	case made && shows:
+		return abs, fmt.Sprintf("Scenra made %s and shows it.", e.rel(abs)), nil
+	case made:
+		return abs, fmt.Sprintf("Scenra made %s.", e.rel(abs)), nil
+	case shows:
+		return abs, fmt.Sprintf("Scenra wrote %s and shows it.", e.rel(abs)), nil
+	}
+	return abs, fmt.Sprintf("Scenra wrote %s.", e.rel(abs)), nil
+}
+
+// edit answers a call of ToolEdit about the editor of at, and has the host reveal the editor once it changed.
+func (c *Control) edit(ctx context.Context, at attached, arguments json.RawMessage) (string, bool) {
+	var a struct{ Action string }
+	if err := json.Unmarshal(arguments, &a); err != nil {
+		return "error: " + err.Error(), true
+	}
+	if edits := []string{EditSave, EditUndo, EditRedo}; !slices.Contains(edits, a.Action) {
+		return "error: " + ToolEdit + " takes action: " + strings.Join(edits, ", "), true
+	}
+	e := at.e
+	return onEditor(ctx, at, func(done func(string, bool)) {
+		text, err := e.edit(a.Action)
+		if err != nil {
+			done("error: "+err.Error(), true)
+			return
+		}
+		if c.o.Reveal != nil {
+			c.o.Reveal(e)
+		}
+		done(text, false)
+	})
+}
+
+// edit saves the file shown, or undoes or redoes a change of it, as action says, on the UI goroutine, and tells what it did.
+func (e *Editor) edit(action string) (string, error) {
+	if e.active.GetUntracked() == nil {
+		return "", errors.New("no file is open")
+	}
+	d := e.shown()
+	name := e.rel(d.path)
+	if action == EditSave {
+		switch {
+		case core.Untracked(e.cx, d.unread):
+			return "", fmt.Errorf("%s has never parsed, so there is nothing to save", name)
+		case !d.dirty.GetUntracked():
+			return fmt.Sprintf("%s has no unsaved changes.", name), nil
+		}
+		if err := e.store(d); err != nil {
+			return "", fmt.Errorf("%s could not be saved: %w", name, err)
+		}
+		return fmt.Sprintf("Scenra saved %s.", name), nil
+	}
+	stack, did := d.undos, "undid"
+	if action == EditRedo {
+		stack, did = d.redos, "redid"
+	}
+	switch {
+	case e.locked():
+		return "", fmt.Errorf("an agent is at work in the folder; %s waits until it finishes", action)
+	case len(stack.GetUntracked()) == 0:
+		return "", fmt.Errorf("%s has no change to %s", name, action)
+	}
+	if action == EditUndo {
+		e.Undo()
+	} else {
+		e.Redo()
+	}
+	return fmt.Sprintf("Scenra %s a change of %s, which has unsaved changes now.", did, name), nil
 }
