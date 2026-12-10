@@ -188,13 +188,15 @@ func (c *Control) steer(ctx context.Context, at attached, name string, arguments
 	done := make(chan reply, 1)
 	e := at.e
 	e.cx.Post(func() {
+		before := e.shown()
 		text, err := e.steer(name, s)
+		// A call failing after it showed another file, such as show naming a design the file lacks, still reveals the tab, as it changed.
+		if c.o.Reveal != nil && (err == nil || e.shown() != before) {
+			c.o.Reveal(e)
+		}
 		if err != nil {
 			done <- reply{"error: " + err.Error(), true}
 			return
-		}
-		if c.o.Reveal != nil {
-			c.o.Reveal(e)
 		}
 		done <- reply{text, false}
 	})

@@ -188,6 +188,7 @@ func TestControlSteersTheEditor(t *testing.T) {
 	dir := folderOfFiles(t, map[string]string{
 		"multi.scenra":         "design first\nbox\n  text \"One\"\n  text \"Uno\"\nend\ndesign second\ntext \"Two\"\n",
 		"flows/pay.scenra":     "flow pay\nnode a \"A\"\nnode b \"B\"\na -> b\n\nflow refund\nnode c \"C\"\n",
+		"flows/broken.scenra":  "flow\nnode a \"A\nnode b\n",
 		"locales/en.yaml":      "hi: Hello\n",
 		"locales/zh-Hans.yaml": "hi: Hi\n",
 	})
@@ -252,6 +253,13 @@ func TestControlSteersTheEditor(t *testing.T) {
 	fails(ToolShow, map[string]any{"path": "locales/en.yaml"}, "locales/en.yaml is not a Scenra file")
 	if len(revealed) != 2 {
 		t.Fatalf("failed calls revealed the tab: %d", len(revealed))
+	}
+	// A file that never parsed shows whole, as the sidebar shows it, so its user can have it fixed; it has no design to fit.
+	ok(ToolShow, map[string]any{"path": "flows/broken.scenra"}, "Scenra shows flows/broken.scenra whole.")
+	fails(ToolShow, map[string]any{"design": "first"}, "broken.scenra has never parsed")
+	fails(ToolShow, map[string]any{"path": "multi.scenra", "design": "third"}, "multi.scenra has no design third")
+	if len(revealed) != 4 {
+		t.Fatalf("showing a file but not its design revealed the tab %d times, not 4", len(revealed))
 	}
 
 	// select checks the element or node is there, keeping the selection when it is not.

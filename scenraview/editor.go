@@ -808,14 +808,17 @@ func (d *document) name() string {
 // show, edit or save; a caller reading it follows.
 func (d *document) unread() bool { return d.broken.Get() != "" && d.doc.Get().Kind == "" }
 
-// FocusDesign has the canvas show the design with id of the file shown, as a tap opening it does, or the whole file for "". It fails when no file shows or it has no such design.
+// FocusDesign has the canvas show the design with id of the file shown, as a tap opening it does, or the whole file for "", which a file that never parsed shows too. It fails when no file shows or it has no such design.
 func (e *Editor) FocusDesign(id string) error {
 	d := e.shown()
-	f, err := d.readable()
-	if err != nil {
-		return err
+	if d.path == "" {
+		return errors.New("no file is open")
 	}
 	if id != "" {
+		f, err := d.readable()
+		if err != nil {
+			return err
+		}
 		if f.Kind == flowfile.Chart {
 			return fmt.Errorf("%s holds flows, not designs", d.name())
 		}
