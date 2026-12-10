@@ -12,10 +12,11 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 | `scenraview/` | The `Editor` of a folder and its views: `Window`, or the `Header`, `Sidebar`, `Workspace` and `Assistant` a host lays out. |
 | `scenraview/editor.go`, `folder.go`, `diagram.go`, `mockup.go` | The open folder and its scan, the document and its history, the flow chart, and drawing and playing designs. |
 | `scenraview/outlet.go`, `layout.go` | Designs filling others' outlets, and the folder laid out unseen for agents. |
-| `scenraview/assistant.go`, `chat.go`, `server.go`, `check.go` | The folder's conversations and their transcript and composer, the MCP server telling agents what the user sees, and problems told without an editor. |
+| `scenraview/assistant.go`, `chat.go`, `server.go`, `control.go`, `check.go` | The folder's conversations and their transcript and composer, the MCP server telling agents what the user sees, the control server a host's own clients drive, and problems told without an editor. |
 | `scenraview/showcase.go`, `cover.go`, `preview.go`, `thumbnail.go` | Read-only drawings: components together, a project drawn small, previews and thumbnails. |
 | `scenraview/locales/` | The views' messages. |
 | `cmd/scenra/` | The app: window, tabs, Home tab, menu, settings, agents and the Kiln offered to them, statistics, the website's demo build, QuickLook extensions and its own `locales/`. |
+| `cmd/scenra/cli/` | The `scenra` command line, which acts on the running app through its control server or checks files without it. |
 | `cmd/scenra/resources/skills/` | `scenra`, teaching agents the format and Kiln's command line anywhere, and `scenra-app`, teaching them the app's server. |
 | `tools/kiln.sh` | Builds the Kiln a release bundles for one target, at the kiln-app commit it pins, with Kiln's license and notices. |
 | `tools/iconsgen/` | Generates the Lucide icon names `flowfile` accepts and the map `scenraview` draws them from. |
@@ -62,3 +63,4 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 | [`flowfile` package comment](flowfile/) | Changing the Scenra file format |
 | [Projects](docs/architecture/projects.md) | Changing how a folder's files, components, outlets, pictures, catalogs or variables fit together |
 | [Editor](docs/architecture/editor.md) | Changing tabs, saving, the canvas, playing designs, the assistant or the server |
+| [Command line](docs/architecture/cli.md) | Changing the `scenra` command, the control server or how it finds the app |
