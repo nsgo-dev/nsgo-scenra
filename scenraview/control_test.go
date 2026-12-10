@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -430,6 +431,15 @@ func TestControlWritesAndEdits(t *testing.T) {
 	fails(ToolEdit, map[string]any{"action": EditRedo}, "home.scenra has no change to redo")
 	ok(ToolEdit, map[string]any{"action": EditSave}, "Scenra saved home.scenra.")
 	ok(ToolEdit, map[string]any{"action": EditSave}, "home.scenra has no unsaved changes.")
+	// A link to the file shown writes the file shown, keeping the link.
+	alias := filepath.Join(dir, "alias.scenra")
+	if err := os.Symlink("home.scenra", alias); err != nil {
+		t.Fatal(err)
+	}
+	ok(ToolWrite, map[string]any{"path": "alias.scenra", "content": "design\ntext \"Linked\"\n"}, "Scenra wrote home.scenra and shows it.")
+	if info, err := os.Lstat(alias); err != nil || info.Mode()&os.ModeSymlink == 0 || !strings.Contains(disk(home), `"Linked"`) || !strings.Contains(shownText(), `"Linked"`) {
+		t.Fatalf("writing through a link left the file %q and shows %q (%v)", disk(home), shownText(), err)
+	}
 	fails(ToolEdit, map[string]any{"action": "print"}, "edit takes action: save, undo, redo")
 	app.Post(func() {
 		f, _ := flowfile.Parse("design\ntext \"Three\"\n")
@@ -444,6 +454,11 @@ func TestControlWritesAndEdits(t *testing.T) {
 	}
 	if got := shownText(); !strings.HasPrefix(got, filepath.Join(dir, "views", "bad.scenra")+" ") {
 		t.Fatalf("the new file shows not: %q", got)
+	}
+	if info, err := os.Stat(filepath.Join(dir, "views", "bad.scenra")); err != nil {
+		t.Fatal(err)
+	} else if runtime.GOOS != "windows" && info.Mode().Perm() != 0o644 {
+		t.Fatalf("the new file's permissions are %v", info.Mode().Perm())
 	}
 	// A file in a folder the sidebar does not list is made, not shown.
 	ok(ToolWrite, map[string]any{"path": "flows/old/a.scenra", "content": "design\n"}, "Scenra made flows/old/a.scenra.\n", "Files in folders, which the editor does not show")

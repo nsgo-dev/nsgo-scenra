@@ -416,6 +416,11 @@ func TestWriteAndEdit(t *testing.T) {
 	if c := last(); c["path"] != "new.scenra" || c["tab"] != "1a2b3c4d" || c["force"] != true {
 		t.Fatalf("write --tab --force called with %v", c)
 	}
+	// Even a file there is here.
+	feedCLI("design\n", "write", "cli_test.go", "--folder", wd)
+	if c := last(); c["path"] != "cli_test.go" {
+		t.Fatalf("write --folder of a file here called with %v", c)
+	}
 	// An empty file is written too, as content.
 	feedCLI("", "write", "empty.scenra")
 	if c := last(); c["content"] != "" {

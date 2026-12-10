@@ -640,8 +640,8 @@ func (c *run) write(args []string, force bool) int {
 			return c.failed(ExitUsage, "scenra write: takes FILE's content on standard input, such as scenra write "+args[0]+" < draft.scenra")
 		}
 	}
-	path, _ := c.fileArg("write", args)
-	// A new file is there from the working directory when its folder is, unless the flags name the tab, whose project a path there is relative to.
+	path := args[0]
+	// A path is the working directory's when its folder is there, unless the flags name the tab, whose project a path is relative to then, even one there is a file of here.
 	if _, err := os.Stat(filepath.Dir(path)); err == nil && !filepath.IsAbs(path) && c.tab == "" && c.folder == "" {
 		if abs, err := filepath.Abs(path); err == nil {
 			path = abs

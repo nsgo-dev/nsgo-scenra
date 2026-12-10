@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -1031,14 +1032,20 @@ func (e *Editor) store(d *document) error {
 	return nil
 }
 
-// writeFile replaces the file at path with text, leaving the old one
-// whole if writing fails.
+// writeFile replaces the file at path with text, leaving the old one whole if writing fails. The file keeps its permissions, and a new one gets those of a file an editor makes, rather than the temporary file's, which only its owner may read.
 func writeFile(path, text string) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".scenra-*")
 	if err != nil {
 		return err
 	}
-	_, err = tmp.WriteString(text)
+	mode := fs.FileMode(0o644)
+	if info, err := os.Stat(path); err == nil {
+		mode = info.Mode().Perm()
+	}
+	err = tmp.Chmod(mode)
+	if err == nil {
+		_, err = tmp.WriteString(text)
+	}
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
 	}

@@ -212,7 +212,12 @@ func (e *Editor) write(path string, data []byte) (string, bool, error) {
 	if _, err := flowfile.Parse(string(data)); err != nil {
 		return "", false, fmt.Errorf("%s was not written, as what it was given does not parse: %w", rel, err)
 	}
-	if d := e.shown(); d.path == abs && d.dirty.GetUntracked() {
+	d := e.shown()
+	// Another name of the file shown, such as a link to it in the project or one differing in case where the file system ignores case, writes the file shown, keeping the link and the user's unsaved changes alike.
+	if d.path != "" && d.path != abs && sameFile(d.path, abs) {
+		abs = d.path
+	}
+	if d.path == abs && d.dirty.GetUntracked() {
 		return "", false, fmt.Errorf("%s has changes the user has not saved", rel)
 	}
 	_, err = os.Stat(abs)
@@ -223,7 +228,7 @@ func (e *Editor) write(path string, data []byte) (string, bool, error) {
 	if err := writeFile(abs, string(data)); err != nil {
 		return "", false, err
 	}
-	if d := e.shown(); d.path == abs {
+	if d.path == abs {
 		// The file's stamp may not change within the clock's resolution, so it reads again whatever it holds.
 		d.stamp = stamp{}
 		e.reload(d)
@@ -235,6 +240,16 @@ func (e *Editor) write(path string, data []byte) (string, bool, error) {
 		}
 	}
 	return abs, made, nil
+}
+
+// sameFile says the paths a and b name one file that exists.
+func sameFile(a, b string) bool {
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	bi, err := os.Stat(b)
+	return err == nil && os.SameFile(ai, bi)
 }
 
 // target is the absolute path of the Scenra file at path, relative to the project shown with slashes, and that path cleaned, or why it is no file Write may write.
