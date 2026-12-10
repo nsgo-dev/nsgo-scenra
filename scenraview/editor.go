@@ -287,6 +287,13 @@ func (e *Editor) ID() string {
 	return folderID(e.scanning)
 }
 
+// folderNow is the open folder, "" while none is, for goroutines other than the UI's.
+func (e *Editor) folderNow() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.scanning
+}
+
 // folderID is the ID of an editor of the folder dir.
 func folderID(dir string) string {
 	if dir == "" {
