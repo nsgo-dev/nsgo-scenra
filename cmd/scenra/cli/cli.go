@@ -339,10 +339,13 @@ func (c *run) reach(ctx context.Context, name string, args map[string]any) (text
 	return "", false, err
 }
 
-// launch starts Scenra, then calls the tool name with args once it publishes its session, and says why it did not.
+// launch starts Scenra, unless a copy of it runs already, then calls the tool name with args once it publishes its session, and says why it did not.
 func (c *run) launch(ctx context.Context, name string, args map[string]any) (string, bool, error) {
-	if err := LaunchApp(c.focus); err != nil {
-		return "", false, fmt.Errorf("Scenra is not running, and did not start: %w", err)
+	running := AppRunning()
+	if !running {
+		if err := LaunchApp(c.focus); err != nil {
+			return "", false, fmt.Errorf("Scenra is not running, and did not start: %w", err)
+		}
 	}
 	wait := time.NewTimer(launchWait)
 	defer wait.Stop()
@@ -353,6 +356,9 @@ func (c *run) launch(ctx context.Context, name string, args map[string]any) (str
 		case <-ctx.Done():
 			return "", false, ctx.Err()
 		case <-wait.C:
+			if running {
+				return "", false, errors.New("Scenra runs but does not answer the command line, as versions before 0.5.4 do; update it or quit it")
+			}
 			return "", false, fmt.Errorf("Scenra did not start within %s", launchWait)
 		case <-tick.C:
 			if text, refused, err := c.reach(ctx, name, args); err == nil || ctx.Err() != nil {

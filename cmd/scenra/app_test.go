@@ -27,7 +27,7 @@ import (
 	"github.com/oneo-me/nsgo-scenra/scenraview"
 )
 
-// TestMain gives the platform the main thread under nsgo test -target, keeps the sessions the app publishes for the command line out of the user's own folder, and keeps the command line from starting the app.
+// TestMain gives the platform the main thread under nsgo test -target, keeps the sessions the app publishes for the command line out of the user's own folder, and keeps the command line from starting the app or waiting for the user's own.
 func TestMain(m *testing.M) {
 	nsgotest.MainFunc(func() int {
 		dir, err := os.MkdirTemp("", "scenra-control-")
@@ -37,6 +37,7 @@ func TestMain(m *testing.M) {
 		defer os.RemoveAll(dir)
 		cli.Dir = func() (string, error) { return dir, nil }
 		cli.LaunchApp = func(bool) error { return errors.New("tests start no app") }
+		cli.AppRunning = func() bool { return false }
 		return m.Run()
 	})
 }

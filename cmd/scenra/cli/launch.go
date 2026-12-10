@@ -52,6 +52,17 @@ var LaunchApp = func(focus bool) error {
 	return cmd.Process.Release()
 }
 
+// AppRunning says whether a copy of Scenra runs on macOS, whichever bundle it was started from, so that a command waits for it rather than starting another copy beside it, which would share its storage. A copy may run without answering, as versions before the command line do. Tests replace it, as the user's own Scenra may run beside them.
+var AppRunning = func() bool {
+	app := core.App()
+	if runtime.GOOS != "darwin" || app.ID == "" || app.Development {
+		// Windows and Linux hand a second start to the copy running.
+		return false
+	}
+	out, err := exec.Command("lsappinfo", "find", "bundleid="+app.ID).Output()
+	return err == nil && strings.Contains(string(out), "ASN:")
+}
+
 // runOpen runs macOS's open with args, which tests replace.
 var runOpen = func(args ...string) error {
 	out, err := exec.Command("open", args...).CombinedOutput()

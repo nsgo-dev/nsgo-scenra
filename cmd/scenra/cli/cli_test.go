@@ -21,10 +21,11 @@ import (
 // sessionsIn points Dir at a folder of the test's and returns it, and fails starting the app, as tests start none.
 func sessionsIn(t *testing.T) string {
 	dir := filepath.Join(t.TempDir(), "control")
-	old, launch := Dir, LaunchApp
+	old, launch, running := Dir, LaunchApp, AppRunning
 	Dir = func() (string, error) { return dir, nil }
 	LaunchApp = func(bool) error { return errors.New("tests start no app") }
-	t.Cleanup(func() { Dir, LaunchApp = old, launch })
+	AppRunning = func() bool { return false }
+	t.Cleanup(func() { Dir, LaunchApp, AppRunning = old, launch, running })
 	return dir
 }
 
@@ -320,6 +321,20 @@ func TestCommandsStartTheApp(t *testing.T) {
 	}
 	if code, _, _ := runCLI("home", "--no-launch"); code != ExitUnreachable || launched != 1 {
 		t.Fatalf("home --no-launch started the app")
+	}
+
+	// A copy running that publishes no session, as one before the command line, is waited for, never joined by another.
+	AppRunning = func() bool { return true }
+	if code, _, errOut := runCLI("home"); code != ExitUnreachable || launched != 1 || !strings.Contains(errOut, "does not answer the command line") {
+		t.Fatalf("home beside a copy not answering = %d %q, started %d times", code, errOut, launched)
+	}
+	// One still starting answers once it publishes its session.
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		app(t, func(context.Context, string, json.RawMessage) (string, bool) { return "home", false })
+	}()
+	if code, out, errOut := runCLI("home"); code != ExitOK || launched != 1 {
+		t.Fatalf("home beside a copy starting = %d %q %q, started %d times", code, out, errOut, launched)
 	}
 }
 
