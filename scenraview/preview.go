@@ -22,8 +22,10 @@ type Preview struct {
 	Path    string
 	Source  string
 	Project string
-	TestID  string
-	Style   core.Style
+	// Models, when set, draws the 3D models, placeholders without it.
+	Models Models
+	TestID string
+	Style  core.Style
 }
 
 // Render implements core.Node.
@@ -75,7 +77,7 @@ func (p Preview) Render(cx *core.Scope) core.Node {
 		TestID:    "preview-camera",
 		State:     c,
 		FitMargin: designFitMargin,
-		Content:   Still{Source: source, Project: project, TestID: "preview-still"},
+		Content:   Still{Source: source, Project: project, Models: p.Models, TestID: "preview-still"},
 		Children:  []core.Node{toolbar},
 	}
 	return core.View{

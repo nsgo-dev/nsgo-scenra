@@ -45,6 +45,12 @@ type selection struct {
 	wireframe bool
 	// live says the drawing is the editor's canvas, where videos play; every other drawing is still and shows their posters, as a native player is not captured offscreen.
 	live bool
+	// models draws the 3D models, placeholders without it. follow says they follow their files though nothing plays, as on the components page, and wait that they are drawn before anything shows, as in a thumbnail.
+	models       Models
+	follow, wait bool
+	// camera, when set, is where the model el at key is seen from now, and turning the key of the one the user is turning, "" for none.
+	camera  func(key string, el flowfile.Element) flowfile.Camera
+	turning func() string
 	// loads, when set, counts the images drawn that have not loaded yet, which a capture waits for.
 	loads  *imageLoads
 	isView bool
@@ -639,7 +645,7 @@ func elements(cx *core.Scope, els []flowfile.Element, parent []int, sel selectio
 // pointer or plays its tap; its own press is for the keyboard and
 // assistive technology. A panel shows while its tab does, and a box
 // whose tap leads to what shows is selected. An image shows the picture
-// of the assets folder or the URL its src names; one without a src, one
+// of the assets folder or the URL its src names, and a model the 3D object of its file where the host draws them; one without a src, one
 // of a picture the folder lacks, an SVG NSGo cannot read, or a use of a component that is
 // missing or in which it is, draws a placeholder. A use draws its
 // component with what it changes, in the use's place when it has one
@@ -876,6 +882,24 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			return placeholder(lucide.VideoOff)
 		}
 		return placeholder(lucide.Video)
+	case "model":
+		if sel.wireframe {
+			return sel.wireImage(cx, class, el.Text, testID, press, layout, hide)
+		}
+		if sel.unseen {
+			return core.View{Class: "h-40 overflow-hidden " + class, Label: el.Text, OnLayout: layout, StyleFunc: hide}
+		}
+		src := el.Attr("src")
+		p, ok := flowfile.AssetPath(src)
+		pic, there := sel.assets[p]
+		switch {
+		case src != "" && !(ok && there && flowfile.IsModel(p)):
+			return placeholder(lucide.PackageX)
+		case src == "" || sel.models == nil:
+			return placeholder(lucide.Box)
+		}
+		return core.View{Class: "h-40 overflow-hidden " + class, Role: core.RoleImage, Label: el.Text, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide,
+			Children: modelDrawing(cx, el, key, pic, sel)}
 	case "svg":
 		doc, err := core.ParseSVG([]byte(el.Text))
 		if err != nil {

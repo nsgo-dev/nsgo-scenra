@@ -27,6 +27,7 @@ import (
 
 	"github.com/oneo-me/nsgo-scenra/cmd/scenra/cli"
 	"github.com/oneo-me/nsgo-scenra/cmd/scenra/locales"
+	"github.com/oneo-me/nsgo-scenra/cmd/scenra/models"
 	"github.com/oneo-me/nsgo-scenra/scenraview"
 	words "github.com/oneo-me/nsgo-scenra/scenraview/locales"
 )
@@ -93,13 +94,15 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 	var t *tabs
 	settings := func() { settingsOpen.Set(true) }
 	agentSettings := func() { settingsPage.Set("agents"); settingsOpen.Set(true) }
+	kilnModels := models.New(cx.CacheDir())
 	// Each tab's editor works in its own folder, which its conversations
 	// name to the server.
-	t = newTabs(cx, toasts, newRecents(cx), func(cx *core.Scope, dir string) *scenraview.Editor {
+	t = newTabs(cx, toasts, newRecents(cx), kilnModels, func(cx *core.Scope, dir string) *scenraview.Editor {
 		e := scenraview.New(cx, scenraview.Options{
 			Agents:     m,
 			OpenAgents: agentSettings,
 			Toaster:    toasts,
+			Models:     kilnModels,
 			Remember:   "editor",
 			OnSend:     stats.sent,
 			Folder:     dir,

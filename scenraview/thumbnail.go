@@ -15,8 +15,10 @@ import (
 // components when it can, but without tools. A file that is broken, empty
 // or unreadable draws nothing, so Finder keeps the file's icon.
 type Thumbnail struct {
-	Path   string
-	Size   core.Size
+	Path string
+	Size core.Size
+	// Models, when set, draws the 3D models, placeholders without it.
+	Models Models
 	TestID string
 }
 
@@ -46,7 +48,7 @@ func (t Thumbnail) Render(cx *core.Scope) core.Node {
 		Children: []core.Node{camera.View{
 			State:     &camera.State{},
 			FitMargin: margin,
-			Content:   Still{Source: source, Project: ProjectOf(t.Path), TestID: "thumbnail-still"},
+			Content:   Still{Source: source, Project: ProjectOf(t.Path), Models: t.Models, wait: true, TestID: "thumbnail-still"},
 		}},
 	}
 }

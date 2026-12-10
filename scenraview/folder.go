@@ -180,11 +180,12 @@ type assets map[string]asset
 // of the catalogs of the projects it is nested in lending it messages,
 // which tells them apart without comparing them. The bytes stay the same
 // slice while the file does, so NSGo keeps the picture it decoded.
-// A video's file is where it is on the local disk, which the player opens, "" for one of files a host gives.
+// A video's file is where it is on the local disk, which the player opens, "" for one of files a host gives; a model's is its path there or, for one of those, in files.
 type asset struct {
 	stamp  stamp
 	lent   []stamp
 	file   string
+	files  fs.FS
 	data   []byte
 	blob   *assetBlob
 	hash   [32]byte
@@ -456,7 +457,7 @@ func (s scanner) read(p string, parse func(c *scanned)) scanned {
 
 // asset reads the file at p, at rel in its project, when it is one
 // designs draw from, and says whether the project has it: a picture or
-// font of its assets folder, too large for none, a video of it, a catalog of its
+// font of its assets folder, too large for none, a video or 3D model of it, a catalog of its
 // locales folder or its variables.
 func (s scanner) asset(p, rel string) (asset, bool) {
 	switch {
@@ -468,6 +469,10 @@ func (s scanner) asset(p, rel string) (asset, bool) {
 			a.file = s.abs(p)
 		}
 		return a, true
+	case flowfile.IsModel(rel):
+		// What draws a model follows its file and those it is built from, so the scan only tells it is there, and one that changed draws no design again.
+		s.read(p, func(*scanned) {})
+		return asset{file: s.abs(p), files: s.files}, true
 	case flowfile.IsAsset(rel):
 		c := s.read(p, func(c *scanned) {
 			if c.stamp.size > 0 && c.stamp.size <= assetLimit {
@@ -716,7 +721,7 @@ func (t tree) designRoot(top string) (design, repo string, ok bool) {
 	return d, repo, true
 }
 
-// inheritAssets adds the pictures and videos of dir's assets folder to pics,
+// inheritAssets adds the pictures, videos and 3D models of dir's assets folder to pics,
 // leaving any picture pics already holds alone, so a project's own
 // assets take precedence.
 func (s scanner) inheritAssets(dir string, pics assets) {
@@ -735,7 +740,7 @@ func (s scanner) inheritAssets(dir string, pics assets) {
 			return nil
 		}
 		rel, ok := s.rel(dir, p)
-		if !ok || (!flowfile.IsAsset(rel) && !flowfile.IsVideo(rel) && !flowfile.IsFont(rel)) {
+		if !ok || (!flowfile.IsAsset(rel) && !flowfile.IsVideo(rel) && !flowfile.IsModel(rel) && !flowfile.IsFont(rel)) {
 			return nil
 		}
 		if _, taken := pics[rel]; taken {

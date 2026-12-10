@@ -62,6 +62,8 @@ type tabs struct {
 	// editor is an editor of the folder, made in the tab's scope.
 	editor func(cx *core.Scope, folder string) *scenraview.Editor
 	recent *recents
+	// models draws the 3D models of the recent folders' covers.
+	models scenraview.Models
 	// closed are the tabs closed in this run, the latest last, which Reopen Closed Tab opens again.
 	closed *core.Signal[[]savedTab]
 	// asking is set while the user is asked whether to stop agents at work, so another close or quit meanwhile asks no second time.
@@ -70,8 +72,8 @@ type tabs struct {
 	stopping bool
 }
 
-func newTabs(cx *core.Scope, toasts *ui.Toaster, recent *recents, editor func(cx *core.Scope, folder string) *scenraview.Editor) *tabs {
-	t := &tabs{cx: cx, toasts: toasts, recent: recent, editor: editor,
+func newTabs(cx *core.Scope, toasts *ui.Toaster, recent *recents, models scenraview.Models, editor func(cx *core.Scope, folder string) *scenraview.Editor) *tabs {
+	t := &tabs{cx: cx, toasts: toasts, recent: recent, models: models, editor: editor,
 		open: core.NewSignalFunc(cx, []*tab(nil), slices.Equal[[]*tab]), shown: core.NewSignal[*tab](cx, nil),
 		closed: core.NewSignalFunc(cx, []savedTab(nil), slices.Equal[[]savedTab])}
 	t.restore()

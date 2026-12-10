@@ -330,7 +330,7 @@ func (e *Editor) renderTargetPNG(target layoutTarget, element string, done func(
 		parts, pics, ds := e.parts.GetUntracked(), e.assets.GetUntracked(), e.allDesigns()
 		e.captureInWindow(winSize, func(wcx *core.Scope, ref *core.Ref, onReady func(), loads *imageLoads) core.Node {
 			still := stillSelection(wcx, target.file.Screens, parts, pics)
-			still.loads = loads
+			still.loads, still.models = loads, e.opts.Models
 			still.origins = []core.Point{{}}
 			still.bare = func() bool { return true }
 			still.wireframe = e.Wireframe()
@@ -493,7 +493,11 @@ func (e *Editor) captureInWindow(size core.Size, build func(wcx *core.Scope, ref
 					return
 				}
 				started = true
-				loads.wait(wcx, exportImageWait, func() {
+				limit := exportImageWait
+				if loads.models {
+					limit = modelWait
+				}
+				loads.wait(wcx, limit, func() {
 					if desktop.IsAvailable(wcx) {
 						// Give the native window compositor one brief tick to paint its first frame.
 						time.AfterFunc(exportCaptureDelay, func() {
@@ -559,7 +563,9 @@ func sanitizeExportName(s string) string {
 // imageLoads counts the images of a capture that have not loaded yet, so that it does not capture an image before its pixels arrive. Its methods run on the UI goroutine.
 type imageLoads struct {
 	pending int
-	then    func()
+	// models says some are pictures of 3D models, which take longer.
+	models bool
+	then   func()
 }
 
 // add counts one image more and returns its OnLoadEnd, which counts it as loaded, once, after it loads or fails; nil on a nil imageLoads, as drawings other than captures have.
@@ -579,6 +585,14 @@ func (l *imageLoads) add() func() {
 			l.release()
 		}
 	}
+}
+
+// addModel is add for the picture of a 3D model, which counts as loaded once it is rendered.
+func (l *imageLoads) addModel() func() {
+	if l != nil {
+		l.models = true
+	}
+	return l.add()
 }
 
 // wait runs then once no image counted is loading, or after limit, so that an image whose load never ends does not hold the capture.

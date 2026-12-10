@@ -20,9 +20,11 @@ const coverInset = 12
 // read, and Empty, when set, once it is read and the project has no design.
 type Cover struct {
 	Folder, File string
-	TestID       string
-	Style        core.Style
-	Empty        core.Node
+	// Models, when set, draws the 3D models, placeholders without it.
+	Models Models
+	TestID string
+	Style  core.Style
+	Empty  core.Node
 }
 
 // Render implements core.Node.
@@ -75,6 +77,7 @@ func (c Cover) Render(cx *core.Scope) core.Node {
 		sel.bare = func() bool { return true }
 		sel.still = true
 		sel.maxPixels = 512
+		sel.models = c.Models
 		return core.View{OnLayout: func(b core.Bounds) { size.Set(b.Size) },
 			StyleFunc: func() core.Style {
 				k, b, s := scale(), box.Get(), size.Get()

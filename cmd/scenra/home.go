@@ -120,7 +120,7 @@ func recentCard(cx *core.Scope, t *tabs, item func() recentFolder) core.Node {
 		if missing.Get() {
 			icon, id = lucide.FolderX, "recent-cover-missing"
 		}
-		return scenraview.Cover{Folder: dir, File: file.Get(), TestID: "recent-cover",
+		return scenraview.Cover{Folder: dir, File: file.Get(), Models: t.models, TestID: "recent-cover",
 			Style: core.Style{Height: core.Pt(coverHeight)},
 			Empty: core.View{TestID: id, Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0),
 				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}, Children: []core.Node{ui.Icon(icon, 28, colors.Muted)}}}

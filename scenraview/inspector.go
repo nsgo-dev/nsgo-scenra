@@ -613,7 +613,7 @@ func layerLabel(f flowfile.File, pics assets, lang, key string, tr locales.Messa
 		if el.Text != "" {
 			return el.Text
 		}
-	case "image", "video":
+	case "image", "video", "model":
 		if el.Text != "" {
 			return el.Text
 		}
@@ -710,6 +710,8 @@ func layerIcon(f flowfile.File, key string, colors ui.Colors) (func() *core.SVG,
 		return lucide.Image, colors.Muted
 	case "video":
 		return lucide.Video, colors.Muted
+	case "model":
+		return lucide.Box, colors.Muted
 	case "svg":
 		return lucide.PenTool, colors.Muted
 	case "use":
@@ -982,7 +984,7 @@ func elementProperties(cx *core.Scope, f flowfile.File, pics assets, key string,
 		{"glass", tr.PropGlass()},
 		{"mode", tr.PropMode()},
 	}
-	seen := map[string]bool{"note": true, "src": true, "tap": true, "class": true}
+	seen := map[string]bool{"note": true, "src": true, "tap": true, "class": true, "camera": el.Kind == "model", "spin": el.Kind == "model"}
 	for _, spec := range shortAttrs {
 		seen[spec.key] = true
 		if v := el.Attr(spec.key); v != "" {
@@ -1016,6 +1018,13 @@ func elementProperties(cx *core.Scope, f flowfile.File, pics assets, key string,
 			content = append(content, propField(cx, tr.PropSrc(), src, true, "prop-src"))
 		}
 	}
+	if el.Kind == "model" {
+		camera := el.Camera()
+		content = append(content, propGrid([]core.Node{
+			propField(cx, tr.PropCamera(), degrees(camera.Azimuth)+" "+degrees(camera.Elevation), true, "prop-camera"),
+			propField(cx, tr.PropSpin(), tr.DegreesPerSecond(degrees(el.Spin())), true, "prop-spin"),
+		})...)
+	}
 	if note := el.Attr("note"); note != "" {
 		content = append(content, propField(cx, tr.Note(), note, false, "prop-note"))
 	}
@@ -1040,6 +1049,9 @@ func elementProperties(cx *core.Scope, f flowfile.File, pics assets, key string,
 	}
 	return propGroups(cx, propGrid(identity), content, style)
 }
+
+// degrees writes an angle.
+func degrees(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + "°" }
 
 // screenProperties renders the read-only Sketch-style properties of a selected
 // screen or component root.

@@ -118,7 +118,7 @@ type lookDeps struct {
 
 // collectLookDeps walks f, the components it uses transitively, its outlet
 // hosts and any designs currently shown in its outlets to collect the exact
-// components, image and video assets, posters included, and designs whose changes affect rendering.
+// components, image, video and model assets, posters included, and designs whose changes affect rendering.
 func collectLookDeps(name string, f flowfile.File, parts components, ds designs, shown fills) lookDeps {
 	deps := lookDeps{
 		parts:   map[string]struct{}{},
@@ -204,7 +204,7 @@ func collectLookDeps(name string, f flowfile.File, parts components, ds designs,
 	return deps
 }
 
-// collectPartsAssets returns the image and video asset paths, posters included, referenced by any component
+// collectPartsAssets returns the image, video and model asset paths, posters included, referenced by any component
 // in parts (including variants).
 func collectPartsAssets(parts components) map[string]struct{} {
 	out := map[string]struct{}{}
@@ -254,9 +254,9 @@ func sameAsset(x, y asset) bool {
 	return x.stamp == y.stamp && slices.Equal(x.lent, y.lent)
 }
 
-// sameAssetsFor reports whether a and b agree on all non-image assets (locales,
-// variables, fonts) and on every image asset in used, ignoring unrelated image
-// files.
+// sameAssetsFor reports whether a and b agree on all assets but images and 3D
+// models (locales, variables, fonts) and on every one of those in used, ignoring
+// unrelated files.
 func sameAssetsFor(a, b assets, used map[string]struct{}) bool {
 	for p := range used {
 		x, okA := a[p]
@@ -266,7 +266,7 @@ func sameAssetsFor(a, b assets, used map[string]struct{}) bool {
 		}
 	}
 	for k, x := range a {
-		if flowfile.IsAsset(k) {
+		if flowfile.IsAsset(k) || flowfile.IsModel(k) {
 			continue
 		}
 		if y, ok := b[k]; !ok || !sameAsset(x, y) {
@@ -274,7 +274,7 @@ func sameAssetsFor(a, b assets, used map[string]struct{}) bool {
 		}
 	}
 	for k := range b {
-		if flowfile.IsAsset(k) {
+		if flowfile.IsAsset(k) || flowfile.IsModel(k) {
 			continue
 		}
 		if _, ok := a[k]; !ok {
@@ -322,9 +322,8 @@ func sameLook(a, b lookOf) bool {
 // designPane is the designs of the file shown on the canvas, packed under
 // their captions when there are several, with its zoom
 // tools, played as the app would be. A layer over the designs takes the
-// pointer and finds the element under it itself, as the camera's
-// transform moves the design where the platforms' hit testing does not
-// follow: an outline marks the element the pointer is over, pressing an
+// pointer and finds the element under it itself, so what a press means is
+// decided in one place: an outline marks the element the pointer is over, pressing an
 // element with a tap plays it, as do those it holds, and pressing another
 // selects it, as secondary clicking or Alt-pressing does one with a tap,
 // and pressing around it clears the selection. What can be tapped glows a
@@ -359,7 +358,12 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 		name := e.designName(d.path)
 		parts, pics, ds := e.parts.Get(), e.assets.Get(), e.designs.Get()
 		deps := collectLookDeps(name, f, parts, ds, play.shown.Get())
-		return lookOf{text: f.Format(), name: name, doc: f, parts: parts, assets: pics, designs: ds, deps: deps}
+		// A model turned keeps its drawing, which follows its camera, where each is drawn once from this file; an outlet or a variant beside it draws from it again.
+		text := f.Format()
+		if !deps.allDesigns && (f.Kind != flowfile.Component || len(f.Screens) > 0 && len(f.Screens[0].Variants) == 0 && len(modesBeside(f, 0, pics)) == 0) {
+			text = drawnText(f)
+		}
+		return lookOf{text: text, name: name, doc: f, parts: parts, assets: pics, designs: ds, deps: deps}
 	}, sameLook)
 	// The outlets play the folder's designs, the one shown as it is here.
 	play.designs = func() designs {
@@ -422,8 +426,21 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 		e.reloads.Get()
 		cx.Post(flash)
 	})
+	// turn is the model the user is turning.
+	turn := core.NewSignal(cx, turning{})
 	sel := selection{
-		live:     true,
+		live:    true,
+		models:  e.opts.Models,
+		turning: func() string { return turn.Get().key },
+		camera: func(key string, el flowfile.Element) flowfile.Camera {
+			if t := turn.Get(); t.key == key {
+				return t.camera
+			}
+			if now, ok := elementOf(e.cur().doc.Get(), key); ok && now.Kind == el.Kind {
+				return now.Camera()
+			}
+			return el.Camera()
+		},
 		bare:     e.OutlinesHidden,
 		selected: func() string { return e.cur().element.Get() },
 		choose: func(path string) {
@@ -626,7 +643,7 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 			still.bare = sel.bare
 			still.wireframe = sel.wireframe
 			still.zoom = sel.zoom
-			still.live = sel.live
+			still.live, still.models = sel.live, sel.models
 			still.locale = sel.locale
 			still.appearance = sel.appearance
 			screens = []core.Node{withVariants(cx, s, 0, framed(0, screenView(cx, s, 0, sel)), still)}
@@ -692,7 +709,15 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 		})
 	}
 	sized := core.View{OnLayout: func(b core.Bounds) { content.Set(b.Size) }, Children: []core.Node{picture}}
-	canvas := camera.View{TestID: "design-camera", State: c, Content: sized, OnPress: press, OnHover: pointAt, FitMargin: designFitMargin, MinZoom: minZoom, MaxZoom: maxZoom, Style: overflowing,
+	turner := modelTurner(cx, e, turn, func(src string) bool {
+		p, ok := flowfile.AssetPath(src)
+		_, there := look.Get().assets[p]
+		return ok && there && flowfile.IsModel(p)
+	}, func(key string) (core.Bounds, bool) {
+		sel.laidOut.Get()
+		return sel.bounds(key)
+	})
+	canvas := camera.View{TestID: "design-camera", State: c, Content: core.View{Children: []core.Node{sized, turner}}, OnPress: press, OnHover: pointAt, FitMargin: designFitMargin, MinZoom: minZoom, MaxZoom: maxZoom, Style: overflowing,
 		Cursor: func() core.Cursor {
 			if tappable.Get() {
 				return core.CursorPointer

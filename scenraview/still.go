@@ -38,8 +38,12 @@ type Still struct {
 	Source  string
 	Project string
 	Files   fs.FS
-	TestID  string
-	Style   core.Style
+	// Models, when set, draws the 3D models, placeholders without it.
+	Models Models
+	TestID string
+	Style  core.Style
+	// wait has the models drawn as they lay out rather than later, for a drawing taken at once.
+	wait bool
 }
 
 // Drawable reports whether Still draws source: designs, a component or
@@ -115,6 +119,7 @@ func (s Still) Render(cx *core.Scope) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		p := read.Get()
 		sel := stillSelection(cx, f.Screens, p.parts, p.pics)
+		sel.models, sel.wait = s.Models, s.wait
 		sel.bare = func() bool { return true }
 		// The file is the project's under a name of its own, as this
 		// version of it may not be the one the project holds.

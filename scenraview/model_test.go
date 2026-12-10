@@ -1,0 +1,307 @@
+package scenraview
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+
+	"github.com/oneo-me/nsgo-scenra/flowfile"
+)
+
+// fakeModels draws models without a 3D engine: a view telling where it is seen from on the canvas, and a plain picture still.
+type fakeModels struct {
+	mu      sync.Mutex
+	mounted int
+	asked   []string
+	// broken are the files that do not build.
+	broken map[string]bool
+}
+
+func (m *fakeModels) View(cx *core.Scope, model Model, look ModelLook) core.Node {
+	m.mu.Lock()
+	m.mounted++
+	m.mu.Unlock()
+	cx.Post(func() { look.OnShown(!m.broken[filepath.Base(model.File)]) })
+	return core.Group{
+		core.Text{TestID: "model-camera", ContentFunc: func() string { return look.Camera().String() }},
+		core.Text{TestID: "model-zoom", ContentFunc: func() string { return fmt.Sprintf("%.2f", look.Zoom()) }},
+		core.Show{When: func() bool { return look.Spin() > 0 }, Then: func(*core.Scope) core.Node { return core.Text{Content: "spins", TestID: "model-spins"} }},
+		core.Show{When: look.Turning, Then: func(*core.Scope) core.Node { return core.Text{Content: "turning", TestID: "model-turning"} }},
+	}
+}
+
+func (m *fakeModels) Render(_ context.Context, model Model, width, height int) (*image.RGBA, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.asked = append(m.asked, filepath.Base(model.File)+" "+model.Camera.String())
+	if m.broken[filepath.Base(model.File)] {
+		return nil, errors.New("does not build")
+	}
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	img.SetRGBA(0, 0, color.RGBA{255, 0, 0, 255})
+	return img, nil
+}
+
+func (m *fakeModels) mounts() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.mounted
+}
+
+// startModels starts the Window drawing models with models, and opens the file name of the folder dir.
+func startModels(t *testing.T, models Models, dir, name string) (*nsgotest.App, *Editor) {
+	t.Helper()
+	var e *Editor
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		e = New(cx, Options{Models: models})
+		return Window{Editor: e}
+	})
+	openPath(t, app, e, filepath.Join(dir, name))
+	app.WaitFor("id:design", 5*time.Second)
+	return app, e
+}
+
+const modelDesign = "design width=400 height=400\nbox class=\"p-5\"\n  model \"A mug\" src=assets/mug.cad.yaml camera=\"35 15\" class=\"h-64\"\nend\n"
+
+func TestModelsArePlaceholdersWithoutAHostDrawingThem(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{"home.scenra": modelDesign, "assets/mug.cad.yaml": "parts: []\n"})
+	app, e := startModels(t, nil, dir, "home.scenra")
+	app.WaitFor("id:element-0/0.0", 5*time.Second)
+	if v := app.Find("id:element-0/0.0"); v.Props.Label != "A mug" || app.Exists("id:element-0/0.0 >> id:model-camera") {
+		t.Fatalf("a model without a host to draw it is %q", v.Props.Label)
+	}
+	app.Post(func() { e.shown().element.Set("0/0.0") })
+	app.Settle()
+	if app.Exists("id:design-turn") {
+		t.Fatal("a model nothing draws can be turned")
+	}
+}
+
+// Scenra's own 3D engine stays in the app, so others embedding the editor link none.
+func TestTheEditorLinksNo3DEngine(t *testing.T) {
+	out, err := exec.Command("go", "list", "-deps", ".").CombinedOutput()
+	if err != nil {
+		t.Skipf("go list: %v\n%s", err, out)
+	}
+	for _, dep := range strings.Fields(string(out)) {
+		if strings.Contains(dep, "kiln") || strings.HasPrefix(dep, "github.com/nsgo-dev/game/") {
+			t.Errorf("scenraview links %s", dep)
+		}
+	}
+}
+
+func TestTurningASelectedModelSavesItsCameraAsOneUndo(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{"home.scenra": modelDesign, "assets/mug.cad.yaml": "parts: []\n"})
+	models := &fakeModels{}
+	app, e := startModels(t, models, dir, "home.scenra")
+	app.WaitFor("id:model-camera", 5*time.Second)
+	camera := func() string { return app.Find("id:model-camera").Text }
+	if camera() != "35 15" || app.Exists("id:design-turn") {
+		t.Fatalf("the model shows from %s, and an unselected one can be turned: %v", camera(), app.Exists("id:design-turn"))
+	}
+	app.Post(func() { e.shown().element.Set("0/0.0") })
+	app.WaitFor("id:design-turn", time.Second)
+	mounts := models.mounts()
+	fitted := app.Find("id:model-zoom").Text
+	app.Post(e.ZoomIn)
+	app.Settle()
+	if zoomed := app.Find("id:model-zoom").Text; zoomed == fitted || models.mounts() != mounts {
+		t.Fatalf("zooming in shows the model at %s, as before", zoomed)
+	}
+	app.Pan("id:design-turn", core.Point{}, core.Point{X: -50, Y: 10}, core.Point{X: -100, Y: 20})
+	app.Settle()
+	var saved string
+	var undos int
+	read := func() {
+		app.Post(func() {
+			el, _ := elementOf(e.shown().doc.GetUntracked(), "0/0.0")
+			saved, undos = el.Attr("camera"), len(e.shown().undos.GetUntracked())
+		})
+		app.Settle()
+	}
+	read()
+	if saved != "80 24" || undos != 1 || camera() != "80 24" || app.Exists("id:model-turning") {
+		t.Fatalf("turning saved camera=%q with %d undos and shows %s", saved, undos, camera())
+	}
+	app.Post(e.Undo)
+	read()
+	if saved != "35 15" || camera() != "35 15" {
+		t.Fatalf("undo left camera=%q, showing %s", saved, camera())
+	}
+	app.Post(e.Redo)
+	read()
+	if saved != "80 24" || camera() != "80 24" {
+		t.Fatalf("redo left camera=%q, showing %s", saved, camera())
+	}
+	if models.mounts() != mounts {
+		t.Fatalf("turning drew the design again, mounting its model %d times more", models.mounts()-mounts)
+	}
+	app.Post(func() { e.Save() })
+	app.Settle()
+	if data, _ := os.ReadFile(filepath.Join(dir, "home.scenra")); !strings.Contains(string(data), `camera="80 24"`) {
+		t.Fatalf("the file holds:\n%s", data)
+	}
+}
+
+func TestModelsCannotBeTurnedWhileTheAgentWorks(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{"home.scenra": modelDesign, "assets/mug.cad.yaml": "parts: []\n"})
+	app, e, d := startAssistant(t)
+	app.Post(func() { e.opts.Models = &fakeModels{} })
+	openPath(t, app, e, filepath.Join(dir, "home.scenra"))
+	app.WaitFor("id:model-camera", 5*time.Second)
+	app.Post(func() { e.shown().element.Set("0/0.0") })
+	app.WaitFor("id:design-turn", time.Second)
+	hold := make(chan struct{})
+	d.script(reply{text: "Done.", hold: hold})
+	send(app, "Draw a mug")
+	app.WaitUntil(5*time.Second, func() bool { return !app.Exists("id:design-turn") })
+	app.Post(func() { e.setCamera(e.shown(), "0/0.0", flowfile.Camera{}) })
+	app.Settle()
+	if got := app.Find("id:model-camera").Text; got != "35 15" {
+		t.Errorf("the model turned to %s while the agent works", got)
+	}
+	close(hold)
+	app.WaitFor("id:design-turn", 5*time.Second)
+}
+
+func TestAModelSpinsOnTheCanvasUntilItIsSelected(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{"home.scenra": strings.Replace(modelDesign, "camera=", "spin=30 camera=", 1), "assets/mug.cad.yaml": "parts: []\n"})
+	app, e := startModels(t, &fakeModels{}, dir, "home.scenra")
+	app.WaitFor("id:model-spins", 5*time.Second)
+	app.Post(func() { e.shown().element.Set("0/0.0") })
+	app.Settle()
+	if app.Exists("id:model-spins") {
+		t.Fatal("a model selected to turn still spins")
+	}
+	for label, want := range map[string]string{"prop-camera": "35° 15°", "prop-spin": "30°/s", "prop-src": "assets/mug.cad.yaml"} {
+		if got := app.Find("id:" + label + " >> text:" + want).Text; got != want {
+			t.Errorf("the inspector's %s shows %q, want %q", label, got, want)
+		}
+	}
+}
+
+func TestStillDrawingsRenderModelsAtRest(t *testing.T) {
+	source := "design\nbox\n  model \"A mug\" src=assets/mug.cad.yaml camera=\"35 15\" spin=30 class=\"h-64\"\n  model \"Broken\" src=assets/bad.cad.yaml\n  use part mug.src=assets/cup.glb\nend\n"
+	dir := folderOfFiles(t, map[string]string{
+		"home.scenra":            source,
+		"components/part.scenra": "component\nmodel \"A part\" src=assets/mug.cad.yaml name=mug camera=\"0 0\"\n",
+		"assets/mug.cad.yaml":    "parts: []\n",
+		"assets/bad.cad.yaml":    "parts: []\n",
+		"assets/cup.glb":         "glTF",
+	})
+	drawings := map[string]func(m Models) core.Node{
+		"Still":   func(m Models) core.Node { return Still{Source: source, Project: dir, Models: m} },
+		"Files":   func(m Models) core.Node { return Still{Source: source, Files: os.DirFS(dir), Models: m} },
+		"Preview": func(m Models) core.Node { return Preview{Path: filepath.Join(dir, "home.scenra"), Models: m} },
+		"Thumbnail": func(m Models) core.Node {
+			return Thumbnail{Path: filepath.Join(dir, "home.scenra"), Size: core.Size{Width: 256, Height: 256}, Models: m}
+		},
+		"Cover": func(m Models) core.Node {
+			return Cover{Folder: dir, Style: core.Style{Width: core.Pt(600), Height: core.Pt(900)}, Models: m}
+		},
+	}
+	for name, draw := range drawings {
+		t.Run(name, func(t *testing.T) {
+			models := &fakeModels{broken: map[string]bool{"bad.cad.yaml": true}}
+			app := nsgotest.Start(t, func(*core.Scope) core.Node { return draw(models) })
+			var image func(v *nsgotest.View) bool
+			image = func(v *nsgotest.View) bool {
+				return v.Kind == nsgotest.KindImage || slices.ContainsFunc(v.Children, image)
+			}
+			images := func(key string) bool { return slices.ContainsFunc(app.Query("id:element-"+key), image) }
+			app.WaitUntil(5*time.Second, func() bool { return images("0/0.0") && images("0/0.2") })
+			if images("0/0.1") || models.mounts() != 0 {
+				t.Fatalf("a broken model drew a picture, or %d were mounted live", models.mounts())
+			}
+			models.mu.Lock()
+			asked := strings.Join(models.asked, "; ")
+			models.mu.Unlock()
+			for _, want := range []string{"mug.cad.yaml 35 15", "bad.cad.yaml 35 20", "cup.glb 0 0"} {
+				if !strings.Contains(asked, want) {
+					t.Errorf("no %q rendered: %s", want, asked)
+				}
+			}
+		})
+	}
+}
+
+// What an agent writes of a model's sources draws no design again, as what draws the model follows them.
+func TestSourcesChangingDrawNoDesignAgain(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{"home.scenra": modelDesign, "assets/mug.cad.yaml": "parts: []\n"})
+	models := &fakeModels{}
+	app, e := startModels(t, models, dir, "home.scenra")
+	app.WaitFor("id:model-camera", 5*time.Second)
+	app.Settle()
+	mounts := models.mounts()
+	for name, text := range map[string]string{"mug.cad.yaml": "parts: [changed]\n", "new.cad.yaml": "parts: []\n"} {
+		if err := os.WriteFile(filepath.Join(dir, "assets", name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var there bool
+	app.WaitUntil(5*time.Second, func() bool {
+		app.Post(func() { _, there = e.assets.GetUntracked()["assets/new.cad.yaml"] })
+		app.Settle()
+		return there
+	})
+	if models.mounts() != mounts {
+		t.Fatalf("the models mounted %d times more", models.mounts()-mounts)
+	}
+}
+
+func TestCheckReportsModelsThatCannotDraw(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"assets/mug.cad.yaml": "parts: []\n",
+		"assets/mug.yaml":     "parts: []\n",
+		"fine.scenra":         "design\nmodel \"Mug\" src=assets/mug.cad.yaml\nmodel \"Later\"\n",
+		"missing.scenra":      "design\nmodel \"Mug\" src=assets/gone.glb\n",
+		"kind.scenra":         "design\nmodel \"Mug\" src=assets/mug.yaml\n",
+		"remote.scenra":       "design\nmodel \"Mug\" src=https://example.com/mug.glb\n",
+	})
+	got, err := Check(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`missing.scenra: model src "assets/gone.glb": there is no assets/gone.glb`,
+		`kind.scenra: model src "assets/mug.yaml": put the model in assets/, as a file ending in .cad.yaml, .sculpt.yaml, .assembly.yaml, .scene.yaml, .glb, and name it there`,
+		`remote.scenra: model src "https://example.com/mug.glb": put the model in assets/`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "fine.scenra") {
+		t.Errorf("a model drawing a file of the project has problems:\n%s", got)
+	}
+}
+
+func TestPicturesOfModelsStayWithinTheirLimit(t *testing.T) {
+	for _, c := range []struct {
+		size  core.Size
+		limit int
+		want  image.Point
+	}{
+		{core.Size{Width: 200, Height: 100}, 0, image.Point{X: 400, Y: 200}},
+		{core.Size{Width: 4000, Height: 1000}, 0, image.Point{X: modelPixels, Y: modelPixels / 4}},
+		{core.Size{Width: 300, Height: 600}, 512, image.Point{X: 256, Y: 512}},
+		{core.Size{Width: 300}, 0, image.Point{X: 600}},
+	} {
+		if got := pixelsOf(c.size, 2, c.limit); got != c.want {
+			t.Errorf("%v within %d is %v, want %v", c.size, c.limit, got, c.want)
+		}
+	}
+}
