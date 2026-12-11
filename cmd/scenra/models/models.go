@@ -174,10 +174,15 @@ func loadCutsceneFor(m scenraview.Model, sc *kiln.Scene, aspect float32) (*kiln.
 	return cs, nil
 }
 
-// RenderDraft implements scenraview.ModelDraftRenderer, drawing a fast draft of a sculpt or assembly with the same parameters, visibility and look as Render, and (nil, nil) for other formats and for a model posed by a cutscene or seen from a scene camera, which the still draft cannot show as Render would.
-func (k *Kiln) RenderDraft(ctx context.Context, m scenraview.Model, width, height int) (*image.RGBA, error) {
+// HasDraft implements scenraview.ModelDraftRenderer: only a sculpt or assembly has a draft stage, and not when posed by a cutscene or seen from a scene camera, which the still draft cannot show as Render would.
+func (k *Kiln) HasDraft(m scenraview.Model) bool {
 	kind, ok := kiln.DetectAssetKind(m.File)
-	if !ok || (kind != kiln.AssetSculpt && kind != kiln.AssetAssembly) || m.Anim != "" || m.SceneCamera != "" {
+	return ok && (kind == kiln.AssetSculpt || kind == kiln.AssetAssembly) && m.Anim == "" && m.SceneCamera == ""
+}
+
+// RenderDraft implements scenraview.ModelDraftRenderer, drawing a fast draft with the same parameters, visibility and look as Render, and (nil, nil) for a model HasDraft rejects.
+func (k *Kiln) RenderDraft(ctx context.Context, m scenraview.Model, width, height int) (*image.RGBA, error) {
+	if !k.HasDraft(m) {
 		return nil, nil
 	}
 	select {

@@ -514,6 +514,8 @@ type slowDraftModels struct {
 	full  func(ctx context.Context, model Model, width, height int) (*image.RGBA, error)
 }
 
+func (m *slowDraftModels) HasDraft(Model) bool { return m.draft != nil }
+
 func (m *slowDraftModels) RenderDraft(ctx context.Context, model Model, width, height int) (*image.RGBA, error) {
 	if m.draft != nil {
 		return m.draft(ctx, model, width, height)
@@ -713,5 +715,36 @@ func TestThumbnailUsesFullWhenFastFallsBackToDraftAndPlaceholderOnTimeout(t *tes
 		return v.Kind == nsgotest.KindImage
 	}) {
 		t.Fatalf("timed-out model unexpectedly rendered an image")
+	}
+}
+
+// TestThumbnailGivesAModelWithoutDraftTheWholeBudget checks a model with no draft stage is not cut off at half the thumbnail's budget, since it has no draft to fall back to.
+func TestThumbnailGivesAModelWithoutDraftTheWholeBudget(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"home.scenra":     "design width=400 height=400\nbox class=\"p-5\"\n  text \"Part\"\n  model \"A part\" src=assets/part.glb class=\"h-64\"\nend\n",
+		"assets/part.glb": "glTF",
+	})
+	oldBudget := thumbnailModelBudget
+	thumbnailModelBudget = time.Second
+	t.Cleanup(func() { thumbnailModelBudget = oldBudget })
+
+	noDraft := &slowDraftModels{
+		full: func(ctx context.Context, _ Model, w, h int) (*image.RGBA, error) {
+			select {
+			case <-time.After(650 * time.Millisecond):
+				return solidRGBA(w, h, color.RGBA{0, 0, 255, 255}), nil
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		},
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return Thumbnail{Path: filepath.Join(dir, "home.scenra"), Size: core.Size{Width: 256, Height: 256}, Models: noDraft, TestID: "thumb-nodraft"}
+	}, nsgotest.Size(256, 256))
+	app.WaitFor("text:Part", 5*time.Second)
+	if !slices.ContainsFunc(app.Query("id:thumbnail-still >> role:image"), func(v *nsgotest.View) bool {
+		return v.Kind == nsgotest.KindImage
+	}) {
+		t.Fatalf("a model without a draft lost the second half of the thumbnail budget")
 	}
 }

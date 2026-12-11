@@ -148,8 +148,9 @@ type ModelRenderer interface {
 }
 
 // ModelDraftRenderer is an optional interface a host's Models may implement to draw a fast draft of a 3D model before or in place of its full-quality build: a Preview shows it while the full picture builds, and a Thumbnail falls back to it when the full build outlasts its time.
-// RenderDraft returns (nil, nil) when m has no separate draft stage so the caller proceeds directly to Render.
+// HasDraft reports whether m has a separate draft stage; RenderDraft returns (nil, nil) for a model without one, so the caller proceeds directly to Render.
 type ModelDraftRenderer interface {
+	HasDraft(m Model) bool
 	RenderDraft(ctx context.Context, m Model, width, height int) (*image.RGBA, error)
 }
 
@@ -358,10 +359,10 @@ func (p modelPicture) Render(cx *core.Scope) core.Node {
 	})}}
 }
 
-// renderStillFast tries the full-quality render first within half of ctx's remaining deadline (so fast or cached models render at full quality), and falls back to RenderDraft within the remaining budget if the full build times out.
+// renderStillFast tries the full-quality render first within half of ctx's remaining deadline (so fast or cached models render at full quality), and falls back to RenderDraft within the remaining budget if the full build times out. A model without a draft stage gets the whole budget for its full build, as there is nothing to fall back to.
 func renderStillFast(ctx context.Context, models Models, m Model, width, height int) (*image.RGBA, error) {
-	dr, hasDraft := models.(ModelDraftRenderer)
-	if !hasDraft {
+	dr, ok := models.(ModelDraftRenderer)
+	if !ok || !dr.HasDraft(m) {
 		return models.Render(ctx, m, width, height)
 	}
 	fullCtx := ctx
