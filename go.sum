@@ -104,6 +104,8 @@ github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261209235613-9c46606a5505 h
 github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261209235613-9c46606a5505/go.mod h1:UjrZlVCNQITmBbplBdn3MW2hMjW5Ye43NNdP6ZXR4m8=
 github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261210044529-41b8c6dfe3b9 h1:0kgn5aPjZFW7qq2saHOHNfkR8J/O3s8OCfhahkHshbc=
 github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261210044529-41b8c6dfe3b9/go.mod h1:UjrZlVCNQITmBbplBdn3MW2hMjW5Ye43NNdP6ZXR4m8=
+github.com/nsgo-dev/nsgo v0.6.1-nightly.20261210.0.20261211032031-fa8678ea905a h1:ot9rQj4AWPFVTOqzDvA597xwhapdJQi7HWCuoqnM9sI=
+github.com/nsgo-dev/nsgo v0.6.1-nightly.20261210.0.20261211032031-fa8678ea905a/go.mod h1:uCp4FOic4pL4WG6UJPNVK72rF4CPQXceEvhC8m7fBrY=
 github.com/oneo-me/nsgo v0.0.0-20261109142343-48361112bf0e h1:eoN4iZyLPrPJhNg+04YkDPdBlgWbDkYNNsjkTQdt/AE=
 github.com/oneo-me/nsgo v0.0.0-20261109142343-48361112bf0e/go.mod h1:F3+8EfWgGWoEN8ZfBfXPhLKKOTNClkj5uUOCa2P36iM=
 github.com/oneo-me/nsgo-agio v0.1.1-0.20261117183144-dd5c9b78d4e0 h1:IpDn2YQdLzY8qjN8nqqMIMGrg99ycg+ckXwoImCrj38=
@@ -155,6 +157,8 @@ golang.org/x/crypto v0.0.0-20190308221718-c2843e01d9a2/go.mod h1:djNgcEr1/C05ACk
 golang.org/x/crypto v0.0.0-20210921155107-089bfa567519/go.mod h1:GvvjBRRGRdwPK5ydBHafDWAxML/pGHZbMvKqRZ5+Abc=
 golang.org/x/crypto v0.59.0 h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=
 golang.org/x/crypto v0.59.0/go.mod h1:veDyUwATGs3c+vN3VfTbzViMGXeTBk3WyhBOkn+F/4U=
+golang.org/x/crypto v0.60.0 h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=
+golang.org/x/crypto v0.60.0/go.mod h1:NhOHI5RBk/SM9yMD4GtHS6kNo+dnvAWYDXffMinM6+U=
 golang.org/x/image v0.45.0 h1:FMb1nTbH5H9vF55SriQHgFw5GnNL9Jg6L25BwXKzhB0=
 golang.org/x/image v0.45.0/go.mod h1:n62x/7RqlwXDvGsSU4u6IUTUf6KghUZ9Bt7cG/T9Fx4=
 golang.org/x/image v0.48.0 h1:1AvuPcuoOTJpA7s4VZ5umrb90T3So0rkB/bSGmxkxik=
@@ -193,6 +197,8 @@ golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
 golang.org/x/sys v0.47.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=
 golang.org/x/sys v0.50.0 h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs=
 golang.org/x/sys v0.50.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
+golang.org/x/sys v0.51.0 h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=
+golang.org/x/sys v0.51.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
 golang.org/x/term v0.0.0-20201126162022-7de9c90e9dd1/go.mod h1:bj7SfCRtBDWHUb9snDiAeCFNEtKQo2Wmx5Cou7ajbmo=
 golang.org/x/term v0.0.0-20210927222741-03fcf44c2211/go.mod h1:jbD1KX2456YbFQfuXm/mYQcufACuNUgVhRMnK/tPxf8=
 golang.org/x/term v0.5.0/go.mod h1:jMB1sMXY+tzblOD4FWmEbocvup2/aLOaQEp7JmGp78k=
