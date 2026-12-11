@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -93,7 +92,7 @@ func TestTheAppSkillTeachesTheServer(t *testing.T) {
 	}
 }
 
-// The 3D modelling skill lives apart from scenra, teaches built-in authoring and full model display with the server tools, never shells out to kiln CLI itself, and points to the kiln skill for extended CLI workflows.
+// The 3D modelling skill lives apart from scenra, teaches built-in authoring and full model display with the server tools, never shells out to kiln CLI itself, and points to Kiln's own kiln skill for extended CLI workflows.
 func TestThe3DSkillTeachesModellingWithoutCLI(t *testing.T) {
 	format, err := os.ReadFile("resources/skills/scenra/SKILL.md")
 	if err != nil {
@@ -161,46 +160,7 @@ func TestThe3DSkillTeachesModellingWithoutCLI(t *testing.T) {
 	}
 }
 
-// The kiln skill teaches CLI capabilities beyond Scenra's built-in model display and authoring loop, links its generated references, and warns against running kiln assets key.
-func TestTheKilnSkillTeachesExtendedCLICapabilities(t *testing.T) {
-	data, err := os.ReadFile("resources/skills/kiln/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	skill := string(data)
-	if !strings.HasPrefix(skill, "---\nname: kiln\n") {
-		t.Fatal("the kiln skill does not name itself kiln")
-	}
-	for _, want := range []string{
-		"`command -v kiln`",
-		"`scenra-3d`",
-		"(references/commands.md)",
-		"(references/reference.md)",
-		"(references/batch.md)",
-		"kiln reference",
-		"kiln compare",
-		"kiln fit",
-		"kiln rig",
-		"kiln clip",
-		"kiln retarget",
-		"kiln sprite",
-		"kiln turntable",
-		"kiln frames",
-		"kiln render",
-		"kiln mesh",
-		"kiln export",
-		"kiln draw",
-		"kiln inspect",
-		"kiln assets",
-		"Never run `kiln assets key`",
-	} {
-		if !strings.Contains(skill, want) {
-			t.Errorf("kiln skill does not mention %s", want)
-		}
-	}
-}
-
-// Every format in kiln.Formats() must be classified into scenra-3d or kiln, and every generated reference must match the linked Kiln version byte-for-byte.
+// Every format in kiln.Formats() must be classified into scenra-3d or left to the kiln command line, and every generated reference must match the linked Kiln version byte-for-byte.
 func TestThe3DReferencesMatchLinkedKiln(t *testing.T) {
 	for _, f := range kilnlib.Formats() {
 		if !slices.Contains(models.SpecFormats, f) && !slices.Contains(models.CLISpecFormats, f) {
@@ -223,71 +183,6 @@ func TestThe3DReferencesMatchLinkedKiln(t *testing.T) {
 		}
 		if string(got) != want {
 			t.Errorf("%s differs from the linked Kiln's spec; run go generate ./cmd/scenra/models", path)
-		}
-	}
-	for _, format := range models.CLISpecFormats {
-		want, err := models.FormatCLISpec(format)
-		if err != nil {
-			t.Fatalf("FormatCLISpec(%q): %v", format, err)
-		}
-		path := filepath.Join("resources/skills/kiln/references", format+".md")
-		got, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("read %s: %v (run go generate ./cmd/scenra/models)", path, err)
-		}
-		if string(got) != want {
-			t.Errorf("%s differs from the linked Kiln's spec; run go generate ./cmd/scenra/models", path)
-		}
-	}
-}
-
-// Drift test: every command in the linked Kiln's CLI command table must be classified in cmd/scenra/models/spec.go and synced into resources/skills/kiln/references/commands.md.
-func TestKilnCLICommandsMatchLinkedKiln(t *testing.T) {
-	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/nsgo-dev/kiln-app/apps/kiln").Output()
-	if err != nil {
-		t.Skipf("cannot locate linked kiln module: %v", err)
-	}
-	cliPath := filepath.Join(strings.TrimSpace(string(out)), "internal", "cli", "cli.go")
-	src, err := os.ReadFile(cliPath)
-	if err != nil {
-		t.Fatalf("read %s: %v", cliPath, err)
-	}
-	reTable := regexp.MustCompile(`var commands = \[\]\*command\{([^}]+)\}`)
-	m := reTable.FindSubmatch(src)
-	if m == nil {
-		t.Fatalf("could not find command table in %s; update TestKilnCLICommandsMatchLinkedKiln", cliPath)
-	}
-	var linkedCmds []string
-	for _, item := range strings.Split(string(m[1]), ",") {
-		name := strings.TrimSpace(item)
-		name = strings.TrimSuffix(name, "Command")
-		if name != "" {
-			linkedCmds = append(linkedCmds, name)
-		}
-	}
-	linkedCmds = append(linkedCmds, "help")
-
-	classified := models.AllClassifiedCLICommands()
-	for _, cmd := range linkedCmds {
-		if !classified[cmd] {
-			t.Errorf("linked Kiln has new CLI command %q not classified in cmd/scenra/models/spec.go; classify it and run go generate ./cmd/scenra/models", cmd)
-		}
-	}
-	for cmd := range classified {
-		if !slices.Contains(linkedCmds, cmd) {
-			t.Errorf("cmd/scenra/models/spec.go classifies removed Kiln command %q; update it and run go generate ./cmd/scenra/models", cmd)
-		}
-	}
-
-	docBytes, err := os.ReadFile("resources/skills/kiln/references/commands.md")
-	if err != nil {
-		t.Fatalf("read kiln commands reference: %v (run go generate ./cmd/scenra/models)", err)
-	}
-	doc := string(docBytes)
-	for _, cmd := range linkedCmds {
-		want := "`kiln " + cmd + "`"
-		if !strings.Contains(doc, want) {
-			t.Errorf("resources/skills/kiln/references/commands.md does not list %s; run go generate ./cmd/scenra/models", want)
 		}
 	}
 }
@@ -395,7 +290,7 @@ func TestTheSkillsTeachTheCommandLine(t *testing.T) {
 // The skills' references ship beside them, so each one links must be
 // there.
 func TestTheSkillLinksItsReferences(t *testing.T) {
-	for _, dir := range []string{"resources/skills/scenra", "resources/skills/scenra-3d", "resources/skills/kiln"} {
+	for _, dir := range []string{"resources/skills/scenra", "resources/skills/scenra-3d"} {
 		data, err := os.ReadFile(filepath.Join(dir, "SKILL.md"))
 		if err != nil {
 			t.Fatal(err)

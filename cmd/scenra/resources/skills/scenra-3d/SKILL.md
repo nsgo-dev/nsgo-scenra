@@ -7,7 +7,7 @@ description: Author, inspect and display 3D models directly in Scenra designs us
 
 Scenra compiles and draws 3D source files in place directly from `assets/`, and reloads a model automatically whenever its source or any file it depends on changes. Make 3D objects by writing their YAML source files with your own file tools and placing a `model` element in the `.scenra` design—do not shell out to external renderers or export intermediate `.glb`/PNG files for ordinary in-canvas models.
 
-When a task needs capabilities **beyond** Scenra's built-in authoring and display—such as reference-image silhouette fitting, auto-rigging or procedural locomotion clips, 2D spritesheets, turntable/cutscene MP4/GIF videos, path tracing, `.3mf`/`.step` export, SVG engineering drawings, deep clearance/printability inspection, or free asset-library search—load the `kiln` skill.
+When a task needs what this built-in loop lacks—importing a generated or downloaded mesh, projecting concept art onto a model, rigging, animation clips, exports, turntables, sprite sheets, or fitting a model to reference pictures—run `kiln` as the `kiln` skill teaches: Scenra puts its own Kiln on your `PATH`, the same version that draws the canvas. Keep its outputs under `assets/`, and keep using the `model` element, `get_view` and `get_model` rather than Kiln's own previews, view sheets and MCP server for what they cover.
 
 ## Format references
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -8,10 +9,12 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
+	agio "github.com/oneo-me/nsgo-agio"
 	"github.com/oneo-me/nsgo-agio/agent"
 	"github.com/oneo-me/nsgo-agio/chatview"
 	"github.com/oneo-me/nsgo-agio/host"
 
+	"github.com/oneo-me/nsgo-scenra/cmd/scenra/models"
 	"github.com/oneo-me/nsgo-scenra/scenraview"
 )
 
@@ -35,14 +38,14 @@ func resourcesDir() string {
 	return root
 }
 
-// skillDirs are the skills among the app's resources: scenra teaching the files, scenra-app working in the app, scenra-3d authoring and displaying 3D models in Scenra, and kiln using the Kiln CLI for capabilities beyond Scenra's built-in loop; none when they are not there, as in tests.
+// skillDirs are the skills among the app's resources: scenra teaching the files, scenra-app working in the app, and scenra-3d authoring and displaying 3D models in Scenra; none when they are not there, as in tests. Kiln's own skill comes with its command line, from startAgents.
 func skillDirs() []string {
 	root := resourcesDir()
 	if root == "" {
 		return nil
 	}
 	var dirs []string
-	for _, name := range []string{"scenra", "scenra-app", "scenra-3d", "kiln"} {
+	for _, name := range []string{"scenra", "scenra-app", "scenra-3d"} {
 		dir := filepath.Join(root, "skills", name)
 		if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err == nil {
 			dirs = append(dirs, dir)
@@ -56,16 +59,24 @@ func lines(s string) []string {
 	return slices.DeleteFunc(strings.Split(s, "\n"), func(s string) bool { return s == "" })
 }
 
-// startAgents runs the coding agents for the window's scope, offering each the scenra skills and the server telling what the user sees, and keeps the agents and models turned off in the storage. opts.Drivers, when set, stands for the agent CLIs, as in tests.
+// startAgents runs the coding agents for the window's scope, offering each the scenra skills, the server telling what the user sees and the app itself as kiln with Kiln's skill, and keeps the agents and models turned off in the storage. opts.Drivers, when set, stands for the agent CLIs, as in tests.
 func startAgents(cx *core.Scope, opts host.Options) (*chatview.Model, *scenraview.Server) {
 	st := cx.Storage()
 	disabled, _ := st.GetItem(keyDisabled)
-	models, _ := st.GetItem(keyDisabledModels)
+	offModels, _ := st.GetItem(keyDisabledModels)
 	for _, t := range lines(disabled) {
 		opts.Disabled = append(opts.Disabled, agent.Tool(t))
 	}
-	opts.DisabledModels = lines(models)
+	opts.DisabledModels = lines(offModels)
 	opts.Skills = append(opts.Skills, skillDirs()...)
+	// Without a data directory, or when the link cannot be made, agents still model through the server.
+	var kilnBin string
+	if dir := cx.DataDir(); dir != "" {
+		if bin, skill, err := models.AgentTools(filepath.Join(dir, "kiln")); err == nil {
+			kilnBin = bin
+			opts.Skills = append(opts.Skills, skill)
+		}
+	}
 	srv, err := scenraview.Listen()
 	if err == nil {
 		opts.MCPServers = append(opts.MCPServers, srv.Agent())
@@ -77,7 +88,11 @@ func startAgents(cx *core.Scope, opts host.Options) (*chatview.Model, *scenravie
 			srv.Close()
 		}
 	})
-	m := chatview.Bind(cx, h)
+	var b agio.Backend = h
+	if kilnBin != "" {
+		b = pathBackend{Host: h, dir: kilnBin}
+	}
+	m := chatview.Bind(cx, b)
 	cx.Effect(func() {
 		var tools, keys []string
 		for _, t := range m.State().Tools {
@@ -95,4 +110,22 @@ func startAgents(cx *core.Scope, opts host.Options) (*chatview.Model, *scenravie
 		})
 	})
 	return m, srv
+}
+
+// pathBackend is the host putting dir before the PATH of each conversation it creates or resumes, so its agent runs the commands there, such as kiln, as any other. Agio fixes a conversation's environment when it is created, and the agents' own PATH stays where agent.InheritedPath stands.
+type pathBackend struct {
+	*host.Host
+	dir string
+}
+
+// Create implements agio.Backend, leaving a PATH the conversation sets its own.
+func (b pathBackend) Create(c agio.Create) (string, error) {
+	if _, ok := c.Env["PATH"]; !ok {
+		c.Env = maps.Clone(c.Env)
+		if c.Env == nil {
+			c.Env = map[string]string{}
+		}
+		c.Env["PATH"] = b.dir + string(filepath.ListSeparator) + agent.InheritedPath
+	}
+	return b.Host.Create(c)
 }

@@ -38,6 +38,7 @@ Scenra is a coined word: *scene*, the screens an app is made of, joined by *-ra*
 - Play designs as the app would: taps open, close and switch screens, and a screen can fill a window's content area.
 - Share components with variants, overrides and slots, pictures in `assets/`, words in `locales/` catalogs and variables with modes in `variables.yaml`.
 - Show 3D models in designs straight from their sources in `assets/` with [Kiln](https://github.com/nsgo-dev/headless-kiln), have the assistant author and inspect them, and turn them on the canvas.
+- Let the assistant run the same Kiln as the `kiln` command line, built into the app, to import, rig, animate and export models or render turntables and sprite sheets.
 - Keep designs and flow charts as plain-text `.scenra` files on macOS, Windows (x64 and ARM64) and Linux, in English and Simplified Chinese.
 
 ## Install
