@@ -12,7 +12,7 @@ import (
 var SpecFormats = []string{"cad", "sculpt", "assembly", "texture", "scene", "material", "animation", "cutscene"}
 
 // CLISpecFormats are the Kiln formats left to the kiln command line, whose own skill and `kiln spec` teach them, as they serve capabilities outside Scenra's built-in authoring and display.
-var CLISpecFormats = []string{"reference", "batch"}
+var CLISpecFormats = []string{"reference", "batch", "character"}
 
 var (
 	reKilnSpecFix   = regexp.MustCompile(`kiln spec ([a-z0-9-]+) lists the keys`)

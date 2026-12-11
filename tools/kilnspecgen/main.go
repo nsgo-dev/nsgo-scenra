@@ -1,4 +1,4 @@
-// Command kilnspecgen generates the Kiln format reference Markdown files in cmd/scenra/resources/skills/scenra-3d/references/ from the linked Kiln module. Run it with `go generate ./cmd/scenra/models` after updating Kiln. The kiln skill needs no generating, as Kiln embeds it and the app writes it out at start.
+// Command kilnspecgen generates the Kiln format reference Markdown files in cmd/scenra/resources/skills/scenra-3d/references/ from the linked Kiln module. Run it with `go generate ./cmd/scenra/models` after updating Kiln. The kiln skill needs no generating, as Kiln embeds it and agents read it from `kiln skill`.
 package main
 
 import (

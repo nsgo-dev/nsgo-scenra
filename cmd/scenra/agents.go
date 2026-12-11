@@ -91,6 +91,8 @@ func startAgents(cx *core.Scope, opts host.Options) (*chatview.Model, *scenravie
 	}
 	h := host.New(opts)
 	cx.Cleanup(func() {
+		// The link writes in the cache directory, which must not change after the app is gone.
+		<-kiln.done
 		h.Close()
 		if srv != nil {
 			srv.Close()

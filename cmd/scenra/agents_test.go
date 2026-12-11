@@ -1,13 +1,19 @@
 package main
 
 import (
+	"bytes"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kilncli"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 	"github.com/oneo-me/nsgo-agio/agent"
@@ -56,12 +62,55 @@ func TestTheAssistantRunsTheAppAsKiln(t *testing.T) {
 		t.Fatalf("PATH = %q, want a folder of %s before the agent's own", o.Env["PATH"], filepath.Join(cache, "kiln"))
 	}
 	entries, err := os.ReadDir(bin)
-	if err != nil || len(entries) == 0 || !strings.HasPrefix(strings.ToLower(entries[0].Name()), "kiln") {
+	if err != nil || !slices.ContainsFunc(entries, func(e os.DirEntry) bool { return strings.HasPrefix(strings.ToLower(e.Name()), "kiln") }) {
 		t.Fatalf("%s holds %v (%v), want kiln", bin, entries, err)
 	}
 	for _, s := range o.Skills {
 		if filepath.Base(s) == "kiln" {
 			t.Errorf("the agent was offered a kiln skill %s, which kiln skill prints instead", s)
+		}
+	}
+}
+
+// The app runs as kiln only if main hands over to Kiln before anything of the app starts, as the kiln link agents run starts this executable.
+func TestMainDispatchesToKilnFirst(t *testing.T) {
+	f, err := parser.ParseFile(token.NewFileSet(), "main.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range f.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok || fn.Name.Name != "main" || fn.Recv != nil {
+			continue
+		}
+		if len(fn.Body.List) > 0 {
+			if e, ok := fn.Body.List[0].(*ast.ExprStmt); ok {
+				if c, ok := e.X.(*ast.CallExpr); ok && len(c.Args) == 0 {
+					if sel, ok := c.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Dispatch" {
+						if id, ok := sel.X.(*ast.Ident); ok && id.Name == "kilncli" {
+							return
+						}
+					}
+				}
+			}
+		}
+		t.Fatal("main does not call kilncli.Dispatch() first")
+	}
+	t.Fatal("main.go has no main")
+}
+
+// The skills send agents to the linked Kiln's own skill and to commands for what Scenra's built-in loop lacks, so that Kiln must print its skill and know each of those commands.
+func TestTheLinkedKilnHasWhatTheSkillsSendAgentsTo(t *testing.T) {
+	var out, errOut bytes.Buffer
+	if code := kilncli.Run([]string{"skill"}, nil, &out, &errOut); code != 0 || !strings.HasPrefix(out.String(), "---\nname: kiln\n") {
+		t.Fatalf("kiln skill = %d, printing %.80q (%s), want the kiln skill", code, out.String(), errOut.String())
+	}
+	// The capabilities scenra-3d leaves to kiln: importing, projecting, rigging, clips, exports, turntables, sprite sheets and fitting.
+	for _, c := range []string{"import", "project", "rig", "clip", "export", "turntable", "sprite", "fit"} {
+		out.Reset()
+		errOut.Reset()
+		if code := kilncli.Run([]string{c, "-h"}, nil, &out, &errOut); code != 0 {
+			t.Errorf("kiln %s -h = %d (%s), want the linked Kiln to know it", c, code, errOut.String())
 		}
 	}
 }
