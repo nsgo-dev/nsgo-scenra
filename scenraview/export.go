@@ -2,6 +2,7 @@ package scenraview
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"image/png"
@@ -329,7 +330,7 @@ func (e *Editor) renderTargetPNG(target layoutTarget, element string, done func(
 			Height: core.Points(math.Max(1, math.Ceil(float64(rect.Size.Height)))),
 		}
 		parts, pics, ds := e.parts.GetUntracked(), e.assets.GetUntracked(), e.allDesigns()
-		e.captureInWindow(winSize, func(wcx *core.Scope, ref *core.Ref, onReady func(), loads *imageLoads) core.Node {
+		e.captureUnseen(winSize, func(wcx *core.Scope, ref *core.Ref, onReady func(), loads *imageLoads) core.Node {
 			still := stillSelection(wcx, target.file.Screens, parts, pics)
 			still.loads, still.models = loads, e.opts.Models
 			still.origins = []core.Point{{}}
@@ -395,7 +396,7 @@ func (e *Editor) renderFlowPNG(f flowfile.File, flowIndex int, done func(data []
 		Height: core.Points(math.Ceil(float64(total.Height + 2*exportFlowPadding))),
 	}
 	pics := e.assets.GetUntracked()
-	e.captureInWindow(winSize, func(wcx *core.Scope, ref *core.Ref, onReady func(), _ *imageLoads) core.Node {
+	e.captureUnseen(winSize, func(wcx *core.Scope, ref *core.Ref, onReady func(), _ *imageLoads) core.Node {
 		colors := ui.ColorsOf(wcx)
 		var charts []*uiflow.State
 		chart := func(i int) *uiflow.State {
@@ -437,8 +438,33 @@ func (e *Editor) finishCapture() {
 	e.capturing = false
 }
 
-// captureInWindow opens a temporary borderless window sized to size, mounts build inside it, captures targetRef to PNG once it is laid out and the images counted in loads have loaded, closes the window, and invokes done.
-func (e *Editor) captureInWindow(size core.Size, build func(wcx *core.Scope, ref *core.Ref, onReady func(), loads *imageLoads) core.Node, done func([]byte, error)) {
+// captureStrip is how far a capture's panel reaches into a display beside what it draws.
+const captureStrip = core.Points(1)
+
+// captureFrame is where a capture of size draws unseen: just outside one of the displays, the sharpest it can, and outside all of them. The frame is wider than size by a strip that stays empty and alone reaches into the display, as the system composites glass and blurs only in a window that some display shows. at is where in the frame the drawing goes.
+func captureFrame(displays []core.DisplayInfo, size core.Size) (frame desktop.WindowFrame, at core.Point) {
+	displays = slices.Clone(displays)
+	slices.SortStableFunc(displays, func(a, b core.DisplayInfo) int { return cmp.Compare(b.Scale, a.Scale) })
+	overlaps := func(o core.Point) bool {
+		return slices.ContainsFunc(displays, func(d core.DisplayInfo) bool {
+			f := d.Frame
+			return o.X < f.Origin.X+f.Size.Width && f.Origin.X < o.X+size.Width && o.Y < f.Origin.Y+f.Size.Height && f.Origin.Y < o.Y+size.Height
+		})
+	}
+	for _, d := range displays {
+		f := d.Frame
+		if o := (core.Point{X: f.Origin.X - size.Width, Y: f.Origin.Y}); !overlaps(o) {
+			return desktop.WindowFrame{Move: true, X: o.X, Y: o.Y, Width: size.Width + captureStrip, Height: size.Height}, core.Point{}
+		}
+		if o := (core.Point{X: f.Origin.X + f.Size.Width, Y: f.Origin.Y}); !overlaps(o) {
+			return desktop.WindowFrame{Move: true, X: o.X - captureStrip, Y: o.Y, Width: size.Width + captureStrip, Height: size.Height}, core.Point{X: captureStrip}
+		}
+	}
+	return desktop.WindowFrame{Move: true, X: -20000, Y: -20000, Width: size.Width + captureStrip, Height: size.Height}, core.Point{}
+}
+
+// captureUnseen mounts build in a temporary panel the user neither sees nor loses the focus to, captures targetRef to PNG once it is laid out and the images counted in loads have loaded, closes the panel, and invokes done. Wayland places no windows, so there the panel shows for as long as the capture takes.
+func (e *Editor) captureUnseen(size core.Size, build func(wcx *core.Scope, ref *core.Ref, onReady func(), loads *imageLoads) core.Node, done func([]byte, error)) {
 	e.enqueueCapture(func(release func()) {
 		var win *core.Window
 		finished := false
@@ -457,15 +483,13 @@ func (e *Editor) captureInWindow(size core.Size, build func(wcx *core.Scope, ref
 		var targetRef core.Ref
 		loads := &imageLoads{}
 		started := false
-		win = e.cx.OpenWindow(core.WindowOptions{
-			Width:         size.Width,
-			Height:        size.Height,
-			Frame:         core.WindowFrame{Move: true, X: -20000, Y: -20000, Width: size.Width, Height: size.Height},
+		frame, at := captureFrame(desktop.Monitors(e.cx), size)
+		win = desktop.OpenPanel(e.cx, desktop.PanelOptions{
+			Frame:         frame,
 			Transparent:   true,
-			NoShadow:      true,
-			SkipTaskbar:   true,
-			PointerEvents: core.WindowPointerNone,
-			Constraints:   core.WindowConstraints{MinWidth: 1, MinHeight: 1},
+			NoActivate:    true,
+			NoAnimation:   true,
+			PointerEvents: desktop.WindowPointerNone,
 		}, func(wcx *core.Scope) core.Node {
 			var attempt func(int)
 			attempt = func(n int) {
@@ -511,11 +535,16 @@ func (e *Editor) captureInWindow(size core.Size, build func(wcx *core.Scope, ref
 			}
 			// Fallback in case OnLayout does not fire before the next post.
 			wcx.Post(func() { wcx.Post(trigger) })
-			return build(wcx, &targetRef, trigger, loads)
+			return core.View{
+				Style:    core.Style{Position: core.Absolute, Left: core.Pt(at.X), Top: core.Pt(at.Y)},
+				Children: []core.Node{build(wcx, &targetRef, trigger, loads)},
+			}
 		})
 		if win == nil {
 			finish(nil, core.Unavailable("capture window is unavailable on this platform"))
+			return
 		}
+		win.Show()
 	})
 }
 

@@ -315,3 +315,26 @@ func TestACaptureWaitsForItsImages(t *testing.T) {
 		t.Fatal("a drawing that is no capture counts its images")
 	}
 }
+
+// TestACaptureDrawsOutsideTheDisplays places a capture where no display shows it, with only its empty strip inside one, the sharpest that has room beside it.
+func TestACaptureDrawsOutsideTheDisplays(t *testing.T) {
+	display := func(x, y, w, h core.Points, scale float32) core.DisplayInfo {
+		return core.DisplayInfo{Frame: core.Bounds{Origin: core.Point{X: x, Y: y}, Size: core.Size{Width: w, Height: h}}, Scale: scale}
+	}
+	size := core.Size{Width: 400, Height: 3000}
+	for name, tc := range map[string]struct {
+		displays []core.DisplayInfo
+		x, y, at core.Points
+	}{
+		"one":                     {[]core.DisplayInfo{display(0, 0, 1440, 900, 2)}, -400, 0, 0},
+		"one to the left":         {[]core.DisplayInfo{display(0, 0, 1440, 900, 2), display(-1920, 0, 1920, 1080, 1)}, 1439, 0, 1},
+		"a sharper one beside":    {[]core.DisplayInfo{display(0, 0, 1920, 1080, 1), display(1920, 100, 1440, 900, 2)}, 3359, 100, 1},
+		"a sharper one enclosed":  {[]core.DisplayInfo{display(0, 0, 1440, 900, 2), display(-1920, 0, 1920, 1080, 1), display(1440, 0, 1920, 1080, 1)}, -2320, 0, 0},
+		"none the platform tells": {nil, -20000, -20000, 0},
+	} {
+		frame, at := captureFrame(tc.displays, size)
+		if want := (core.WindowFrame{Move: true, X: tc.x, Y: tc.y, Width: 401, Height: 3000}); frame != want || at != (core.Point{X: tc.at}) {
+			t.Errorf("%s: frame %+v drawing at %+v, want %+v at %v", name, frame, at, want, tc.at)
+		}
+	}
+}
