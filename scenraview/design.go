@@ -129,7 +129,7 @@ func collectLookDeps(name string, f flowfile.File, parts components, ds designs,
 	var walkEls func(els []flowfile.Element)
 	addAttrs := func(attrs map[string]string) {
 		for k, v := range attrs {
-			if k == "src" || k == "poster" || strings.HasSuffix(k, ".src") || strings.HasSuffix(k, ".poster") {
+			if k == "src" || k == "poster" || k == "anim" || strings.HasSuffix(k, ".src") || strings.HasSuffix(k, ".poster") || strings.HasSuffix(k, ".anim") {
 				if p, ok := flowfile.AssetPath(v); ok {
 					deps.assets[p] = struct{}{}
 				}
@@ -210,7 +210,7 @@ func collectPartsAssets(parts components) map[string]struct{} {
 	out := map[string]struct{}{}
 	addAttrs := func(attrs map[string]string) {
 		for k, v := range attrs {
-			if k == "src" || k == "poster" || strings.HasSuffix(k, ".src") || strings.HasSuffix(k, ".poster") {
+			if k == "src" || k == "poster" || k == "anim" || strings.HasSuffix(k, ".src") || strings.HasSuffix(k, ".poster") || strings.HasSuffix(k, ".anim") {
 				if p, ok := flowfile.AssetPath(v); ok {
 					out[p] = struct{}{}
 				}
@@ -266,7 +266,7 @@ func sameAssetsFor(a, b assets, used map[string]struct{}) bool {
 		}
 	}
 	for k, x := range a {
-		if flowfile.IsAsset(k) || flowfile.IsModel(k) {
+		if flowfile.IsAsset(k) || flowfile.IsModel(k) || flowfile.IsCutscene(k) {
 			continue
 		}
 		if y, ok := b[k]; !ok || !sameAsset(x, y) {
@@ -274,7 +274,7 @@ func sameAssetsFor(a, b assets, used map[string]struct{}) bool {
 		}
 	}
 	for k := range b {
-		if flowfile.IsAsset(k) || flowfile.IsModel(k) {
+		if flowfile.IsAsset(k) || flowfile.IsModel(k) || flowfile.IsCutscene(k) {
 			continue
 		}
 		if _, ok := a[k]; !ok {

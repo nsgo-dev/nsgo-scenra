@@ -280,17 +280,25 @@ func TestRenderModelDrawsSheetSingleAngleAndPendingBuilds(t *testing.T) {
 	cadPath := writeModel(t, dir, "slab.cad.yaml", slab("1.0"))
 	k := New(t.TempDir())
 
-	// Default 6-view turnaround sheet (3x2 grid of 256px tiles).
-	sheet, err := k.RenderModel(t.Context(), cadPath, nil, 256)
+	// Default 6-view turnaround sheet (3x2 grid of 256px tiles) with summary metrics.
+	sheet, err := k.RenderModel(t.Context(), cadPath, scenraview.ModelRenderOptions{Size: 256})
 	if err != nil || sheet.Pending || sheet.Image == nil {
 		t.Fatalf("default sheet render failed: pending=%v img=%v err=%v diags=%+v", sheet.Pending, sheet.Image != nil, err, sheet.Diagnostics)
 	}
 	if b := sheet.Image.Bounds(); b.Dx() != 3*256+4*sheetGap || b.Dy() != 2*256+3*sheetGap {
 		t.Fatalf("sheet size = %v", b)
 	}
+	if sheet.Summary == nil || sheet.Summary.Kind != "cad" || sheet.Summary.Triangles == 0 || !sheet.Summary.HasBounds {
+		t.Fatalf("unexpected summary: %+v", sheet.Summary)
+	}
 
-	// Single custom orbit angle.
-	single, err := k.RenderModel(t.Context(), cadPath, []scenraview.ModelView{{Camera: flowfile.Camera{Azimuth: 45, Elevation: 25}}}, 200)
+	// Single custom orbit angle with wireframe shading and grid.
+	single, err := k.RenderModel(t.Context(), cadPath, scenraview.ModelRenderOptions{
+		Views:   []scenraview.ModelView{{Camera: flowfile.Camera{Azimuth: 45, Elevation: 25}}},
+		Size:    200,
+		Shading: "wireframe",
+		Grid:    true,
+	})
 	if err != nil || single.Pending || single.Image == nil {
 		t.Fatalf("single angle render failed: %v %+v", err, single.Diagnostics)
 	}
@@ -303,22 +311,22 @@ func TestRenderModelDrawsSheetSingleAngleAndPendingBuilds(t *testing.T) {
 	var builds atomic.Int32
 	slow := New(t.TempDir())
 	slow.renderWait = 40 * time.Millisecond
-	slow.buildFull = func(ctx context.Context, p string) (*kiln.BuildResult, error) {
+	slow.buildFull = func(ctx context.Context, p string, opts kiln.BuildOptions) (*kiln.BuildResult, error) {
 		builds.Add(1)
 		select {
 		case <-gate:
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
-		return kiln.Build(ctx, p, kiln.BuildOptions{Quality: kiln.QualityFull, CacheDir: slow.dir})
+		return kiln.Build(ctx, p, opts)
 	}
-	first, err := slow.RenderModel(t.Context(), cadPath, []scenraview.ModelView{{Name: "front"}}, 160)
+	first, err := slow.RenderModel(t.Context(), cadPath, scenraview.ModelRenderOptions{Views: []scenraview.ModelView{{Name: "front"}}, Size: 160})
 	if err != nil || !first.Pending || first.Image != nil {
 		t.Fatalf("slow build first call: pending=%v img=%v err=%v", first.Pending, first.Image != nil, err)
 	}
 	close(gate)
 	slow.renderWait = 10 * time.Second
-	second, err := slow.RenderModel(t.Context(), cadPath, []scenraview.ModelView{{Name: "front"}}, 160)
+	second, err := slow.RenderModel(t.Context(), cadPath, scenraview.ModelRenderOptions{Views: []scenraview.ModelView{{Name: "front"}}, Size: 160})
 	if err != nil || second.Pending || second.Image == nil {
 		t.Fatalf("slow build retry failed: pending=%v img=%v err=%v", second.Pending, second.Image != nil, err)
 	}
@@ -328,7 +336,7 @@ func TestRenderModelDrawsSheetSingleAngleAndPendingBuilds(t *testing.T) {
 
 	// Unparsable source returns structured diagnostics with line number.
 	badPath := writeModel(t, dir, "bad.cad.yaml", "version: 1\nparts:\n  - primitive: [unclosed\n")
-	badRes, err := k.RenderModel(t.Context(), badPath, nil, 160)
+	badRes, err := k.RenderModel(t.Context(), badPath, scenraview.ModelRenderOptions{Size: 160})
 	if err != nil || badRes.Image != nil || len(badRes.Diagnostics) == 0 {
 		t.Fatalf("bad source render = err:%v img:%v diags:%+v", err, badRes.Image != nil, badRes.Diagnostics)
 	}
@@ -383,5 +391,140 @@ func TestUnparsableSourceReportedWithLineWhileCanvasKeepsLastGoodModel(t *testin
 	afterImg, _ := k.kept.of(m, m.Camera)
 	if afterImg == nil || drawn(afterImg) != beforePixels {
 		t.Fatalf("last good model picture was lost after parse error")
+	}
+}
+
+func TestRenderSupportsLookdevParamsSceneCameraAndCutscene(t *testing.T) {
+	dir := t.TempDir()
+	k := New(t.TempDir())
+
+	// Parametric CAD with params override and lookdev shading/grid/floor.
+	paramCAD := writeModel(t, dir, "block.cad.yaml", `version: 1
+name: block
+units: m
+params:
+  w: 0.4
+parts:
+  - name: block
+    primitive: box
+    size: [w, 0.4, 0.4]
+`)
+	baseImg, err := k.Render(t.Context(), scenraview.Model{
+		File:     paramCAD,
+		Camera:   flowfile.Camera{Azimuth: 0, Elevation: 0},
+		Lighting: "studio",
+		Shading:  "clay",
+		Floor:    true,
+	}, 120, 120)
+	if err != nil || drawn(baseImg) == 0 {
+		t.Fatalf("clay render failed: err=%v pixels=%d", err, drawn(baseImg))
+	}
+	wideImg, err := k.Render(t.Context(), scenraview.Model{
+		File:    paramCAD,
+		Camera:  flowfile.Camera{Azimuth: 0, Elevation: 0},
+		Shading: "wireframe",
+		Grid:    true,
+		Params:  map[string]float64{"w": 2.0},
+	}, 120, 120)
+	if err != nil || drawn(wideImg) == 0 {
+		t.Fatalf("wireframe+params render failed: err=%v pixels=%d", err, drawn(wideImg))
+	}
+
+	// Scene with a named camera and a cutscene animation.
+	scenePath := writeModel(t, dir, "stage.scene.yaml", `version: 4
+name: stage
+layers:
+  - name: main
+    objects:
+      - id: hero_cam
+        camera:
+          projection: perspective
+          fov: 45
+          current: true
+        x: 0
+        y: 0.5
+        posZ: 5
+      - id: sun
+        light:
+          kind: directional
+          intensity: 2
+        rotX: -0.7
+        rotY: 0.5
+      - id: box1
+        mesh: box
+        x: 0
+        y: 0.5
+        posZ: 0
+`)
+	writeModel(t, dir, "move.animation.yaml", `type: animation
+version: 1
+name: Move
+length: 1
+loop: true
+tracks:
+  - target: box1
+    property: x
+    keys:
+      - {time: 0, value: -0.6}
+      - {time: 1, value: 0.6}
+`)
+	cutPath := writeModel(t, dir, "walk.cutscene.yaml", `version: 2
+kind: timeline
+scene: stage.scene.yaml
+length: 1s
+tracks:
+  - id: move
+    kind: animation
+    target: box1
+    clips:
+      - {start: 0s, duration: 1s, animation: move.animation.yaml}
+`)
+
+	// CheckModelAnim validates scene + cutscene cleanly.
+	probs, err := k.CheckModelAnim(t.Context(), scenePath, cutPath)
+	if err != nil {
+		t.Fatalf("CheckModelAnim error: %v", err)
+	}
+	for _, p := range probs {
+		if p.Severity == "" || p.Severity == "error" {
+			t.Fatalf("CheckModelAnim reported unexpected error: %+v", p)
+		}
+	}
+
+	// Render with scene-camera and cutscene posed at t=0 and t=0.5.
+	frame0, err := k.Render(t.Context(), scenraview.Model{
+		File:        scenePath,
+		SceneCamera: "hero_cam",
+		Anim:        cutPath,
+		AnimTime:    0,
+	}, 120, 120)
+	if err != nil || drawn(frame0) == 0 {
+		t.Fatalf("scene+anim t=0 render failed: err=%v pixels=%d", err, drawn(frame0))
+	}
+	frameMid, err := k.Render(t.Context(), scenraview.Model{
+		File:        scenePath,
+		SceneCamera: "hero_cam",
+		Anim:        cutPath,
+		AnimTime:    0.5,
+	}, 120, 120)
+	if err != nil || drawn(frameMid) == 0 {
+		t.Fatalf("scene+anim t=0.5 render failed: err=%v pixels=%d", err, drawn(frameMid))
+	}
+	if slices.Equal(frame0.Pix, frameMid.Pix) {
+		t.Fatal("cutscene frames at t=0 and t=0.5 rendered identically")
+	}
+
+	// RenderModel with scene_camera, anim and summary cameras.
+	res, err := k.RenderModel(t.Context(), scenePath, scenraview.ModelRenderOptions{
+		SceneCamera: "hero_cam",
+		Anim:        cutPath,
+		AnimTime:    0.5,
+		Size:        160,
+	})
+	if err != nil || res.Image == nil || res.Summary == nil {
+		t.Fatalf("RenderModel scene+anim failed: err=%v img=%v sum=%v diags=%+v", err, res.Image != nil, res.Summary, res.Diagnostics)
+	}
+	if !slices.Contains(res.Summary.Cameras, "hero_cam") {
+		t.Fatalf("Summary.Cameras = %v, want hero_cam", res.Summary.Cameras)
 	}
 }

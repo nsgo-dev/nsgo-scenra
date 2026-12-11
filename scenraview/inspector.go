@@ -984,7 +984,15 @@ func elementProperties(cx *core.Scope, f flowfile.File, pics assets, key string,
 		{"glass", tr.PropGlass()},
 		{"mode", tr.PropMode()},
 	}
-	seen := map[string]bool{"note": true, "src": true, "tap": true, "class": true, "camera": el.Kind == "model", "spin": el.Kind == "model"}
+	seen := map[string]bool{
+		"note": true, "src": true, "tap": true, "class": true,
+		"camera": el.Kind == "model", "scene-camera": el.Kind == "model", "spin": el.Kind == "model",
+		"lighting": el.Kind == "model", "shading": el.Kind == "model",
+		"sky": el.Kind == "model", "grid": el.Kind == "model", "floor": el.Kind == "model",
+		"isolate": el.Kind == "model", "hide": el.Kind == "model",
+		"params": el.Kind == "model", "seed": el.Kind == "model",
+		"anim": el.Kind == "model", "anim-time": el.Kind == "model",
+	}
 	for _, spec := range shortAttrs {
 		seen[spec.key] = true
 		if v := el.Attr(spec.key); v != "" {
@@ -1020,10 +1028,41 @@ func elementProperties(cx *core.Scope, f flowfile.File, pics assets, key string,
 	}
 	if el.Kind == "model" {
 		camera := el.Camera()
-		content = append(content, propGrid([]core.Node{
+		modelFields := []core.Node{
 			propField(cx, tr.PropCamera(), degrees(camera.Azimuth)+" "+degrees(camera.Elevation), true, "prop-camera"),
 			propField(cx, tr.PropSpin(), tr.DegreesPerSecond(degrees(el.Spin())), true, "prop-spin"),
-		})...)
+		}
+		for _, spec := range []struct {
+			key   string
+			label string
+		}{
+			{"scene-camera", tr.PropSceneCamera()},
+			{"lighting", tr.PropLighting()},
+			{"shading", tr.PropShading()},
+			{"sky", tr.PropSky()},
+			{"grid", tr.PropGrid()},
+			{"floor", tr.PropFloor()},
+			{"seed", tr.PropSeed()},
+			{"anim-time", tr.PropAnimTime()},
+		} {
+			if v := el.Attr(spec.key); v != "" {
+				modelFields = append(modelFields, propField(cx, spec.label, v, true, "prop-"+spec.key))
+			}
+		}
+		content = append(content, propGrid(modelFields)...)
+		for _, spec := range []struct {
+			key   string
+			label string
+		}{
+			{"anim", tr.PropAnim()},
+			{"isolate", tr.PropIsolate()},
+			{"hide", tr.PropHide()},
+			{"params", tr.PropParams()},
+		} {
+			if v := el.Attr(spec.key); v != "" {
+				content = append(content, propField(cx, spec.label, v, true, "prop-"+spec.key))
+			}
+		}
 	}
 	if note := el.Attr("note"); note != "" {
 		content = append(content, propField(cx, tr.Note(), note, false, "prop-note"))

@@ -229,7 +229,7 @@ var Elements = []ElementSpec{
 	{Kind: "icon", Doc: "the Lucide icon its text names, as high as its font size: size it with size-* and color it with text-*"},
 	{Kind: "image", Attrs: []string{"src", "rendering", "slice", "slice-scale", "repeat", "tile-scale", "mask"}, Doc: "a picture its text describes: the one src names, a file of the assets folder such as assets/latte.jpg or a URL, or a placeholder; rendering=pixelated scales it with nearest-neighbor sampling for pixel art; slice= sets 1, 2 or 4 pixel insets for 9-slice scaling, scaled by optional slice-scale= (default 1); repeat= tiles it across its bounds (both, x or y), scaled by optional tile-scale= (default 1); mask= clips it by linear progress (bottom/top/left/right <0-100>%) or radial clock sweep (sweep-cw/sweep-ccw <0-100>%|<0-360>deg [from <0-360>deg], or none); size and fit it with classes (such as object-cover, object-contain, object-fill, object-none, object-scale-down and object-*)"},
 	{Kind: "video", Attrs: []string{"src", "poster"}, Doc: "a clip its text describes, such as a 3D model's turntable: the one src names, a file of the assets folder ending in .mp4, .mov or .m4v such as assets/turntable.mp4, which the editor plays muted and repeating, or a placeholder; poster= names the picture still drawings show in its place, as an image's src does; size and fit it with classes as an image (such as object-cover, object-contain and object-*)"},
-	{Kind: "model", Attrs: []string{"src", "camera", "spin"}, Doc: "a 3D object its text describes, drawn over what is behind it: the one src names, a file of the assets folder ending in .cad.yaml, .sculpt.yaml, .assembly.yaml, .scene.yaml or .glb such as assets/models/mug/mug.assembly.yaml, or a placeholder; camera= sets where it is seen from, the degrees around it and above it (default 35 20, 0 0 the front); spin= turns it in the editor, in degrees a second; size it with classes"},
+	{Kind: "model", Attrs: []string{"src", "camera", "scene-camera", "spin", "lighting", "shading", "sky", "grid", "floor", "isolate", "hide", "params", "seed", "anim", "anim-time"}, Doc: "a 3D object its text describes, drawn over what is behind it: the one src names, a file of the assets folder ending in .cad.yaml, .sculpt.yaml, .assembly.yaml, .scene.yaml, .glb, .gltf, .obj or .stl such as assets/models/mug/mug.assembly.yaml, or a placeholder; camera= sets where it is seen from, the degrees around it and above it (default 35 20, 0 0 the front); scene-camera= selects a named camera inside a scene; spin= turns it in the editor, in degrees a second; lighting= (auto, studio, scene), shading= (lit, clay, wireframe, normal), sky=true, grid=true and floor=true control lookdev; isolate= and hide= filter scene object IDs; params= and seed= override CAD/sculpt/assembly parameters; anim= plays a .cutscene.yaml file from assets/ (posed at anim-time= seconds in stills); size it with classes"},
 	{Kind: "svg", Doc: "any drawing, such as a chart, a logo or an illustration: its text is an SVG document, quoted with single quotes inside, sized by its class or else its viewBox"},
 	{Kind: "use", Doc: "the component its text names, a file of the components folder, or else the design, at the top or in the views folder, its classes added to the component's element when it has one at its top, which win over its own, or else drawn as a box with its classes holding them; fill lines right after it, up to its end, fill the component's slots"},
 	{Kind: "slot", Holds: true, Attrs: []string{"glass"}, Doc: "in a component, a box holding what a use's fill of the name its text gives holds, the default slot without one, or else what the slot holds"},
@@ -249,7 +249,7 @@ var commonAttrs = []string{"name", "class", "mode", "tap", "panel", "note"}
 
 // attrOrder is the order Format writes attributes in.
 // What a use changes in its component goes before the note.
-var attrOrder = []string{"name", "key", "variant", "state", "src", "camera", "spin", "poster", "rendering", "slice", "slice-scale", "repeat", "tile-scale", "class", "glass", "mask", "mode", "tap", "panel", "outlet", "note"}
+var attrOrder = []string{"name", "key", "variant", "state", "src", "camera", "scene-camera", "spin", "lighting", "shading", "sky", "grid", "floor", "isolate", "hide", "params", "seed", "anim", "anim-time", "poster", "rendering", "slice", "slice-scale", "repeat", "tile-scale", "class", "glass", "mask", "mode", "tap", "panel", "outlet", "note"}
 
 // Spec returns the spec of the element kind.
 func Spec(kind string) (ElementSpec, bool) {
@@ -366,9 +366,11 @@ func (r *uiReader) line(toks []token) string {
 			el.Attrs["mask"] = m.String()
 		}
 	}
-	if camera, ok := el.Attrs["camera"]; ok && el.Kind == "model" {
-		if c, err := ParseCamera(camera); err == nil {
-			el.Attrs["camera"] = c.String()
+	if el.Kind == "model" {
+		for _, attr := range modelAttrs {
+			if value, ok := el.Attrs[attr]; ok {
+				el.Attrs[attr] = canonicalModelAttr(attr, value)
+			}
 		}
 	}
 	if el.Kind == "fill" && slices.ContainsFunc(r.open[len(r.open)-1].Children, func(f Element) bool { return f.Text == el.Text }) {

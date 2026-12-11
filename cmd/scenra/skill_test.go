@@ -2,10 +2,16 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+
+	kilnlib "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview"
 
 	"github.com/oneo-me/nsgo-scenra/cmd/scenra/models"
 	"github.com/oneo-me/nsgo-scenra/flowfile"
@@ -40,6 +46,9 @@ func TestTheSkillTeachesTheWholeFormat(t *testing.T) {
 	words = append(words, flowfile.ImageRenderings...)
 	words = append(words, flowfile.ImageRepeats...)
 	words = append(words, flowfile.ModelExts...)
+	words = append(words, flowfile.CutsceneExts...)
+	words = append(words, flowfile.ModelLightings...)
+	words = append(words, flowfile.ModelShadings...)
 	words = append(words, flowfile.ReservedNames()...)
 	for _, a := range flowfile.OverrideAttrs {
 		words = append(words, "`<name>."+a+`="…"`+"`")
@@ -70,7 +79,7 @@ func TestTheAppSkillTeachesTheServer(t *testing.T) {
 		t.Fatal("the skill does not name itself scenra-app")
 	}
 	for _, w := range []string{"`" + scenraview.ServerName + "`", "`" + scenraview.ToolView + "`", "`" + scenraview.ToolLayout + "`", "`" + scenraview.ToolImage + "`", "`" + scenraview.ToolModel + "`", "`tab`",
-		`notes="` + scenraview.NotesOpen + `"`, `notes="` + scenraview.NotesNone + `"`, "`element=`", "`depth=`"} {
+		`notes="` + scenraview.NotesOpen + `"`, `notes="` + scenraview.NotesNone + `"`, "`element=`", "`depth=`", "`shading`", "`scene_camera`", "`anim`", "`kiln`"} {
 		if !strings.Contains(skill, w) {
 			t.Errorf("the skill does not mention %s", w)
 		}
@@ -84,7 +93,7 @@ func TestTheAppSkillTeachesTheServer(t *testing.T) {
 	}
 }
 
-// The 3D modelling skill lives apart from scenra, teaches authoring sources with the model element and server tools, and never points agents at a kiln CLI.
+// The 3D modelling skill lives apart from scenra, teaches built-in authoring and full model display with the server tools, never shells out to kiln CLI itself, and points to the kiln skill for extended CLI workflows.
 func TestThe3DSkillTeachesModellingWithoutCLI(t *testing.T) {
 	format, err := os.ReadFile("resources/skills/scenra/SKILL.md")
 	if err != nil {
@@ -95,8 +104,10 @@ func TestThe3DSkillTeachesModellingWithoutCLI(t *testing.T) {
 			t.Errorf("scenra skill still teaches CLI %q", forbidden)
 		}
 	}
-	if !strings.Contains(string(format), "`scenra-3d`") {
-		t.Error("scenra skill does not point to the scenra-3d skill")
+	for _, want := range []string{"`scenra-3d`", "`kiln`"} {
+		if !strings.Contains(string(format), want) {
+			t.Errorf("scenra skill does not point to %s", want)
+		}
 	}
 
 	data, err := os.ReadFile("resources/skills/scenra-3d/SKILL.md")
@@ -114,11 +125,23 @@ func TestThe3DSkillTeachesModellingWithoutCLI(t *testing.T) {
 		"`*.sculpt.yaml`",
 		"`*.cad.yaml`",
 		"`*.assembly.yaml`",
+		"`*.animation.yaml`",
+		"`*.cutscene.yaml`",
 		"`" + scenraview.ToolView + "`",
 		"`" + scenraview.ToolModel + "`",
 		"`views`",
 		"`azimuth`",
 		"`elevation`",
+		"`scene_camera`",
+		"`shading`",
+		"`lighting`",
+		"`isolate`",
+		"`hide`",
+		"`params`",
+		"`seed`",
+		"`anim`",
+		"`anim_time`",
+		"`kiln`",
 		"still building",
 	} {
 		if !strings.Contains(skill, want) {
@@ -138,18 +161,50 @@ func TestThe3DSkillTeachesModellingWithoutCLI(t *testing.T) {
 	}
 }
 
-// The 3D skill's format references are generated from the linked Kiln version; this fails when Kiln updates without regenerating them or when CLI invocations leak into them.
-func TestThe3DReferencesMatchLinkedKiln(t *testing.T) {
-	for _, req := range []string{"cad", "sculpt", "assembly", "texture", "scene"} {
-		found := false
-		for _, f := range models.SpecFormats {
-			if f == req {
-				found = true
-				break
-			}
+// The kiln skill teaches CLI capabilities beyond Scenra's built-in model display and authoring loop, links its generated references, and warns against running kiln assets key.
+func TestTheKilnSkillTeachesExtendedCLICapabilities(t *testing.T) {
+	data, err := os.ReadFile("resources/skills/kiln/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	skill := string(data)
+	if !strings.HasPrefix(skill, "---\nname: kiln\n") {
+		t.Fatal("the kiln skill does not name itself kiln")
+	}
+	for _, want := range []string{
+		"`command -v kiln`",
+		"`scenra-3d`",
+		"(references/commands.md)",
+		"(references/reference.md)",
+		"(references/batch.md)",
+		"kiln reference",
+		"kiln compare",
+		"kiln fit",
+		"kiln rig",
+		"kiln clip",
+		"kiln retarget",
+		"kiln sprite",
+		"kiln turntable",
+		"kiln frames",
+		"kiln render",
+		"kiln mesh",
+		"kiln export",
+		"kiln draw",
+		"kiln inspect",
+		"kiln assets",
+		"Never run `kiln assets key`",
+	} {
+		if !strings.Contains(skill, want) {
+			t.Errorf("kiln skill does not mention %s", want)
 		}
-		if !found {
-			t.Errorf("models.SpecFormats lacks required format %q", req)
+	}
+}
+
+// Every format in kiln.Formats() must be classified into scenra-3d or kiln, and every generated reference must match the linked Kiln version byte-for-byte.
+func TestThe3DReferencesMatchLinkedKiln(t *testing.T) {
+	for _, f := range kilnlib.Formats() {
+		if !slices.Contains(models.SpecFormats, f) && !slices.Contains(models.CLISpecFormats, f) {
+			t.Errorf("linked Kiln exposes uncategorized format %q; add it to models.SpecFormats or models.CLISpecFormats and run go generate ./cmd/scenra/models", f)
 		}
 	}
 	cliRe := regexp.MustCompile(`\bkiln\s+[a-z]`)
@@ -168,6 +223,157 @@ func TestThe3DReferencesMatchLinkedKiln(t *testing.T) {
 		}
 		if string(got) != want {
 			t.Errorf("%s differs from the linked Kiln's spec; run go generate ./cmd/scenra/models", path)
+		}
+	}
+	for _, format := range models.CLISpecFormats {
+		want, err := models.FormatCLISpec(format)
+		if err != nil {
+			t.Fatalf("FormatCLISpec(%q): %v", format, err)
+		}
+		path := filepath.Join("resources/skills/kiln/references", format+".md")
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v (run go generate ./cmd/scenra/models)", path, err)
+		}
+		if string(got) != want {
+			t.Errorf("%s differs from the linked Kiln's spec; run go generate ./cmd/scenra/models", path)
+		}
+	}
+}
+
+// Drift test: every command in the linked Kiln's CLI command table must be classified in cmd/scenra/models/spec.go and synced into resources/skills/kiln/references/commands.md.
+func TestKilnCLICommandsMatchLinkedKiln(t *testing.T) {
+	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/nsgo-dev/kiln-app/apps/kiln").Output()
+	if err != nil {
+		t.Skipf("cannot locate linked kiln module: %v", err)
+	}
+	cliPath := filepath.Join(strings.TrimSpace(string(out)), "internal", "cli", "cli.go")
+	src, err := os.ReadFile(cliPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", cliPath, err)
+	}
+	reTable := regexp.MustCompile(`var commands = \[\]\*command\{([^}]+)\}`)
+	m := reTable.FindSubmatch(src)
+	if m == nil {
+		t.Fatalf("could not find command table in %s; update TestKilnCLICommandsMatchLinkedKiln", cliPath)
+	}
+	var linkedCmds []string
+	for _, item := range strings.Split(string(m[1]), ",") {
+		name := strings.TrimSpace(item)
+		name = strings.TrimSuffix(name, "Command")
+		if name != "" {
+			linkedCmds = append(linkedCmds, name)
+		}
+	}
+	linkedCmds = append(linkedCmds, "help")
+
+	classified := models.AllClassifiedCLICommands()
+	for _, cmd := range linkedCmds {
+		if !classified[cmd] {
+			t.Errorf("linked Kiln has new CLI command %q not classified in cmd/scenra/models/spec.go; classify it and run go generate ./cmd/scenra/models", cmd)
+		}
+	}
+	for cmd := range classified {
+		if !slices.Contains(linkedCmds, cmd) {
+			t.Errorf("cmd/scenra/models/spec.go classifies removed Kiln command %q; update it and run go generate ./cmd/scenra/models", cmd)
+		}
+	}
+
+	docBytes, err := os.ReadFile("resources/skills/kiln/references/commands.md")
+	if err != nil {
+		t.Fatalf("read kiln commands reference: %v (run go generate ./cmd/scenra/models)", err)
+	}
+	doc := string(docBytes)
+	for _, cmd := range linkedCmds {
+		want := "`kiln " + cmd + "`"
+		if !strings.Contains(doc, want) {
+			t.Errorf("resources/skills/kiln/references/commands.md does not list %s; run go generate ./cmd/scenra/models", want)
+		}
+	}
+}
+
+// Drift test: every display/build field on modelview.Props and kiln.BuildOptions must be explicitly accounted for so updating Kiln flags any new built-in display capability for Scenra to review and sync.
+func TestModelDisplayCapabilitiesMatchLinkedKiln(t *testing.T) {
+	propsAccounted := map[string]bool{
+		// Wired into Scenra's model element & host bridge:
+		"Source": true, "SourceFunc": true, "FS": true, "FSFunc": true,
+		"Scene": true, "Controller": true,
+		"Angle": true, "AngleFunc": true,
+		"Spin": true, "SpinFunc": true, "SpinSpeed": true,
+		"Lighting": true, "LightingFunc": true,
+		"Shading": true, "ShadingFunc": true,
+		"ShowGrid": true, "ShowGridFunc": true,
+		"ShowSky": true, "ShowSkyFunc": true,
+		"CacheDir": true, "CacheMaxBytes": true,
+		"BuildOptions": true, "ReloadFunc": true,
+		"DisplayScale": true, "DisplayScaleFunc": true,
+		"OnBuild": true, "OnError": true,
+		// Standard NSGo view props & callbacks handled by Scenra's canvas/modelTurner:
+		"Interactive": true, "InteractiveFunc": true, "AllowPanZoom": true,
+		"OnDragEnd": true, "OnCameraChange": true,
+		"Background": true, "BackgroundFunc": true, // transparent over Scenra box classes
+		"Device": true, "MSAA": true,
+		"Class": true, "Style": true, "StyleFunc": true, "Children": true,
+		"OnLayout": true, "Ref": true, "Label": true, "LabelFunc": true, "TestID": true,
+	}
+	pt := reflect.TypeOf(modelview.Props{})
+	for i := range pt.NumField() {
+		name := pt.Field(i).Name
+		if !propsAccounted[name] {
+			t.Errorf("modelview.Props gained new field %q; evaluate exposing it on Scenra's model element and update TestModelDisplayCapabilitiesMatchLinkedKiln", name)
+		}
+	}
+
+	buildAccounted := map[string]bool{
+		"AssetOptions":  true, // embedded, checked below
+		"Quality":       true,
+		"Params":        true,
+		"Seed":          true,
+		"CacheDir":      true,
+		"CacheMaxBytes": true,
+	}
+	bt := reflect.TypeOf(kilnlib.BuildOptions{})
+	for i := range bt.NumField() {
+		name := bt.Field(i).Name
+		if !buildAccounted[name] {
+			t.Errorf("kiln.BuildOptions gained new field %q; evaluate exposing it in Scenra and update TestModelDisplayCapabilitiesMatchLinkedKiln", name)
+		}
+	}
+
+	assetAccounted := map[string]bool{
+		"Camera":         true,
+		"StudioLighting": true,
+		"Isolate":        true,
+		"Hide":           true,
+		"BakeProbes":     true, // CLI bake / scene-level optimization
+		"ProbeCacheDir":  true,
+		"NoCenter":       true, // standalone mesh framing defaults
+		"NoGround":       true,
+		"Floor":          true,
+		"NormalizeSize":  true,
+	}
+	at := reflect.TypeOf(kilnlib.AssetOptions{})
+	for i := range at.NumField() {
+		name := at.Field(i).Name
+		if !assetAccounted[name] {
+			t.Errorf("kiln.AssetOptions gained new field %q; evaluate exposing it in Scenra and update TestModelDisplayCapabilitiesMatchLinkedKiln", name)
+		}
+	}
+
+	// Verify lighting/shading enums stay aligned with modelview and kiln.
+	for _, l := range []modelview.Lighting{modelview.LightingStudio, modelview.LightingScene} {
+		if !slices.Contains(flowfile.ModelLightings, string(l)) {
+			t.Errorf("flowfile.ModelLightings missing %q", l)
+		}
+	}
+	for _, s := range []modelview.Shading{modelview.ShadingClay, modelview.ShadingWireframe, modelview.ShadingNormal} {
+		if !slices.Contains(flowfile.ModelShadings, string(s)) {
+			t.Errorf("flowfile.ModelShadings missing %q", s)
+		}
+	}
+	for _, s := range []string{kilnlib.ShadingLit, kilnlib.ShadingClay, kilnlib.ShadingUnlit, kilnlib.ShadingDepth, kilnlib.ShadingNormal, kilnlib.ShadingID, kilnlib.ShadingFaceOrientation, kilnlib.ShadingUV, kilnlib.ShadingMatcap, kilnlib.ShadingAO} {
+		if s != "" && !slices.Contains(scenraview.AllModelRenderShadings, s) {
+			t.Errorf("scenraview.AllModelRenderShadings missing %q", s)
 		}
 	}
 }
@@ -189,7 +395,7 @@ func TestTheSkillsTeachTheCommandLine(t *testing.T) {
 // The skills' references ship beside them, so each one links must be
 // there.
 func TestTheSkillLinksItsReferences(t *testing.T) {
-	for _, dir := range []string{"resources/skills/scenra", "resources/skills/scenra-3d"} {
+	for _, dir := range []string{"resources/skills/scenra", "resources/skills/scenra-3d", "resources/skills/kiln"} {
 		data, err := os.ReadFile(filepath.Join(dir, "SKILL.md"))
 		if err != nil {
 			t.Fatal(err)

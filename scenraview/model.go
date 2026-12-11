@@ -23,11 +23,26 @@ type Models interface {
 	Render(ctx context.Context, m Model, width, height int) (*image.RGBA, error)
 }
 
-// Model is the 3D model of a file seen from Camera. File is its path on the local disk, or, where Files is set, in Files.
+// Model is the 3D model of a file seen from Camera (or SceneCamera) with optional lookdev, scene filtering, parameter overrides and cutscene animation.
+// File is its path on the local disk, or, where Files is set, in Files.
 type Model struct {
-	File   string
-	Files  fs.FS
-	Camera flowfile.Camera
+	File        string
+	Files       fs.FS
+	Camera      flowfile.Camera
+	HasCamera   bool
+	SceneCamera string
+	Lighting    string
+	Shading     string
+	Sky         bool
+	Grid        bool
+	Floor       bool
+	Isolate     []string
+	Hide        []string
+	Params      map[string]float64
+	Seed        *int64
+	Anim        string
+	AnimFiles   fs.FS
+	AnimTime    float64
 }
 
 // ModelLook is how View draws a model, each of its functions followed by what calls it.
@@ -37,6 +52,8 @@ type ModelLook struct {
 	// Spin is how many degrees a second the model turns from Camera, 0 at rest, and Turning says the user is turning it, so Camera changes at each move.
 	Spin    func() float64
 	Turning func() bool
+	// Play says a cutscene attached to the model should play live on the canvas rather than rest at AnimTime.
+	Play func() bool
 	// Zoom is the scale the canvas shows the model at, so its picture is as sharp there.
 	Zoom func() float64
 	// OnShown hears, on the UI's goroutine, whether there is a model to see, once one first is and as it cannot be built before any was.
@@ -63,10 +80,16 @@ type ModelChecker interface {
 	CheckModel(ctx context.Context, path string) ([]ModelProblem, error)
 }
 
-// StandardModelViews are the default six viewpoints rendered for a turnaround sheet, and AllModelViews every standard viewpoint preset ModelRenderer accepts.
+// ModelAnimChecker is an optional interface a host's Models may implement to check a cutscene file against its model/scene.
+type ModelAnimChecker interface {
+	CheckModelAnim(ctx context.Context, path, animPath string) ([]ModelProblem, error)
+}
+
+// StandardModelViews are the default six viewpoints rendered for a turnaround sheet, AllModelViews every standard viewpoint preset ModelRenderer accepts, and AllModelRenderShadings every shading mode ModelRenderer accepts.
 var (
-	StandardModelViews = []string{"front", "right", "back", "left", "top", "iso"}
-	AllModelViews      = []string{"front", "back", "right", "left", "top", "bottom", "iso"}
+	StandardModelViews     = []string{"front", "right", "back", "left", "top", "iso"}
+	AllModelViews          = []string{"front", "back", "right", "left", "top", "bottom", "iso"}
+	AllModelRenderShadings = []string{"lit", "clay", "wireframe", "normal", "unlit", "depth", "id", "face-orientation", "uv", "matcap", "ao"}
 )
 
 // ModelView is one camera viewpoint for ModelRenderer: either a standard preset Name from AllModelViews, or Camera when Name is empty.
@@ -75,12 +98,44 @@ type ModelView struct {
 	Camera flowfile.Camera
 }
 
+// ModelRenderOptions configures a full-quality model render for ModelRenderer.
+type ModelRenderOptions struct {
+	Views       []ModelView
+	Size        int
+	Shading     string
+	Lighting    string
+	SceneCamera string
+	Sky         bool
+	Grid        bool
+	Floor       bool
+	Isolate     []string
+	Hide        []string
+	Params      map[string]float64
+	Seed        *int64
+	Anim        string
+	AnimTime    float64
+}
+
+// ModelSummary describes a built 3D model's geometry, bounds and cameras so an agent can verify proportions and structure alongside the rendered PNG.
+type ModelSummary struct {
+	Kind      string
+	Triangles int
+	Objects   int
+	Materials int
+	BoundsMin [3]float64
+	BoundsMax [3]float64
+	HasBounds bool
+	Cameras   []string
+}
+
 // ModelRenderResult is what ModelRenderer returns for a full-quality model render.
 type ModelRenderResult struct {
 	// Image is the rendered single view or labelled multi-view sheet, nil when Pending is true or building failed.
 	Image *image.RGBA
 	// Pending says the full-quality model is still building in the background, so the caller should tell the agent to ask again shortly instead of failing.
 	Pending bool
+	// Summary holds structural metrics of the built model when available.
+	Summary *ModelSummary
 	// Diagnostics are the errors and warnings reported while building the model.
 	Diagnostics []ModelProblem
 }
@@ -88,7 +143,7 @@ type ModelRenderResult struct {
 // ModelRenderer is an optional interface a host's Models may implement to render a full-quality 3D model from given angles or as a sheet of standard views for agents to inspect.
 // Any goroutine may call it.
 type ModelRenderer interface {
-	RenderModel(ctx context.Context, path string, views []ModelView, size int) (ModelRenderResult, error)
+	RenderModel(ctx context.Context, path string, opts ModelRenderOptions) (ModelRenderResult, error)
 }
 
 // modelPixels bounds the side of the picture of a model drawn still, and modelWait how long a capture waits for its models, which take longer to build than images to load; the command line gives up on the app soon after.
@@ -109,7 +164,33 @@ const (
 // modelDrawing is what a model's element holds: the model at pic, the file its src names, over an icon while it builds and the placeholder when it cannot.
 func modelDrawing(cx *core.Scope, el flowfile.Element, key string, pic asset, sel selection) []core.Node {
 	state := core.NewSignal(cx, modelBuilding)
-	m := Model{File: pic.file, Files: pic.files, Camera: el.Camera()}
+	m := Model{
+		File:        pic.file,
+		Files:       pic.files,
+		Camera:      el.Camera(),
+		HasCamera:   el.HasCamera(),
+		SceneCamera: el.SceneCamera(),
+		Lighting:    el.ModelLighting(),
+		Shading:     el.ModelShading(),
+		Sky:         el.ModelSky(),
+		Grid:        el.ModelGrid(),
+		Floor:       el.ModelFloor(),
+		Isolate:     el.ModelIsolate(),
+		Hide:        el.ModelHide(),
+		Params:      el.ModelParams(),
+		AnimTime:    el.ModelAnimTime(),
+	}
+	if seed, ok := el.ModelSeed(); ok {
+		m.Seed = &seed
+	}
+	if anim := el.ModelAnim(); anim != "" {
+		if ap, ok := flowfile.AssetPath(anim); ok && flowfile.IsCutscene(ap) {
+			if aa, there := sel.assets[ap]; there {
+				m.Anim = aa.file
+				m.AnimFiles = aa.files
+			}
+		}
+	}
 	shown := func(ok bool) {
 		if ok {
 			state.Set(modelShown)
@@ -127,16 +208,20 @@ func modelDrawing(cx *core.Scope, el flowfile.Element, key string, pic asset, se
 		if zoom == nil {
 			zoom = func() float64 { return 1 }
 		}
+		play := func() bool {
+			return sel.live && !cx.Env().ReduceMotion() && sel.selected() != key
+		}
 		drawing = sel.models.View(cx, m, ModelLook{
 			Camera: camera,
 			Spin: func() float64 {
 				// A model selected rests, so the user turns it from its camera.
-				if !sel.live || cx.Env().ReduceMotion() || sel.selected() == key {
+				if !play() {
 					return 0
 				}
 				return el.Spin()
 			},
 			Turning: func() bool { return sel.turning != nil && sel.turning() == key },
+			Play:    play,
 			Zoom:    zoom,
 			OnShown: shown,
 		})
@@ -322,6 +407,11 @@ func (e *Editor) setCamera(d *document, key string, c flowfile.Camera) {
 	els, err := flowfile.SetAttr(f.Screens[screen].UI, path, "camera", c.String())
 	if err != nil {
 		return
+	}
+	if el.SceneCamera() != "" {
+		if cleared, cerr := flowfile.SetAttr(els, path, "scene-camera", ""); cerr == nil {
+			els = cleared
+		}
 	}
 	f.Screens = slices.Clone(f.Screens)
 	f.Screens[screen].UI = els

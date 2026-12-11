@@ -59,7 +59,7 @@ jobs:
           test -n "$NSGO_UPDATES_KEY" || { echo "The NSGO_UPDATES_KEY secret is missing"; exit 1; }
           targets=$(yq '.build.targets[]' cmd/scenra/nsgo.yaml)
           test -n "$targets" || { echo "cmd/scenra/nsgo.yaml lists no build.targets"; exit 1; }
-          # Every target bundles the same Kiln, the latest when the release starts.
+          # Every target bundles the same Kiln version linked in go.mod.
           KILN_COMMIT=$(tools/kiln.sh commit)
           export KILN_COMMIT
           echo "Bundling Kiln at $KILN_COMMIT"

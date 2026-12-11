@@ -231,7 +231,19 @@ propVariants: Variants
 propComponent: Component
 propIcon: Icon
 propCamera: Camera
+propSceneCamera: Scene camera
 propSpin: Spin
+propLighting: Lighting
+propShading: Shading
+propSky: Sky
+propGrid: Grid
+propFloor: Floor
+propIsolate: Isolate
+propHide: Hide
+propParams: Params
+propSeed: Seed
+propAnim: Animation
+propAnimTime: Animation time
 degreesPerSecond: "{angle}/s"
 propSlot: Slot
 directionDown: Top to Bottom

@@ -37,7 +37,7 @@ import (
 // besides its text: classes, which add to its own, glass, those replacing its
 // own, the modes it shows, a text's message key, the note the using file keeps on it, and the variants and states
 // of what it draws.
-var OverrideAttrs = []string{"class", "glass", "mask", "mode", "key", "src", "camera", "spin", "poster", "rendering", "slice", "slice-scale", "repeat", "tile-scale", "tap", "panel", "note", "variant", "state"}
+var OverrideAttrs = []string{"class", "glass", "mask", "mode", "key", "src", "camera", "scene-camera", "spin", "lighting", "shading", "sky", "grid", "floor", "isolate", "hide", "params", "seed", "anim", "anim-time", "poster", "rendering", "slice", "slice-scale", "repeat", "tile-scale", "tap", "panel", "note", "variant", "state"}
 
 // useAttrs are the attributes a use takes besides the common ones and
 // what it changes by names: the variants of its component it draws,
@@ -117,10 +117,8 @@ func parseOverride(key, value string) (Override, string) {
 			o.Value = m.String()
 		}
 	}
-	if attr == "camera" {
-		if c, err := ParseCamera(value); err == nil {
-			o.Value = c.String()
-		}
+	if slices.Contains(modelAttrs, attr) {
+		o.Value = canonicalModelAttr(attr, value)
 	}
 	return o, ""
 }
@@ -157,8 +155,6 @@ func checkUseAttr(attr, value string) string {
 		if _, err := ParseImageTileScale(value); err != nil {
 			return err.Error()
 		}
-	case "camera", "spin":
-		return checkModelAttr(attr, value)
 	case "tap":
 		if _, err := ParseTap(value); err != nil {
 			return err.Error()
@@ -186,6 +182,10 @@ func checkUseAttr(attr, value string) string {
 	case "state":
 		if _, msg := ParseStates(value); msg != "" {
 			return msg
+		}
+	default:
+		if slices.Contains(modelAttrs, attr) {
+			return checkModelAttr(attr, value)
 		}
 	}
 	return ""
@@ -745,6 +745,8 @@ func overrideProblem(o Override, path []string, name string, els []Element, part
 			return fmt.Sprintf("sets the src of %s, a model, to %s, which is no file ending in %s", path[0], o.Value, strings.Join(ModelExts, ", "))
 		case slices.Contains(modelAttrs, o.Attr) && el.Kind != "model":
 			return fmt.Sprintf("sets the %s of %s, a %s, which only models take", o.Attr, path[0], el.Kind)
+		case o.Attr == "anim" && el.Kind == "model" && !namesCutscene(o.Value):
+			return fmt.Sprintf("sets the anim of %s, a model, to %s, which is no file ending in %s", path[0], o.Value, strings.Join(CutsceneExts, ", "))
 		case o.Attr == "src" && el.Kind == "video" && !namesVideo(o.Value):
 			return fmt.Sprintf("sets the src of %s, a video, to %s, which is no file ending in %s", path[0], o.Value, strings.Join(VideoExts, ", "))
 		case o.Attr == "poster" && el.Kind != "video":

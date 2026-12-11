@@ -173,7 +173,7 @@ stopTabTitle:
 stopWindowTitle: Stop the agents still working?
 stopDetail: Changes made so far stay, but can no longer be undone.
 kilnSection: 3D models
-kilnUse: Let the assistant make 3D models
+kilnUse: Offer Kiln CLI to the assistant
 kilnLooking: Looking for Kiln…
 kilnReady:
   message: "Using {path}"

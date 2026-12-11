@@ -264,7 +264,8 @@ const (
 
 // RenderedPNG is the path of the PNG that get_image's answer text tells it rendered, "" when it tells of none.
 func RenderedPNG(text string) string {
-	rest, ok := strings.CutSuffix(text, renderedEnd)
+	line, _, _ := strings.Cut(text, "\n")
+	rest, ok := strings.CutSuffix(line, renderedEnd)
 	if !ok {
 		return ""
 	}

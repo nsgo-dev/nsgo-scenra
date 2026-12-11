@@ -3,7 +3,7 @@ module github.com/oneo-me/nsgo-scenra
 go 1.27.5
 
 require (
-	github.com/nsgo-dev/kiln-app/apps/kiln v0.0.0-20261210163631-2709f6f83cf1
+	github.com/nsgo-dev/kiln-app/apps/kiln v0.0.0-20261211060159-19867363ed14
 	github.com/nsgo-dev/nsgo v0.6.1-nightly.20261210.0.20261211032031-fa8678ea905a
 	github.com/oneo-me/nsgo-agio v0.4.1-0.20261210003342-d988a12c0fe4
 	go.yaml.in/yaml/v3 v3.0.6
