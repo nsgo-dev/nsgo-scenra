@@ -2,6 +2,7 @@ package scenraview
 
 import (
 	"context"
+	"errors"
 	"image"
 	"io/fs"
 	"math"
@@ -146,6 +147,12 @@ type ModelRenderer interface {
 	RenderModel(ctx context.Context, path string, opts ModelRenderOptions) (ModelRenderResult, error)
 }
 
+// ModelDraftRenderer is an optional interface a host's Models may implement to draw a fast draft of a 3D model before or in place of its full-quality build, such as in QuickLook previews and thumbnails.
+// RenderDraft returns (nil, nil) when m has no separate draft stage so the caller proceeds directly to Render.
+type ModelDraftRenderer interface {
+	RenderDraft(ctx context.Context, m Model, width, height int) (*image.RGBA, error)
+}
+
 // modelPixels bounds the side of the picture of a model drawn still, and modelWait how long a capture waits for its models, which take longer to build than images to load; the command line gives up on the app soon after.
 const (
 	modelPixels = 2048
@@ -226,7 +233,7 @@ func modelDrawing(cx *core.Scope, el flowfile.Element, key string, pic asset, se
 			OnShown: shown,
 		})
 	} else {
-		drawing = modelPicture{models: sel.models, model: m, maxPixels: sel.maxPixels, loads: sel.loads, wait: sel.wait, shown: shown}
+		drawing = modelPicture{models: sel.models, model: m, maxPixels: sel.maxPixels, loads: sel.loads, wait: sel.wait, deadline: sel.modelDeadline, shown: shown}
 	}
 	return []core.Node{
 		core.Show{When: func() bool { return state.Get() != modelShown }, Then: func(*core.Scope) core.Node {
@@ -256,6 +263,7 @@ type modelPicture struct {
 	maxPixels int
 	loads     *imageLoads
 	wait      bool
+	deadline  time.Time
 	shown     func(bool)
 }
 
@@ -279,7 +287,7 @@ func (p modelPicture) Render(cx *core.Scope) core.Node {
 			if ctx.Err() != nil || cx.Disposed() {
 				return
 			}
-			if err == nil {
+			if err == nil && img != nil {
 				picture.Set(img)
 			}
 			p.shown(img != nil && err == nil || picture.GetUntracked() != nil)
@@ -289,10 +297,52 @@ func (p modelPicture) Render(cx *core.Scope) core.Node {
 			}
 		}
 		if p.wait {
-			take(p.models.Render(ctx, p.model, at.X, at.Y))
+			rctx := ctx
+			var stopDeadline context.CancelFunc
+			if !p.deadline.IsZero() {
+				rctx, stopDeadline = context.WithDeadline(ctx, p.deadline)
+				defer stopDeadline()
+			}
+			if rctx.Err() != nil {
+				if rendered != nil {
+					cx.Post(rendered)
+				}
+				return
+			}
+			img, err := renderStillFast(rctx, p.models, p.model, at.X, at.Y)
+			if err != nil && (errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)) {
+				// Running out of the thumbnail's time budget keeps the box placeholder rather than marking the model broken.
+				if rendered != nil {
+					cx.Post(rendered)
+				}
+				return
+			}
+			take(img, err)
 			return
 		}
 		go func() {
+			if p.loads == nil {
+				if dr, ok := p.models.(ModelDraftRenderer); ok {
+					draft, derr := dr.RenderDraft(ctx, p.model, at.X, at.Y)
+					if ctx.Err() != nil {
+						return
+					}
+					if derr != nil {
+						if !errors.Is(derr, context.DeadlineExceeded) && !errors.Is(derr, context.Canceled) {
+							cx.Post(func() { take(nil, derr) })
+							return
+						}
+					} else if draft != nil {
+						cx.Post(func() {
+							if ctx.Err() != nil || cx.Disposed() {
+								return
+							}
+							picture.Set(draft)
+							p.shown(true)
+						})
+					}
+				}
+			}
 			img, err := p.models.Render(ctx, p.model, at.X, at.Y)
 			cx.Post(func() { take(img, err) })
 		}()
@@ -304,6 +354,17 @@ func (p modelPicture) Render(cx *core.Scope) core.Node {
 		}
 		return core.Image{Source: core.ImageSource{Pixels: img}, ResizeMode: core.Stretch, Class: "absolute inset-0"}
 	})}}
+}
+
+// renderStillFast prefers a fast draft when m has one, falling through to Render otherwise.
+func renderStillFast(ctx context.Context, models Models, m Model, width, height int) (*image.RGBA, error) {
+	if dr, ok := models.(ModelDraftRenderer); ok {
+		img, err := dr.RenderDraft(ctx, m, width, height)
+		if err != nil || img != nil {
+			return img, err
+		}
+	}
+	return models.Render(ctx, m, width, height)
 }
 
 // pixelsOf is size in pixels at ratio of them a point, its longer side at most limit, modelPixels when 0.

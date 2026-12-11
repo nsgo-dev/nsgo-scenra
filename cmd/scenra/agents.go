@@ -56,8 +56,8 @@ func lines(s string) []string {
 	return slices.DeleteFunc(strings.Split(s, "\n"), func(s string) bool { return s == "" })
 }
 
-// startAgents runs the coding agents for the window's scope, offering each the scenra skill, the server telling what the user sees and kiln once found, and keeps the agents and models turned off in the storage. opts.Drivers, when set, stands for the agent CLIs, as in tests.
-func startAgents(cx *core.Scope, opts host.Options) (*chatview.Model, *scenraview.Server, *kiln) {
+// startAgents runs the coding agents for the window's scope, offering each the scenra skills and the server telling what the user sees, and keeps the agents and models turned off in the storage. opts.Drivers, when set, stands for the agent CLIs, as in tests.
+func startAgents(cx *core.Scope, opts host.Options) (*chatview.Model, *scenraview.Server) {
 	st := cx.Storage()
 	disabled, _ := st.GetItem(keyDisabled)
 	models, _ := st.GetItem(keyDisabledModels)
@@ -77,8 +77,7 @@ func startAgents(cx *core.Scope, opts host.Options) (*chatview.Model, *scenravie
 			srv.Close()
 		}
 	})
-	k := newKiln(cx, opts)
-	m := chatview.Bind(cx, kilnBackend{Host: h, k: k})
+	m := chatview.Bind(cx, h)
 	cx.Effect(func() {
 		var tools, keys []string
 		for _, t := range m.State().Tools {
@@ -95,5 +94,5 @@ func startAgents(cx *core.Scope, opts host.Options) (*chatview.Model, *scenravie
 			return true
 		})
 	})
-	return m, srv, k
+	return m, srv
 }

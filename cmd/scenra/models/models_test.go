@@ -528,3 +528,29 @@ tracks:
 		t.Fatalf("Summary.Cameras = %v, want hero_cam", res.Summary.Cameras)
 	}
 }
+
+func TestRenderDraftSkipsCADAndDrawsAssembly(t *testing.T) {
+	dir := t.TempDir()
+	cad := writeModel(t, dir, "slab.cad.yaml", slab("1.0"))
+	asm := writeModel(t, dir, "stand.assembly.yaml", stand)
+	k := New(t.TempDir())
+
+	// CAD has no separate draft stage, so RenderDraft returns (nil, nil).
+	img, err := k.RenderDraft(t.Context(), scenraview.Model{File: cad, Camera: flowfile.DefaultCamera}, 120, 80)
+	if err != nil || img != nil {
+		t.Fatalf("CAD RenderDraft = (%v, %v), want (nil, nil)", img != nil, err)
+	}
+
+	// Assemblies render a draft picture directly.
+	img, err = k.RenderDraft(t.Context(), scenraview.Model{File: asm, Camera: flowfile.DefaultCamera}, 120, 80)
+	if err != nil || img == nil || drawn(img) == 0 {
+		t.Fatalf("assembly RenderDraft = (%v, %v)", img != nil, err)
+	}
+
+	// Respects already-cancelled context immediately.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := k.RenderDraft(ctx, scenraview.Model{File: asm, Camera: flowfile.DefaultCamera}, 120, 80); err == nil {
+		t.Fatal("RenderDraft ignored cancelled context")
+	}
+}

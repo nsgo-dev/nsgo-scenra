@@ -16,11 +16,10 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 | `scenraview/model.go` | The interface a host draws 3D models through, and turning them on the canvas. |
 | `scenraview/showcase.go`, `cover.go`, `preview.go`, `thumbnail.go` | Read-only drawings: components together, a project drawn small, previews and thumbnails. |
 | `scenraview/locales/` | The views' messages. |
-| `cmd/scenra/` | The app: window, tabs, Home tab, menu, settings, agents and the Kiln offered to them, statistics, the website's demo build, QuickLook extensions and its own `locales/`. |
+| `cmd/scenra/` | The app: window, tabs, Home tab, menu, settings, agents, statistics, the website's demo build, QuickLook extensions and its own `locales/`. |
 | `cmd/scenra/models/` | 3D models drawn with Kiln, for the app and its QuickLook extensions. |
 | `cmd/scenra/cli/` | The `scenra` command line, which acts on the running app through its control server or checks files without it. |
 | `cmd/scenra/resources/skills/` | `scenra`, teaching agents the format anywhere, `scenra-app`, teaching them the app's server, `scenra-3d`, teaching built-in 3D modelling and display with format references generated from the linked Kiln, and `kiln`, teaching the Kiln CLI capabilities beyond Scenra's built-in loop, synced from the linked Kiln. |
-| `tools/kiln.sh` | Builds the bundled Kiln CLI from the Kiln version linked in `go.mod` (unless `KILN_COMMIT` names another) with its license and notices, and provides `sync` to update `go.mod` and regenerate skills together. |
 | `tools/iconsgen/` | Generates the Lucide icon names `flowfile` accepts and the map `scenraview` draws them from. |
 | `website/` | The official static site in English and Simplified Chinese, deployed to GitHub Pages at scenra.nsgo.dev. |
 
