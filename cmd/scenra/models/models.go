@@ -1,4 +1,4 @@
-// Package models draws the 3D models of Scenra's designs with Kiln, for the app and its QuickLook extensions. scenraview only asks for drawings through its Models, so the apps embedding it link no 3D engine.
+// Package models draws the 3D models of Scenra's designs with Kiln, for the app. scenraview only asks for drawings through its Models, so apps embedding it and the macOS QuickLook extensions link no 3D engine.
 package models
 
 import (
