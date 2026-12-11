@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/nsgo-dev/kiln-app/apps/kiln v0.0.0-20261210163631-2709f6f83cf1
-	github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261210044529-41b8c6dfe3b9
+	github.com/nsgo-dev/nsgo v0.6.1-nightly.20261210.0.20261211032031-fa8678ea905a
 	github.com/oneo-me/nsgo-agio v0.4.1-0.20261210003342-d988a12c0fe4
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/text v0.44.0
@@ -42,13 +42,13 @@ require (
 	github.com/udhos/gwob v1.1.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/image v0.48.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	golang.org/x/xerrors v0.0.0-20240903120638-7835f813f4da // indirect
