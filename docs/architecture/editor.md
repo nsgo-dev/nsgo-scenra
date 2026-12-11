@@ -42,7 +42,7 @@ An editor is one folder's tab: the document shown, its history, its conversation
 - Agio persists nothing, so the editor keeps by folder what resumes conversations whose agents started a session, with the sessions of the agents each switched from, so a switch keeps one conversation. Leaving the folder or closing its tab stops their agents, so Scenra asks first while one works, as closing the window or quitting does, since a turn cut short cannot be undone once its tab is gone.
 - Editors under the same storage prefix read the kept conversations again before writing them, since each tab keeps only its own folder's.
 - One MCP server serves every tab's agents, so each call names its editor by an ID from the conversation's system prompt. The ID comes from the folder, so a resumed conversation still names it.
-- Agents cannot see the canvas, and NSGo neither lays out nor captures views outside a window. The workspace keeps an unseen layer laying out the folder as the canvas would, and the server reports from those frames.
+- Agents cannot see the canvas, and NSGo neither lays out nor captures views outside a window. The workspace keeps an unseen layer laying out the folder as the canvas would, and the server reports from those frames. Rendered PNGs come from a panel beside the displays rather than a hidden window, whose captures lose glass and blurs.
 - `Check` tells hosts without an editor the server's problems of a folder or file, and so never how designs lay out.
 - Classes NSGo does not know reach the agent through the server, since a design is a draft of a few primitives shaped by Tailwind CSS classes rather than ready-made controls.
 
