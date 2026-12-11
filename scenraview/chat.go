@@ -365,8 +365,9 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 		}
 		return core.Style{Direction: core.Row, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), AlignItems: core.AlignCenter, Gap: 4}
 	}}
+	stopMode := core.NewMemo(cx, func() bool { return running() && empty() }).Get
 	action := core.Dynamic(func(cx *core.Scope) core.Node {
-		if running() && empty() {
+		if stopMode() {
 			return ui.Button{Text: tr.Stop(), Variant: ui.ButtonDanger, OnPress: stop,
 				Style: core.Style{CornerRadius: 14, FlexShrink: core.NoShrink}}
 		}
@@ -995,7 +996,7 @@ func tierLabel(tr locales.Messages, t agent.Tier) string {
 // modelGroup heads a model's tool, with the provider for pi, which routes
 // to several, as in "pi · anthropic".
 func modelGroup(m agent.Model) string {
-	if m.Tool == agent.Pi && m.Provider != "" {
+	if (m.Tool == agent.Pi || m.Tool == agent.Builtin) && m.Provider != "" {
 		return m.Tool.Name() + " · " + m.Provider
 	}
 	return m.Tool.Name()
@@ -1093,6 +1094,8 @@ var (
 // toolIcon is a tool's mark, or a generic one for tools without one.
 func toolIcon(tool agent.Tool) func() *core.SVG {
 	switch tool {
+	case agent.Builtin:
+		return lucide.Terminal
 	case agent.Pi:
 		return piIcon
 	case agent.Codex:

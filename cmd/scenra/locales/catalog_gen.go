@@ -48,22 +48,24 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"PathGone":             {"name"},
-	"NotScenraFile":        {"name"},
-	"OpenPathFailed":       {"name"},
-	"CommandInstalled":     {"name"},
-	"CommandNotInstalled":  {"name"},
-	"CommandOffPath":       {"folder"},
-	"CommandTaken":         {"path"},
-	"NamingFailed":         {"error_"},
-	"VersionDevelopment":   {"version"},
-	"VersionValue":         {"version"},
-	"NamingKeyUnsafe":      {"error_"},
-	"NamingKeyUnreachable": {"error_"},
-	"NamingTested":         {"title"},
-	"LastChecked":          {"time_"},
-	"RevealFailed":         {"error_"},
-	"StopTabTitle":         {"folder"},
+	"PathGone":            {"name"},
+	"NotScenraFile":       {"name"},
+	"OpenPathFailed":      {"name"},
+	"CommandInstalled":    {"name"},
+	"CommandNotInstalled": {"name"},
+	"CommandOffPath":      {"folder"},
+	"CommandTaken":        {"path"},
+	"NamingFailed":        {"error_"},
+	"RemoveProviderModel": {"model"},
+	"EnableModel":         {"model"},
+	"FetchModelsFailed":   {"reason"},
+	"ProviderModelsCount": {"count", "enabled"},
+	"VersionDevelopment":  {"version"},
+	"VersionValue":        {"version"},
+	"NamingTested":        {"title"},
+	"LastChecked":         {"time_"},
+	"RevealFailed":        {"error_"},
+	"StopTabTitle":        {"folder"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -71,23 +73,25 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts                map[string]string
-	PathGone             func(name string) string
-	NotScenraFile        func(name string) string
-	OpenPathFailed       func(name string) string
-	CommandInstalled     func(name string) string
-	CommandNotInstalled  func(name string) string
-	CommandOffPath       func(folder string) string
-	CommandTaken         func(path string) string
-	NamingFailed         func(error_ string) string
-	VersionDevelopment   func(version string) string
-	VersionValue         func(version string) string
-	NamingKeyUnsafe      func(error_ string) string
-	NamingKeyUnreachable func(error_ string) string
-	NamingTested         func(title string) string
-	LastChecked          func(time_ string) string
-	RevealFailed         func(error_ string) string
-	StopTabTitle         func(folder string) string
+	Texts               map[string]string
+	PathGone            func(name string) string
+	NotScenraFile       func(name string) string
+	OpenPathFailed      func(name string) string
+	CommandInstalled    func(name string) string
+	CommandNotInstalled func(name string) string
+	CommandOffPath      func(folder string) string
+	CommandTaken        func(path string) string
+	NamingFailed        func(error_ string) string
+	RemoveProviderModel func(model string) string
+	EnableModel         func(model string) string
+	FetchModelsFailed   func(reason string) string
+	ProviderModelsCount func(count int, enabled int) string
+	VersionDevelopment  func(version string) string
+	VersionValue        func(version string) string
+	NamingTested        func(title string) string
+	LastChecked         func(time_ string) string
+	RevealFailed        func(error_ string) string
+	StopTabTitle        func(folder string) string
 }
 
 var supplyMu sync.Mutex
@@ -117,6 +121,9 @@ const (
 	textCloseTab
 	textTabs
 	textSettingsTitle
+	textSettingsApplication
+	textSettingsAssistant
+	textSettingsProviders
 	textSettingsGeneral
 	textLanguageSection
 	textLanguageSystem
@@ -127,18 +134,48 @@ const (
 	textLanguageName
 	textNamingSection
 	textNamingDetail
-	textNamingURL
-	textNamingKey
-	textNamingKeyPlaceholder
 	textNamingModel
-	textNamingModelPlaceholder
+	textNamingModelChoice
+	textNamingModelNone
+	textTitleLanguage
+	textTitleLanguageDescription
+	textTitleLanguageInterface
 	textNamingEffort
+	textNamingEffortDescription
 	textNamingEffortDefault
 	textNamingEffortOff
 	textNamingEffortLow
 	textNamingEffortMedium
 	textNamingEffortHigh
 	textNamingEffortMax
+	textProviderType
+	textProviderEmpty
+	textAddProvider
+	textProviderUnnamed
+	textProviderName
+	textProviderNamePlaceholder
+	textProviderBaseUrl
+	textProviderApiKey
+	textAddProviderModel
+	textProviderModelsEmpty
+	textProviderModelPlaceholder
+	textRemoveProvider
+	textFetchModels
+	textFetchingModels
+	textCustomModel
+	textFetchedModel
+	textCustomModelName
+	textCustomModelNamePlaceholder
+	textCustomModelId
+	textPiProviders
+	textPiModelsFile
+	textPiModelsFileDetail
+	textPiProviderId
+	textPiProviderIdPlaceholder
+	textPiApi
+	textPiModel
+	textPiModelPlaceholder
+	textAddPiModel
 	textStatsSection
 	textStatsSend
 	textStatsDetail
@@ -219,6 +256,9 @@ var keyOfText = [numTexts]string{
 	"closeTab",
 	"tabs",
 	"settingsTitle",
+	"settingsApplication",
+	"settingsAssistant",
+	"settingsProviders",
 	"settingsGeneral",
 	"languageSection",
 	"languageSystem",
@@ -229,18 +269,48 @@ var keyOfText = [numTexts]string{
 	"languageName",
 	"namingSection",
 	"namingDetail",
-	"namingURL",
-	"namingKey",
-	"namingKeyPlaceholder",
 	"namingModel",
-	"namingModelPlaceholder",
+	"namingModelChoice",
+	"namingModelNone",
+	"titleLanguage",
+	"titleLanguageDescription",
+	"titleLanguageInterface",
 	"namingEffort",
+	"namingEffortDescription",
 	"namingEffortDefault",
 	"namingEffortOff",
 	"namingEffortLow",
 	"namingEffortMedium",
 	"namingEffortHigh",
 	"namingEffortMax",
+	"providerType",
+	"providerEmpty",
+	"addProvider",
+	"providerUnnamed",
+	"providerName",
+	"providerNamePlaceholder",
+	"providerBaseUrl",
+	"providerApiKey",
+	"addProviderModel",
+	"providerModelsEmpty",
+	"providerModelPlaceholder",
+	"removeProvider",
+	"fetchModels",
+	"fetchingModels",
+	"customModel",
+	"fetchedModel",
+	"customModelName",
+	"customModelNamePlaceholder",
+	"customModelId",
+	"piProviders",
+	"piModelsFile",
+	"piModelsFileDetail",
+	"piProviderId",
+	"piProviderIdPlaceholder",
+	"piApi",
+	"piModel",
+	"piModelPlaceholder",
+	"addPiModel",
 	"statsSection",
 	"statsSend",
 	"statsDetail",
@@ -297,25 +367,31 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("ScenraFileEditViewHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Install Command Line Tool…Move Scenra to the Applications folder and open it from there first.Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsNo usage limits have been read yet. They show here once an agent you are signed in to reports them.Test the modelTestTesting…Check for updates automaticallyDownload updates automaticallyNot checked yetlocalecolor modeusage analytics telemetry datarename key endpointupgrade automatic downloadhomepage sitewhat's new historycode repositoryreport problem supportopen source legalWindowHelpOpen RecentClear MenuReopen Closed TabClose WindowShow Next TabShow Previous TabClose Other TabsReveal in FinderShow in ExplorerShow in File ManagerAsk AssistantFind in ConversationStop AgentAgent workingCancelStop and CloseStop and QuitStop the agents still working?Changes made so far stay, but can no longer be undone.",
+var textsEn = i18n.NewTexts("ScenraFileEditViewHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Install Command Line Tool…Move Scenra to the Applications folder and open it from there first.Close TabTabsSettingsApplicationAssistantProvidersGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model service, else with that message's first line.Conversation naming modelChoose conversation naming modelUse first messageTitle languageTitles the naming model gives use this language.Same as interfaceReasoning effortHow long the naming model thinks before titling; less is faster.Model defaultOffLowMediumHighMaxOpenAI-compatibleNo providersAdd providerNew providerProvider namee.g. OpenAI or LocalBase URLAPI keyCustom modelNo models yet; fetch theme.g. gpt-5-miniRemoveFetch modelsFetching…CustomFetchedModel nameDisplay nameModel IDPi's modelspi's models.jsonKept in Scenra's configuration folder, where pi uses these providers in place of this computer's own models.json. pi's login and conversations stay as they are.Provider IDe.g. ollamaAPIModele.g. qwen2.5-coder:7bAdd modelStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsNo usage limits have been read yet. They show here once an enabled provider you are signed in to reports them.Test the modelTestTesting…Check for updates automaticallyDownload updates automaticallyNot checked yetlocalecolor modeusage analytics telemetry datarename key endpointupgrade automatic downloadhomepage sitewhat's new historycode repositoryreport problem supportopen source legalWindowHelpOpen RecentClear MenuReopen Closed TabClose WindowShow Next TabShow Previous TabClose Other TabsReveal in FinderShow in ExplorerShow in File ManagerAsk AssistantFind in ConversationStop AgentAgent workingCancelStop and CloseStop and QuitStop the agents still working?Changes made so far stay, but can no longer be undone.",
 	[]uint16{
 		6, 4, 4, 4, 4, 6, 71, 18, 12, 14, 14, 9, 12, 25, 41, 20,
-		28, 68, 9, 4, 8, 7, 8, 13, 5, 13, 5, 4, 7, 19, 131, 8,
-		7, 26, 5, 14, 16, 13, 3, 3, 6, 4, 3, 10, 21, 112, 5, 7,
-		7, 11, 15, 11, 15, 23, 13, 20, 8, 12, 99, 14, 4, 10, 31, 30,
-		15, 6, 10, 30, 19, 26, 13, 18, 15, 22, 17, 6, 4, 11, 10, 17,
-		12, 13, 17, 16, 16, 16, 20, 13, 20, 10, 13, 6, 14, 13, 30, 54,
+		28, 68, 9, 4, 8, 11, 9, 9, 7, 8, 13, 5, 13, 5, 4, 7,
+		19, 107, 25, 32, 17, 14, 48, 17, 16, 64, 13, 3, 3, 6, 4, 3,
+		17, 12, 12, 12, 13, 20, 8, 7, 12, 25, 15, 6, 12, 11, 6, 7,
+		10, 12, 8, 11, 16, 160, 11, 11, 3, 5, 21, 9, 10, 21, 112, 5,
+		7, 7, 11, 15, 11, 15, 23, 13, 20, 8, 12, 110, 14, 4, 10, 31,
+		30, 15, 6, 10, 30, 19, 26, 13, 18, 15, 22, 17, 6, 4, 11, 10,
+		17, 12, 13, 17, 16, 16, 16, 20, 13, 20, 10, 13, 6, 14, 13, 30,
+		54,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Scenra文件编辑显示首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…安装命令行工具…请先将 Scenra 移到“应用程序”文件夹，再从那里打开。关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制尚未读取到用量限制。登录智能体的账户后，会显示在这里。测试模型测试正在测试…自动检查更新自动下载更新尚未检查语言 界面语言 中文 英文 区域主题 外观 深色 浅色 暗色 亮色 夜间 模式 颜色统计 隐私 数据 使用情况 遥测 分析对话 标题 命名 重命名 模型 密钥 接口版本 更新 升级 自动 下载 检查更新官网 网站 主页更新日志 发布 版本说明 新功能源代码 源码 代码 仓库 开源反馈 问题 错误 报告 建议 支持许可证 许可 协议 开源 版权窗口帮助最近打开清除菜单重新打开关闭的标签页关闭窗口显示下一个标签页显示上一个标签页关闭其他标签页在访达中显示在资源管理器中显示在文件管理器中显示询问助手在对话中查找停止智能体智能体工作中取消停止并关闭停止并退出要停止仍在工作的智能体吗？已做的更改会保留，但无法再撤销。",
+var textsZhHans = i18n.NewTexts("Scenra文件编辑显示首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…安装命令行工具…请先将 Scenra 移到“应用程序”文件夹，再从那里打开。关闭标签页标签页设置应用助手提供商通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用模型服务根据第一条消息为新对话命名，未设置时使用该消息的首行。对话命名模型选择对话命名模型使用首条消息标题语言命名模型生成的标题使用此语言。跟随界面语言推理强度命名模型生成标题前的思考程度，越低越快。模型默认关闭低中高最高OpenAI 兼容未添加提供商添加提供商新提供商提供商名称例如 OpenAI 或本地服务Base URLAPI 密钥自定义模型尚无模型，点获取模型例如 gpt-5-mini删除获取模型正在获取…自定义自动获取模型名称显示的名称模型 IDpi 的模型设置pi 的 models.json保存在 Scenra 的配置目录中，pi 用这些提供商代替本机自己的 models.json；pi 的登录和对话照旧。提供商 ID如 ollamaAPI 类型模型如 qwen2.5-coder:7b添加模型统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制尚未读取到用量限制。启用并登录提供商账户后，会显示在这里。测试模型测试正在测试…自动检查更新自动下载更新尚未检查语言 界面语言 中文 英文 区域主题 外观 深色 浅色 暗色 亮色 夜间 模式 颜色统计 隐私 数据 使用情况 遥测 分析对话 标题 命名 重命名 模型 密钥 接口版本 更新 升级 自动 下载 检查更新官网 网站 主页更新日志 发布 版本说明 新功能源代码 源码 代码 仓库 开源反馈 问题 错误 报告 建议 支持许可证 许可 协议 开源 版权窗口帮助最近打开清除菜单重新打开关闭的标签页关闭窗口显示下一个标签页显示上一个标签页关闭其他标签页在访达中显示在资源管理器中显示在文件管理器中显示询问助手在对话中查找停止智能体智能体工作中取消停止并关闭停止并退出要停止仍在工作的智能体吗？已做的更改会保留，但无法再撤销。",
 	[]uint16{
 		6, 6, 6, 6, 6, 6, 82, 18, 18, 18, 21, 12, 15, 21, 36, 15,
-		24, 74, 15, 9, 6, 6, 6, 12, 6, 12, 6, 6, 12, 12, 113, 8,
-		7, 21, 6, 18, 12, 12, 6, 3, 3, 3, 6, 6, 18, 103, 6, 6,
-		6, 9, 12, 13, 18, 30, 12, 12, 6, 12, 81, 12, 6, 15, 18, 18,
-		12, 40, 62, 47, 51, 47, 20, 42, 37, 41, 37, 6, 6, 12, 12, 30,
-		12, 24, 24, 21, 18, 27, 27, 12, 18, 15, 18, 6, 15, 15, 39, 48,
+		24, 74, 15, 9, 6, 6, 6, 9, 6, 6, 12, 6, 12, 6, 6, 12,
+		12, 96, 18, 24, 18, 12, 45, 18, 12, 60, 12, 6, 3, 3, 3, 6,
+		13, 18, 15, 12, 15, 29, 8, 10, 15, 30, 17, 6, 12, 15, 9, 12,
+		12, 15, 9, 18, 18, 125, 12, 10, 10, 6, 20, 12, 6, 18, 103, 6,
+		6, 6, 9, 12, 13, 18, 30, 12, 12, 6, 12, 87, 12, 6, 15, 18,
+		18, 12, 40, 62, 47, 51, 47, 20, 42, 37, 41, 37, 6, 6, 12, 12,
+		30, 12, 24, 24, 21, 18, 27, 27, 12, 18, 15, 18, 6, 15, 15, 39,
+		48,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -422,17 +498,23 @@ func Supply(lang string, t Translation) {
 	if t.NamingFailed != nil {
 		s.NamingFailed = t.NamingFailed
 	}
+	if t.RemoveProviderModel != nil {
+		s.RemoveProviderModel = t.RemoveProviderModel
+	}
+	if t.EnableModel != nil {
+		s.EnableModel = t.EnableModel
+	}
+	if t.FetchModelsFailed != nil {
+		s.FetchModelsFailed = t.FetchModelsFailed
+	}
+	if t.ProviderModelsCount != nil {
+		s.ProviderModelsCount = t.ProviderModelsCount
+	}
 	if t.VersionDevelopment != nil {
 		s.VersionDevelopment = t.VersionDevelopment
 	}
 	if t.VersionValue != nil {
 		s.VersionValue = t.VersionValue
-	}
-	if t.NamingKeyUnsafe != nil {
-		s.NamingKeyUnsafe = t.NamingKeyUnsafe
-	}
-	if t.NamingKeyUnreachable != nil {
-		s.NamingKeyUnreachable = t.NamingKeyUnreachable
 	}
 	if t.NamingTested != nil {
 		s.NamingTested = t.NamingTested
@@ -802,6 +884,27 @@ func SettingsTitle(cx *core.Scope) string { return textFor(cx, textSettingsTitle
 // SettingsTitle is the package's SettingsTitle in the language of msgs.
 func (msgs Messages) SettingsTitle() string { return msgs.text(textSettingsTitle) }
 
+// SettingsApplication says "Application"
+// in the language the app shows under cx.
+func SettingsApplication(cx *core.Scope) string { return textFor(cx, textSettingsApplication) }
+
+// SettingsApplication is the package's SettingsApplication in the language of msgs.
+func (msgs Messages) SettingsApplication() string { return msgs.text(textSettingsApplication) }
+
+// SettingsAssistant says "Assistant"
+// in the language the app shows under cx.
+func SettingsAssistant(cx *core.Scope) string { return textFor(cx, textSettingsAssistant) }
+
+// SettingsAssistant is the package's SettingsAssistant in the language of msgs.
+func (msgs Messages) SettingsAssistant() string { return msgs.text(textSettingsAssistant) }
+
+// SettingsProviders says "Providers"
+// in the language the app shows under cx.
+func SettingsProviders(cx *core.Scope) string { return textFor(cx, textSettingsProviders) }
+
+// SettingsProviders is the package's SettingsProviders in the language of msgs.
+func (msgs Messages) SettingsProviders() string { return msgs.text(textSettingsProviders) }
+
 // SettingsGeneral says "General"
 // in the language the app shows under cx.
 func SettingsGeneral(cx *core.Scope) string { return textFor(cx, textSettingsGeneral) }
@@ -871,47 +974,58 @@ func NamingSection(cx *core.Scope) string { return textFor(cx, textNamingSection
 // NamingSection is the package's NamingSection in the language of msgs.
 func (msgs Messages) NamingSection() string { return msgs.text(textNamingSection) }
 
-// NamingDetail says "Titles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line."
+// NamingDetail says "Titles a new conversation from its first message with a model service, else with that message's first line."
 // in the language the app shows under cx.
 func NamingDetail(cx *core.Scope) string { return textFor(cx, textNamingDetail) }
 
 // NamingDetail is the package's NamingDetail in the language of msgs.
 func (msgs Messages) NamingDetail() string { return msgs.text(textNamingDetail) }
 
-// NamingURL says "Base URL"
-// in the language the app shows under cx.
-func NamingURL(cx *core.Scope) string { return textFor(cx, textNamingURL) }
-
-// NamingURL is the package's NamingURL in the language of msgs.
-func (msgs Messages) NamingURL() string { return msgs.text(textNamingURL) }
-
-// NamingKey says "API key"
-// in the language the app shows under cx.
-func NamingKey(cx *core.Scope) string { return textFor(cx, textNamingKey) }
-
-// NamingKey is the package's NamingKey in the language of msgs.
-func (msgs Messages) NamingKey() string { return msgs.text(textNamingKey) }
-
-// NamingKeyPlaceholder says "Optional for local servers"
-// in the language the app shows under cx.
-func NamingKeyPlaceholder(cx *core.Scope) string { return textFor(cx, textNamingKeyPlaceholder) }
-
-// NamingKeyPlaceholder is the package's NamingKeyPlaceholder in the language of msgs.
-func (msgs Messages) NamingKeyPlaceholder() string { return msgs.text(textNamingKeyPlaceholder) }
-
-// NamingModel says "Model"
+// NamingModel says "Conversation naming model"
 // in the language the app shows under cx.
 func NamingModel(cx *core.Scope) string { return textFor(cx, textNamingModel) }
 
 // NamingModel is the package's NamingModel in the language of msgs.
 func (msgs Messages) NamingModel() string { return msgs.text(textNamingModel) }
 
-// NamingModelPlaceholder says "Off when empty"
+// NamingModelChoice says "Choose conversation naming model"
 // in the language the app shows under cx.
-func NamingModelPlaceholder(cx *core.Scope) string { return textFor(cx, textNamingModelPlaceholder) }
+func NamingModelChoice(cx *core.Scope) string { return textFor(cx, textNamingModelChoice) }
 
-// NamingModelPlaceholder is the package's NamingModelPlaceholder in the language of msgs.
-func (msgs Messages) NamingModelPlaceholder() string { return msgs.text(textNamingModelPlaceholder) }
+// NamingModelChoice is the package's NamingModelChoice in the language of msgs.
+func (msgs Messages) NamingModelChoice() string { return msgs.text(textNamingModelChoice) }
+
+// NamingModelNone says "Use first message"
+// in the language the app shows under cx.
+func NamingModelNone(cx *core.Scope) string { return textFor(cx, textNamingModelNone) }
+
+// NamingModelNone is the package's NamingModelNone in the language of msgs.
+func (msgs Messages) NamingModelNone() string { return msgs.text(textNamingModelNone) }
+
+// TitleLanguage says "Title language"
+// in the language the app shows under cx.
+func TitleLanguage(cx *core.Scope) string { return textFor(cx, textTitleLanguage) }
+
+// TitleLanguage is the package's TitleLanguage in the language of msgs.
+func (msgs Messages) TitleLanguage() string { return msgs.text(textTitleLanguage) }
+
+// TitleLanguageDescription says "Titles the naming model gives use this language."
+// in the language the app shows under cx.
+func TitleLanguageDescription(cx *core.Scope) string {
+	return textFor(cx, textTitleLanguageDescription)
+}
+
+// TitleLanguageDescription is the package's TitleLanguageDescription in the language of msgs.
+func (msgs Messages) TitleLanguageDescription() string {
+	return msgs.text(textTitleLanguageDescription)
+}
+
+// TitleLanguageInterface says "Same as interface"
+// in the language the app shows under cx.
+func TitleLanguageInterface(cx *core.Scope) string { return textFor(cx, textTitleLanguageInterface) }
+
+// TitleLanguageInterface is the package's TitleLanguageInterface in the language of msgs.
+func (msgs Messages) TitleLanguageInterface() string { return msgs.text(textTitleLanguageInterface) }
 
 // NamingEffort says "Reasoning effort"
 // in the language the app shows under cx.
@@ -919,6 +1033,13 @@ func NamingEffort(cx *core.Scope) string { return textFor(cx, textNamingEffort) 
 
 // NamingEffort is the package's NamingEffort in the language of msgs.
 func (msgs Messages) NamingEffort() string { return msgs.text(textNamingEffort) }
+
+// NamingEffortDescription says "How long the naming model thinks before titling; less is faster."
+// in the language the app shows under cx.
+func NamingEffortDescription(cx *core.Scope) string { return textFor(cx, textNamingEffortDescription) }
+
+// NamingEffortDescription is the package's NamingEffortDescription in the language of msgs.
+func (msgs Messages) NamingEffortDescription() string { return msgs.text(textNamingEffortDescription) }
 
 // NamingEffortDefault says "Model default"
 // in the language the app shows under cx.
@@ -988,6 +1109,316 @@ func (msgs Messages) NamingFailed(error_ string) string {
 		}
 	}
 }
+
+// ProviderType says "OpenAI-compatible"
+// in the language the app shows under cx.
+func ProviderType(cx *core.Scope) string { return textFor(cx, textProviderType) }
+
+// ProviderType is the package's ProviderType in the language of msgs.
+func (msgs Messages) ProviderType() string { return msgs.text(textProviderType) }
+
+// ProviderEmpty says "No providers"
+// in the language the app shows under cx.
+func ProviderEmpty(cx *core.Scope) string { return textFor(cx, textProviderEmpty) }
+
+// ProviderEmpty is the package's ProviderEmpty in the language of msgs.
+func (msgs Messages) ProviderEmpty() string { return msgs.text(textProviderEmpty) }
+
+// AddProvider says "Add provider"
+// in the language the app shows under cx.
+func AddProvider(cx *core.Scope) string { return textFor(cx, textAddProvider) }
+
+// AddProvider is the package's AddProvider in the language of msgs.
+func (msgs Messages) AddProvider() string { return msgs.text(textAddProvider) }
+
+// ProviderUnnamed says "New provider"
+// in the language the app shows under cx.
+func ProviderUnnamed(cx *core.Scope) string { return textFor(cx, textProviderUnnamed) }
+
+// ProviderUnnamed is the package's ProviderUnnamed in the language of msgs.
+func (msgs Messages) ProviderUnnamed() string { return msgs.text(textProviderUnnamed) }
+
+// ProviderName says "Provider name"
+// in the language the app shows under cx.
+func ProviderName(cx *core.Scope) string { return textFor(cx, textProviderName) }
+
+// ProviderName is the package's ProviderName in the language of msgs.
+func (msgs Messages) ProviderName() string { return msgs.text(textProviderName) }
+
+// ProviderNamePlaceholder says "e.g. OpenAI or Local"
+// in the language the app shows under cx.
+func ProviderNamePlaceholder(cx *core.Scope) string { return textFor(cx, textProviderNamePlaceholder) }
+
+// ProviderNamePlaceholder is the package's ProviderNamePlaceholder in the language of msgs.
+func (msgs Messages) ProviderNamePlaceholder() string { return msgs.text(textProviderNamePlaceholder) }
+
+// ProviderBaseUrl says "Base URL"
+// in the language the app shows under cx.
+func ProviderBaseUrl(cx *core.Scope) string { return textFor(cx, textProviderBaseUrl) }
+
+// ProviderBaseUrl is the package's ProviderBaseUrl in the language of msgs.
+func (msgs Messages) ProviderBaseUrl() string { return msgs.text(textProviderBaseUrl) }
+
+// ProviderApiKey says "API key"
+// in the language the app shows under cx.
+func ProviderApiKey(cx *core.Scope) string { return textFor(cx, textProviderApiKey) }
+
+// ProviderApiKey is the package's ProviderApiKey in the language of msgs.
+func (msgs Messages) ProviderApiKey() string { return msgs.text(textProviderApiKey) }
+
+// AddProviderModel says "Custom model"
+// in the language the app shows under cx.
+func AddProviderModel(cx *core.Scope) string { return textFor(cx, textAddProviderModel) }
+
+// AddProviderModel is the package's AddProviderModel in the language of msgs.
+func (msgs Messages) AddProviderModel() string { return msgs.text(textAddProviderModel) }
+
+// ProviderModelsEmpty says "No models yet; fetch them"
+// in the language the app shows under cx.
+func ProviderModelsEmpty(cx *core.Scope) string { return textFor(cx, textProviderModelsEmpty) }
+
+// ProviderModelsEmpty is the package's ProviderModelsEmpty in the language of msgs.
+func (msgs Messages) ProviderModelsEmpty() string { return msgs.text(textProviderModelsEmpty) }
+
+// ProviderModelPlaceholder says "e.g. gpt-5-mini"
+// in the language the app shows under cx.
+func ProviderModelPlaceholder(cx *core.Scope) string {
+	return textFor(cx, textProviderModelPlaceholder)
+}
+
+// ProviderModelPlaceholder is the package's ProviderModelPlaceholder in the language of msgs.
+func (msgs Messages) ProviderModelPlaceholder() string {
+	return msgs.text(textProviderModelPlaceholder)
+}
+
+// RemoveProviderModel says "Remove {model}"
+// in the language the app shows under cx.
+func RemoveProviderModel(cx *core.Scope, model string) string {
+	return For(cx).RemoveProviderModel(model)
+}
+
+// RemoveProviderModel is the package's RemoveProviderModel in the language of msgs.
+func (msgs Messages) RemoveProviderModel(model string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveProviderModel(model))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if s != nil {
+			if f := (*s)[lang].RemoveProviderModel; f != nil {
+				return f(model)
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(model)
+		case "zh-Hans":
+			return "删除" + model
+		}
+	}
+}
+
+// RemoveProvider says "Remove"
+// in the language the app shows under cx.
+func RemoveProvider(cx *core.Scope) string { return textFor(cx, textRemoveProvider) }
+
+// RemoveProvider is the package's RemoveProvider in the language of msgs.
+func (msgs Messages) RemoveProvider() string { return msgs.text(textRemoveProvider) }
+
+// EnableModel says "Enable {model}"
+// in the language the app shows under cx.
+func EnableModel(cx *core.Scope, model string) string { return For(cx).EnableModel(model) }
+
+// EnableModel is the package's EnableModel in the language of msgs.
+func (msgs Messages) EnableModel(model string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.EnableModel(model))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if s != nil {
+			if f := (*s)[lang].EnableModel; f != nil {
+				return f(model)
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Enable " + msgs.arg(model)
+		case "zh-Hans":
+			return "启用" + model
+		}
+	}
+}
+
+// FetchModels says "Fetch models"
+// in the language the app shows under cx.
+func FetchModels(cx *core.Scope) string { return textFor(cx, textFetchModels) }
+
+// FetchModels is the package's FetchModels in the language of msgs.
+func (msgs Messages) FetchModels() string { return msgs.text(textFetchModels) }
+
+// FetchingModels says "Fetching…"
+// in the language the app shows under cx.
+func FetchingModels(cx *core.Scope) string { return textFor(cx, textFetchingModels) }
+
+// FetchingModels is the package's FetchingModels in the language of msgs.
+func (msgs Messages) FetchingModels() string { return msgs.text(textFetchingModels) }
+
+// FetchModelsFailed says "Failed to fetch models: {reason}"
+// in the language the app shows under cx.
+func FetchModelsFailed(cx *core.Scope, reason string) string {
+	return For(cx).FetchModelsFailed(reason)
+}
+
+// FetchModelsFailed is the package's FetchModelsFailed in the language of msgs.
+func (msgs Messages) FetchModelsFailed(reason string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FetchModelsFailed(reason))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if s != nil {
+			if f := (*s)[lang].FetchModelsFailed; f != nil {
+				return f(reason)
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Failed to fetch models: " + msgs.arg(reason)
+		case "zh-Hans":
+			return "获取模型失败：" + reason
+		}
+	}
+}
+
+// CustomModel says "Custom"
+// in the language the app shows under cx.
+func CustomModel(cx *core.Scope) string { return textFor(cx, textCustomModel) }
+
+// CustomModel is the package's CustomModel in the language of msgs.
+func (msgs Messages) CustomModel() string { return msgs.text(textCustomModel) }
+
+// FetchedModel says "Fetched"
+// in the language the app shows under cx.
+func FetchedModel(cx *core.Scope) string { return textFor(cx, textFetchedModel) }
+
+// FetchedModel is the package's FetchedModel in the language of msgs.
+func (msgs Messages) FetchedModel() string { return msgs.text(textFetchedModel) }
+
+// CustomModelName says "Model name"
+// in the language the app shows under cx.
+func CustomModelName(cx *core.Scope) string { return textFor(cx, textCustomModelName) }
+
+// CustomModelName is the package's CustomModelName in the language of msgs.
+func (msgs Messages) CustomModelName() string { return msgs.text(textCustomModelName) }
+
+// CustomModelNamePlaceholder says "Display name"
+// in the language the app shows under cx.
+func CustomModelNamePlaceholder(cx *core.Scope) string {
+	return textFor(cx, textCustomModelNamePlaceholder)
+}
+
+// CustomModelNamePlaceholder is the package's CustomModelNamePlaceholder in the language of msgs.
+func (msgs Messages) CustomModelNamePlaceholder() string {
+	return msgs.text(textCustomModelNamePlaceholder)
+}
+
+// CustomModelId says "Model ID"
+// in the language the app shows under cx.
+func CustomModelId(cx *core.Scope) string { return textFor(cx, textCustomModelId) }
+
+// CustomModelId is the package's CustomModelId in the language of msgs.
+func (msgs Messages) CustomModelId() string { return msgs.text(textCustomModelId) }
+
+// ProviderModelsCount says "Models · {enabled}/{count} enabled"
+// in the language the app shows under cx.
+func ProviderModelsCount(cx *core.Scope, count int, enabled int) string {
+	return For(cx).ProviderModelsCount(count, enabled)
+}
+
+// ProviderModelsCount is the package's ProviderModelsCount in the language of msgs.
+func (msgs Messages) ProviderModelsCount(count int, enabled int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ProviderModelsCount(count, enabled))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if s != nil {
+			if f := (*s)[lang].ProviderModelsCount; f != nil {
+				return f(count, enabled)
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Models · " + msgs.arg(i18n.FormatNumber("en", float64(enabled))) + "/" + msgs.arg(i18n.FormatNumber("en", float64(count))) + " enabled"
+		case "zh-Hans":
+			return "模型 · " + i18n.FormatNumber("zh-Hans", float64(enabled)) + "/" + i18n.FormatNumber("zh-Hans", float64(count)) + " 已启用"
+		}
+	}
+}
+
+// PiProviders says "Pi's models"
+// in the language the app shows under cx.
+func PiProviders(cx *core.Scope) string { return textFor(cx, textPiProviders) }
+
+// PiProviders is the package's PiProviders in the language of msgs.
+func (msgs Messages) PiProviders() string { return msgs.text(textPiProviders) }
+
+// PiModelsFile says "pi's models.json"
+// in the language the app shows under cx.
+func PiModelsFile(cx *core.Scope) string { return textFor(cx, textPiModelsFile) }
+
+// PiModelsFile is the package's PiModelsFile in the language of msgs.
+func (msgs Messages) PiModelsFile() string { return msgs.text(textPiModelsFile) }
+
+// PiModelsFileDetail says "Kept in Scenra's configuration folder, where pi uses these providers in place of this computer's own models.json. pi's login and conversations stay as they are."
+// in the language the app shows under cx.
+func PiModelsFileDetail(cx *core.Scope) string { return textFor(cx, textPiModelsFileDetail) }
+
+// PiModelsFileDetail is the package's PiModelsFileDetail in the language of msgs.
+func (msgs Messages) PiModelsFileDetail() string { return msgs.text(textPiModelsFileDetail) }
+
+// PiProviderId says "Provider ID"
+// in the language the app shows under cx.
+func PiProviderId(cx *core.Scope) string { return textFor(cx, textPiProviderId) }
+
+// PiProviderId is the package's PiProviderId in the language of msgs.
+func (msgs Messages) PiProviderId() string { return msgs.text(textPiProviderId) }
+
+// PiProviderIdPlaceholder says "e.g. ollama"
+// in the language the app shows under cx.
+func PiProviderIdPlaceholder(cx *core.Scope) string { return textFor(cx, textPiProviderIdPlaceholder) }
+
+// PiProviderIdPlaceholder is the package's PiProviderIdPlaceholder in the language of msgs.
+func (msgs Messages) PiProviderIdPlaceholder() string { return msgs.text(textPiProviderIdPlaceholder) }
+
+// PiApi says "API"
+// in the language the app shows under cx.
+func PiApi(cx *core.Scope) string { return textFor(cx, textPiApi) }
+
+// PiApi is the package's PiApi in the language of msgs.
+func (msgs Messages) PiApi() string { return msgs.text(textPiApi) }
+
+// PiModel says "Model"
+// in the language the app shows under cx.
+func PiModel(cx *core.Scope) string { return textFor(cx, textPiModel) }
+
+// PiModel is the package's PiModel in the language of msgs.
+func (msgs Messages) PiModel() string { return msgs.text(textPiModel) }
+
+// PiModelPlaceholder says "e.g. qwen2.5-coder:7b"
+// in the language the app shows under cx.
+func PiModelPlaceholder(cx *core.Scope) string { return textFor(cx, textPiModelPlaceholder) }
+
+// PiModelPlaceholder is the package's PiModelPlaceholder in the language of msgs.
+func (msgs Messages) PiModelPlaceholder() string { return msgs.text(textPiModelPlaceholder) }
+
+// AddPiModel says "Add model"
+// in the language the app shows under cx.
+func AddPiModel(cx *core.Scope) string { return textFor(cx, textAddPiModel) }
+
+// AddPiModel is the package's AddPiModel in the language of msgs.
+func (msgs Messages) AddPiModel() string { return msgs.text(textAddPiModel) }
 
 // StatsSection says "Statistics"
 // in the language the app shows under cx.
@@ -1150,68 +1581,12 @@ func UsageLimits(cx *core.Scope) string { return textFor(cx, textUsageLimits) }
 // UsageLimits is the package's UsageLimits in the language of msgs.
 func (msgs Messages) UsageLimits() string { return msgs.text(textUsageLimits) }
 
-// AccountsEmpty says "No usage limits have been read yet. They show here once an agent you are signed in to reports them."
+// AccountsEmpty says "No usage limits have been read yet. They show here once an enabled provider you are signed in to reports them."
 // in the language the app shows under cx.
 func AccountsEmpty(cx *core.Scope) string { return textFor(cx, textAccountsEmpty) }
 
 // AccountsEmpty is the package's AccountsEmpty in the language of msgs.
 func (msgs Messages) AccountsEmpty() string { return msgs.text(textAccountsEmpty) }
-
-// NamingKeyUnsafe says "Can't keep the API key in the system's secure store, so Scenra keeps it in its own settings: {error}"
-// in the language the app shows under cx.
-//
-// The keychain or the platform's secure store could not save the API key, which the app's plain settings file keeps instead; error is the store's message.
-func NamingKeyUnsafe(cx *core.Scope, error_ string) string { return For(cx).NamingKeyUnsafe(error_) }
-
-// NamingKeyUnsafe is the package's NamingKeyUnsafe in the language of msgs.
-func (msgs Messages) NamingKeyUnsafe(error_ string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NamingKeyUnsafe(error_))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if s != nil {
-			if f := (*s)[lang].NamingKeyUnsafe; f != nil {
-				return f(error_)
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Can't keep the API key in the system's secure store, so Scenra keeps it in its own settings: " + msgs.arg(error_)
-		case "zh-Hans":
-			return "无法将 API Key 存入系统的安全存储，已改存到 Scenra 自己的设置中：" + error_
-		}
-	}
-}
-
-// NamingKeyUnreachable says "Can't reach the system's secure store: {error}"
-// in the language the app shows under cx.
-//
-// Reading or removing the API key in the keychain or the platform's secure store failed; error is the store's message.
-func NamingKeyUnreachable(cx *core.Scope, error_ string) string {
-	return For(cx).NamingKeyUnreachable(error_)
-}
-
-// NamingKeyUnreachable is the package's NamingKeyUnreachable in the language of msgs.
-func (msgs Messages) NamingKeyUnreachable(error_ string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NamingKeyUnreachable(error_))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if s != nil {
-			if f := (*s)[lang].NamingKeyUnreachable; f != nil {
-				return f(error_)
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Can't reach the system's secure store: " + msgs.arg(error_)
-		case "zh-Hans":
-			return "无法访问系统的安全存储：" + error_
-		}
-	}
-}
 
 // NamingTestTitle says "Test the model"
 // in the language the app shows under cx.

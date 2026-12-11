@@ -57,10 +57,18 @@ func (fake) History(string, string) ([]agent.Event, error) { return nil, nil }
 // testRoot is the app with the fake agent.
 func testRoot(t *testing.T) func(cx *core.Scope) core.Node { return testRootWith(t, fake{}) }
 
-// testRootWith is the app with the agent d.
+// testRootWith is the app with the agent d enabled as a provider unless
+// storage already sets providers or legacy naming settings.
 func testRootWith(t *testing.T, d agent.Driver) func(cx *core.Scope) core.Node {
 	home := t.TempDir()
 	return func(cx *core.Scope) core.Node {
+		st := cx.Storage()
+		if _, hasProviders := st.GetItem(keyProviders); !hasProviders {
+			if _, hasLegacy := st.GetItem(keyLegacyNamingModel); !hasLegacy {
+				raw, _ := json.Marshal([]modelProvider{{ID: "claude", Agent: agent.Claude}})
+				st.SetItem(keyProviders, string(raw))
+			}
+		}
 		return root(cx, host.Options{Env: []string{}, Home: home, Tools: []agent.Tool{agent.Claude}, Drivers: map[agent.Tool]agent.Driver{agent.Claude: d}})
 	}
 }
@@ -173,20 +181,21 @@ func tabNames(app *nsgotest.App) []string {
 	return names
 }
 
-func TestSettingsTurnAgentsOff(t *testing.T) {
+func TestSettingsRemoveAgentProvider(t *testing.T) {
 	app := startApp(t)
 	app.Press("id:open-settings")
 	app.WaitFor("id:settings", time.Second)
-	app.Press("id:settings-nav-agents")
-	// The agent's models load before it turns off.
-	app.WaitFor("id:models-claude >> text:1/1 model", 5*time.Second)
-	app.Press("id:agent-claude")
-	app.WaitUntil(5*time.Second, func() bool { v, _ := app.Storage().GetItem(keyDisabled); return v == "claude" })
+	app.Press("id:settings-nav-provider:claude")
+	// The agent's models load before it is removed.
+	app.WaitFor("text:Models · 1/1 enabled", 5*time.Second)
+	app.Press("id:remove-provider")
+	app.WaitUntil(5*time.Second, func() bool { v, _ := app.Storage().GetItem(keyProviders); return v == "[]" })
+	app.WaitFor("id:settings >> text:No providers", 5*time.Second)
 }
 
-// TestTheAssistantLeadsToTheAgentsTurnedOff opens the agents' page of the settings from the assistant's notice that every agent is off.
+// TestTheAssistantLeadsToTheAgentsTurnedOff opens the settings from the assistant's notice that every agent is off.
 func TestTheAssistantLeadsToTheAgentsTurnedOff(t *testing.T) {
-	app := startApp(t, nsgotest.Storage(map[string]string{keyDisabled: "claude"}))
+	app := startApp(t, nsgotest.Storage(map[string]string{keyProviders: "[]"}))
 	dir := folder(t, "alpha")
 	app.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory { return []core.Directory{{Path: dir}} }
 	app.Press("id:home-open-folder")
@@ -194,10 +203,10 @@ func TestTheAssistantLeadsToTheAgentsTurnedOff(t *testing.T) {
 	app.Focus("id:composer-input")
 	app.WaitFor("text:The coding agents are turned off. Turn one on in the agents' settings.", 5*time.Second)
 	app.Press("id:agent-settings")
-	app.WaitFor("id:settings >> id:agent-claude", time.Second)
+	app.WaitFor("id:settings >> role:button Add provider", time.Second)
 }
 
-// TestSettingsShowTheAccountsLimits lists the limits of the agents' accounts, an expired sign-in among them.
+// TestSettingsShowTheAccountsLimits lists only the limits of enabled providers' accounts, updating as providers are added or removed.
 func TestSettingsShowTheAccountsLimits(t *testing.T) {
 	read := func(_ context.Context, _ []string, p quota.Provider) (quota.Usage, error) {
 		switch p {
@@ -209,13 +218,28 @@ func TestSettingsShowTheAccountsLimits(t *testing.T) {
 		return quota.Usage{}, quota.ErrNoCredentials
 	}
 	home := t.TempDir()
+	raw, _ := json.Marshal([]modelProvider{{ID: "claude", Agent: agent.Claude}})
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return root(cx, host.Options{Env: []string{}, Home: home, Tools: []agent.Tool{agent.Claude}, Drivers: map[agent.Tool]agent.Driver{agent.Claude: fake{}}, ReadQuota: read})
-	}, nsgotest.Size(1280, 800))
+		return root(cx, host.Options{Env: []string{}, Home: home, Tools: []agent.Tool{agent.Claude, agent.Codex},
+			Drivers: map[agent.Tool]agent.Driver{agent.Claude: fake{}}, ReadQuota: read})
+	}, nsgotest.Size(1280, 800), nsgotest.Storage(map[string]string{keyProviders: string(raw)}))
 	app.Press("id:open-settings")
 	app.WaitFor("id:settings", time.Second)
 	app.Press("id:settings-nav-accounts")
 	app.WaitFor("id:settings >> id:quota-claude >> text:75% left", 5*time.Second)
+	if app.Exists("id:settings >> id:quota-codex") {
+		t.Fatal("disabled Codex quota showed in accounts settings")
+	}
+	// Adding Codex refreshes its quota and shows it in Accounts.
+	app.Press("role:button Add provider")
+	app.Press("role:menuitem Codex")
+	app.Press("id:settings-nav-accounts")
+	app.WaitFor("id:settings >> id:quota-codex", 5*time.Second)
+	// Removing Claude hides its quota while keeping Codex's.
+	app.Press("id:settings-nav-provider:claude")
+	app.Press("id:remove-provider")
+	app.Press("id:settings-nav-accounts")
+	app.WaitUntil(5*time.Second, func() bool { return !app.Exists("id:settings >> id:quota-claude") })
 	app.WaitFor("id:settings >> id:quota-codex", 5*time.Second)
 }
 
@@ -225,7 +249,7 @@ func TestSettingsAccountsSayWhenNoneAreRead(t *testing.T) {
 	app.Press("id:open-settings")
 	app.WaitFor("id:settings", time.Second)
 	app.Press("id:settings-nav-accounts")
-	app.WaitFor("id:settings >> text:No usage limits have been read yet. They show here once an agent you are signed in to reports them.", time.Second)
+	app.WaitFor("id:settings >> text:No usage limits have been read yet. They show here once an enabled provider you are signed in to reports them.", time.Second)
 }
 
 // TestSettingsAbout shows the version, the check for updates and where Scenra lives.
@@ -289,7 +313,7 @@ func TestSettingsSearchInChinese(t *testing.T) {
 	app := startApp(t, nsgotest.Storage(map[string]string{keyLanguage: "zh-Hans"}))
 	app.Press("id:open-settings")
 	app.WaitFor("id:settings", time.Second)
-	for word, row := range map[string]string{"外观": "settings-general-theme", "隐私": "settings-stats-send", "密钥": "settings-naming-apiKey", "升级": "settings-about-version"} {
+	for word, row := range map[string]string{"外观": "settings-general-theme", "隐私": "settings-stats-send", "重命名": "settings-naming-model", "升级": "settings-about-version"} {
 		app.Clear("id:settings-search")
 		app.Type("id:settings-search", word)
 		app.WaitFor("id:"+row, time.Second)

@@ -43,5 +43,5 @@ func themeSelect(cx *core.Scope) core.Node {
 		{Value: core.AppearanceLight, Label: tr.ThemeLight()},
 		{Value: core.AppearanceDark, Label: tr.ThemeDark()},
 	}, Value: cx.Env().Appearance, OnChange: func(a core.Appearance) { setAppearance(cx, a) },
-		Label: tr.Theme(), TestID: "theme", Style: core.Style{Width: core.Pt(180)}}
+		Label: tr.Theme(), TestID: "theme", Style: core.Style{Width: core.Pt(160), MaxWidth: core.Pct(100)}}
 }

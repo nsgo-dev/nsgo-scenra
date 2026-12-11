@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"errors"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -18,14 +16,6 @@ import (
 	"github.com/oneo-me/nsgo-scenra/cmd/scenra/locales"
 )
 
-// The storage keys of the OpenAI-compatible model titling conversations. keyNamingKey is the API key's account in the secure store, and its key in the storage where releases before it kept it in plain text.
-const (
-	keyNamingURL    = "naming.baseURL"
-	keyNamingKey    = "naming.apiKey"
-	keyNamingModel  = "naming.model"
-	keyNamingEffort = "naming.effort"
-)
-
 // namingSample is the message the settings' test asks a title for.
 const namingSample = "Design the screens of an app for ordering coffee"
 
@@ -37,10 +27,11 @@ const namingTimeout = 20 * time.Second
 // it keeps without a naming model, when naming fails or once its agent
 // renamed it.
 type namer struct {
-	cx *core.Scope
-	m  *chatview.Model
+	cx    *core.Scope
+	m     *chatview.Model
+	prefs *prefsStore
 	// fresh are the conversations seen with no message, which a resumed
-	// one never is, and those whose first message waits for the API key.
+	// one never is, and those whose first message waits for a migrated API key.
 	fresh map[string]bool
 	// failure is why naming last failed, "" once it succeeds.
 	failure *core.Signal[string]
@@ -49,130 +40,19 @@ type namer struct {
 	// testing says the settings' test is waiting for its title, which run tells from the tests pressed before it.
 	testing *core.Signal[bool]
 	run     int
-	key     *namingKey
 }
 
-func newNamer(cx *core.Scope, m *chatview.Model) *namer {
-	n := &namer{cx: cx, m: m, fresh: map[string]bool{}, failure: core.NewSignal(cx, ""), tested: core.NewSignal(cx, ""),
-		testing: core.NewSignal(cx, false), key: newNamingKey(cx, cx.Secrets())}
-	// The key's arrival looks again at the conversations that waited for it.
+func newNamer(cx *core.Scope, m *chatview.Model, prefs *prefsStore) *namer {
+	n := &namer{cx: cx, m: m, prefs: prefs, fresh: map[string]bool{}, failure: core.NewSignal(cx, ""), tested: core.NewSignal(cx, ""),
+		testing: core.NewSignal(cx, false)}
+	prefs.onChange = n.changed
+	// A migrated key's arrival looks again at the conversations that waited for it.
 	cx.Effect(func() {
 		s := m.State()
-		n.key.loaded.Get()
+		prefs.legacyKeyLoaded.Get()
 		cx.Untrack(func() { n.look(s) })
 	})
 	return n
-}
-
-// secretStore is where the API key is kept safe: the app's Secrets, or a test's.
-type secretStore interface {
-	Get(account string) (string, bool, error)
-	Set(account, value string) error
-	Delete(account string) error
-}
-
-// namingKey is the naming model's API key, which the secure store keeps. Where the store cannot keep it, plain storage does, as releases before kept every key, so a key is never lost; the next start moves it to the store again.
-type namingKey struct {
-	cx    *core.Scope
-	store secretStore
-	// value is the key as typed, and loaded says the store answered with it.
-	value  *core.Signal[string]
-	loaded *core.Signal[bool]
-	// failure is why the store last failed, the zero value once it succeeds.
-	failure *core.Signal[keyFailure]
-	// edited says the user changed the key before the store answered with it.
-	edited bool
-	// keeping says a goroutine is writing the key to the store, which writes want, the latest key typed, until it is nil, so the keys typed meanwhile land in order.
-	mu      sync.Mutex
-	keeping bool
-	want    *string
-}
-
-// keyFailure is the secure store's error, and whether plain storage keeps the key instead.
-type keyFailure struct {
-	err   string
-	plain bool
-}
-
-// newNamingKey reads the API key from store off the engine's goroutine, as the store may wait, such as for the user to allow it. A key in plain storage, which an earlier release or a store that failed left there, moves to the store, and leaves the plain storage once it is there.
-func newNamingKey(cx *core.Scope, store secretStore) *namingKey {
-	k := &namingKey{cx: cx, store: store, value: core.NewSignal(cx, ""), loaded: core.NewSignal(cx, false), failure: core.NewSignal(cx, keyFailure{})}
-	st := cx.Storage()
-	plain, moving := st.GetItem(keyNamingKey)
-	k.value.Set(plain)
-	k.keeping = true
-	go k.keep(func() {
-		var key string
-		var err error
-		if moving {
-			err = store.Set(keyNamingKey, plain)
-		} else if key, _, err = store.Get(keyNamingKey); errors.Is(err, core.ErrSecretsUnavailable) {
-			// Without a store there is no key in it: one typed later says so.
-			err = nil
-		}
-		cx.Post(func() {
-			k.loaded.Set(true)
-			k.failure.Set(keyFailure{errorText(err), moving})
-			switch {
-			case err != nil:
-			case moving:
-				st.RemoveItem(keyNamingKey)
-			case !k.edited:
-				k.value.Set(key)
-			}
-		})
-	})
-	return k
-}
-
-// set uses key as typed, which it keeps trimmed in the secure store.
-func (k *namingKey) set(key string) {
-	k.edited = true
-	k.value.Set(key)
-	key = strings.TrimSpace(key)
-	k.mu.Lock()
-	k.want = &key
-	start := !k.keeping
-	k.keeping = true
-	k.mu.Unlock()
-	if start {
-		go k.keep(nil)
-	}
-}
-
-// keep runs first, then writes the keys set meanwhile to the secure store, on its own goroutine. Plain storage drops its copy once the store holds the key, and keeps the key the store could not.
-func (k *namingKey) keep(first func()) {
-	if first != nil {
-		first()
-	}
-	st := k.cx.Storage()
-	for {
-		k.mu.Lock()
-		want := k.want
-		k.want = nil
-		if want == nil {
-			k.keeping = false
-		}
-		k.mu.Unlock()
-		if want == nil {
-			return
-		}
-		key := *want
-		var err error
-		if key == "" {
-			err = k.store.Delete(keyNamingKey)
-		} else {
-			err = k.store.Set(keyNamingKey, key)
-		}
-		k.cx.Post(func() {
-			k.failure.Set(keyFailure{errorText(err), err != nil && key != ""})
-			if err == nil || key == "" {
-				st.RemoveItem(keyNamingKey)
-			} else {
-				st.SetItem(keyNamingKey, key)
-			}
-		})
-	}
 }
 
 // errorText is err's message, "" for nil.
@@ -183,30 +63,34 @@ func errorText(err error) string {
 	return err.Error()
 }
 
-// provider is the naming model the settings chose, titling in the
-// interface's language.
+// provider is the naming model the settings chose, in the titles' language.
 func (n *namer) provider() naming.Provider {
-	st := n.cx.Storage()
-	url, _ := st.GetItem(keyNamingURL)
-	key := strings.TrimSpace(n.key.value.Get())
-	model, _ := st.GetItem(keyNamingModel)
-	effort, _ := st.GetItem(keyNamingEffort)
-	language := "en"
-	if strings.HasPrefix(i18n.Language(n.cx), "zh") {
-		language = "zh-Hans"
+	s := n.prefs.get()
+	language := s.TitleLanguage
+	if language == "" {
+		language = i18n.Language(n.cx)
 	}
-	return naming.Provider{BaseURL: url, APIKey: key, Model: model, Effort: effort, TitleLanguage: language}
+	if strings.HasPrefix(language, "zh") {
+		language = "zh-Hans"
+	} else {
+		language = "en"
+	}
+	p := naming.Provider{Effort: s.NamingEffort, TitleLanguage: language}
+	if pr, mo, ok := s.providerModel(s.NamingModel); ok {
+		p.BaseURL, p.APIKey, p.Model = pr.url(), strings.TrimSpace(pr.APIKey), strings.TrimSpace(mo.Model)
+	}
+	return p
 }
 
 // look starts naming the conversations whose first message was sent since
-// it last looked, or holds them until the secure store answers with the API key.
+// it last looked, or holds them until any migrated API key is read.
 func (n *namer) look(s agio.State) {
 	fresh := map[string]bool{}
 	for _, c := range s.Conversations {
 		switch {
 		case len(c.Turns) == 0:
 			fresh[c.ID] = c.Cursor == "" && !c.Loading
-		case n.fresh[c.ID] && !n.key.loaded.Get():
+		case n.fresh[c.ID] && !n.prefs.legacyKeyLoaded.Get():
 			fresh[c.ID] = true
 		case n.fresh[c.ID]:
 			if p := n.provider(); p.Configured() {
@@ -271,51 +155,72 @@ func (n *namer) changed() {
 	n.tested.Set("")
 }
 
-// namingSettings sets the OpenAI-compatible model titling new conversations and its reasoning effort, tests it, and says why naming last failed.
+// namingSettings chooses the titles' language, the model naming new
+// conversations from the added model services, and its reasoning effort,
+// tests it, and says why naming last failed.
 func namingSettings(cx *core.Scope, n *namer) ui.SettingsCategory {
 	tr := locales.For(cx)
-	st := cx.Storage()
-	wide := core.Style{Width: core.Pt(260)}
 	keywords := searchWords(tr.NamingKeywords(), "naming", "title", "OpenAI", "model", "API")
-	field := func(key, title, placeholder string) ui.SettingsItem {
-		return ui.SettingsItem{ID: strings.TrimPrefix(key, "naming."), Title: title, Keywords: keywords, Control: core.Func(func(cx *core.Scope) core.Node {
-			initial, _ := st.GetItem(key)
-			value := core.NewSignal(cx, initial)
-			return ui.Input{Value: value.Get, Label: title, Placeholder: placeholder, Style: wide,
-				OnChange: func(text string) {
-					value.Set(text)
-					if text = strings.TrimSpace(text); text == "" {
-						st.RemoveItem(key)
-					} else {
-						st.SetItem(key, text)
-					}
-					n.changed()
-				}}
-		})}
+	titleLanguage := func(cx *core.Scope) core.Node {
+		tr := locales.For(cx)
+		options := []ui.Option[string]{
+			{Value: "", Label: tr.TitleLanguageInterface()},
+		}
+		for _, lang := range locales.Catalog.Languages() {
+			options = append(options, ui.Option[string]{Value: lang, Label: locales.In(lang).LanguageName()})
+		}
+		return ui.Select[string]{
+			Options:  options,
+			Label:    tr.TitleLanguage(),
+			TestID:   "title-language",
+			Style:    core.Style{Width: core.Pt(160), MaxWidth: core.Pct(100)},
+			Value:    func() string { return n.prefs.read().TitleLanguage },
+			OnChange: func(v string) { n.prefs.change(func(s *providerPrefs) { s.TitleLanguage = v }) },
+		}
 	}
-	apiKey := ui.Input{Value: n.key.value.Get, Label: tr.NamingKey(), Placeholder: tr.NamingKeyPlaceholder(), Masked: true, Style: wide,
-		OnChange: func(text string) { n.key.set(text); n.changed() }}
+	namingModel := core.Dynamic(func(cx *core.Scope) core.Node {
+		tr := locales.For(cx)
+		s := n.prefs.read()
+		options := []ui.Option[modelReference]{{Label: tr.NamingModelNone()}}
+		for _, p := range s.services() {
+			for _, pm := range p.Models {
+				if !pm.Disabled && strings.TrimSpace(pm.Model) != "" {
+					options = append(options, ui.Option[modelReference]{
+						Value: modelReference{Provider: p.ID, Model: pm.ID},
+						Label: n.prefs.providerName(cx, p) + " · " + pm.label(),
+					})
+				}
+			}
+		}
+		return ui.Select[modelReference]{
+			Options:  options,
+			Label:    tr.NamingModelChoice(),
+			TestID:   "naming-model",
+			Style:    core.Style{Width: core.Pt(192), MaxWidth: core.Pct(100)},
+			Value:    func() modelReference { return n.prefs.read().NamingModel },
+			OnChange: func(ref modelReference) { n.prefs.change(func(s *providerPrefs) { s.NamingModel = ref }) },
+		}
+	})
 	// An effort is sent only once chosen, as models without reasoning
 	// reject one.
 	effort := core.Func(func(cx *core.Scope) core.Node {
-		initial, _ := st.GetItem(keyNamingEffort)
-		effort := core.NewSignal(cx, initial)
-		set := func(v string) {
-			effort.Set(v)
-			if v == "" {
-				st.RemoveItem(keyNamingEffort)
-			} else {
-				st.SetItem(keyNamingEffort, v)
-			}
-			n.changed()
-		}
+		tr := locales.For(cx)
 		names := []string{tr.NamingEffortOff(), tr.NamingEffortLow(), tr.NamingEffortMedium(), tr.NamingEffortHigh(), tr.NamingEffortMax()}
 		efforts := make([]ui.Option[string], len(naming.Efforts))
 		for i, e := range naming.Efforts {
 			efforts[i] = ui.Option[string]{Value: e, Label: names[i]}
 		}
-		return ui.Select[string]{Options: efforts, Value: effort.Get, OnChange: set, OnClear: func() { set("") },
-			Label: tr.NamingEffort(), Placeholder: tr.NamingEffortDefault(), TestID: "naming-effort", Style: wide}
+		set := func(v string) { n.prefs.change(func(s *providerPrefs) { s.NamingEffort = v }) }
+		return ui.Select[string]{
+			Options:     efforts,
+			Value:       func() string { return n.prefs.read().NamingEffort },
+			OnChange:    set,
+			OnClear:     func() { set("") },
+			Label:       tr.NamingEffort(),
+			Placeholder: tr.NamingEffortDefault(),
+			TestID:      "naming-effort",
+			Style:       core.Style{Width: core.Pt(160), MaxWidth: core.Pct(100)},
+		}
 	})
 	colors := ui.ColorsOf(cx)
 	caption := func(id string, color func() core.Color, text func() string) core.Node {
@@ -323,18 +228,11 @@ func namingSettings(cx *core.Scope, n *namer) ui.SettingsCategory {
 			return core.Text{TestID: id, Style: ui.TypeCaption.Merge(core.Style{TextAlign: core.TextAlignEnd}), StyleFunc: ui.Colored(color), ContentFunc: text}
 		}}
 	}
-	keyCaption := caption("naming-key-failure", colors.Danger, func() string {
-		switch failure := n.key.failure.Get(); {
-		case failure.err == "":
-		case failure.plain:
-			return tr.NamingKeyUnsafe(failure.err)
-		default:
-			return tr.NamingKeyUnreachable(failure.err)
-		}
-		return ""
-	})
 	test := ui.Button{Text: tr.NamingTest(), Variant: ui.ButtonSecondary, TestID: "naming-test", OnPress: n.test,
-		Disabled: func() bool { return !n.key.loaded.Get() || !n.provider().Configured() }, Busy: n.testing.Get, BusyLabel: tr.NamingTesting()}
+		Disabled: func() bool {
+			n.prefs.rev.Get()
+			return !n.prefs.legacyKeyLoaded.Get() || !n.provider().Configured()
+		}, Busy: n.testing.Get, BusyLabel: tr.NamingTesting()}
 	outcome := core.View{Style: core.Style{Gap: 4, AlignItems: core.AlignEnd, MaxWidth: core.Pt(320)}, Children: []core.Node{
 		caption("naming-tested", colors.Up, func() string {
 			if title := n.tested.Get(); title != "" {
@@ -349,13 +247,17 @@ func namingSettings(cx *core.Scope, n *namer) ui.SettingsCategory {
 			return ""
 		}),
 	}}
-	return ui.SettingsCategory{ID: "naming", Title: tr.NamingSection(), Description: tr.NamingDetail(), Icon: lucide.Captions,
+	description := tr.NamingDetail()
+	if failure := n.failure.Get(); failure != "" {
+		description += " " + tr.NamingFailed(failure)
+	}
+	return ui.SettingsCategory{
+		ID: "naming", Title: tr.NamingSection(), Icon: lucide.Sparkles,
 		Groups: []ui.SettingsGroup{{ID: "naming", Items: []ui.SettingsItem{
-			field(keyNamingURL, tr.NamingURL(), naming.DefaultBaseURL),
-			// The key's failure sits under its field and the test's outcome before its button, so neither leaves an empty row while there is nothing to say.
-			{ID: "apiKey", Title: tr.NamingKey(), Keywords: keywords, Control: core.View{Style: core.Style{Gap: 4, AlignItems: core.AlignEnd}, Children: []core.Node{apiKey, keyCaption}}},
-			field(keyNamingModel, tr.NamingModel(), tr.NamingModelPlaceholder()),
-			{ID: "effort", Title: tr.NamingEffort(), Keywords: keywords, Control: effort},
+			{ID: "title-language", Title: tr.TitleLanguage(), Description: tr.TitleLanguageDescription(), Keywords: keywords, Control: core.Func(titleLanguage)},
+			{ID: "model", Title: tr.NamingModel(), Description: description, Keywords: keywords, Control: namingModel},
+			{ID: "effort", Title: tr.NamingEffort(), Description: tr.NamingEffortDescription(), Keywords: keywords, Control: effort},
 			{ID: "test", Title: tr.NamingTestTitle(), Keywords: keywords, Control: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{outcome, test}}},
-		}}}}
+		}}},
+	}
 }
