@@ -43,6 +43,54 @@ type ModelLook struct {
 	OnShown func(shown bool)
 }
 
+// ModelProblem is a diagnostic reported when checking or building a 3D model's source file.
+type ModelProblem struct {
+	// Severity is "error" or "warning" ("" counts as "error").
+	Severity string
+	// File is the path of the file holding the problem, "" for the checked model itself.
+	File string
+	// Line is the 1-based line number in File, 0 when unknown.
+	Line int
+	// Message describes what is wrong.
+	Message string
+	// Fix suggests how to resolve the problem, "" for none.
+	Fix string
+}
+
+// ModelChecker is an optional interface a host's Models may implement to check 3D model sources for problems.
+// Implementations should cache results by dependency files and be safe for concurrent use; scenraview calls CheckModel off the UI goroutine.
+type ModelChecker interface {
+	CheckModel(ctx context.Context, path string) ([]ModelProblem, error)
+}
+
+// StandardModelViews are the default six viewpoints rendered for a turnaround sheet, and AllModelViews every standard viewpoint preset ModelRenderer accepts.
+var (
+	StandardModelViews = []string{"front", "right", "back", "left", "top", "iso"}
+	AllModelViews      = []string{"front", "back", "right", "left", "top", "bottom", "iso"}
+)
+
+// ModelView is one camera viewpoint for ModelRenderer: either a standard preset Name from AllModelViews, or Camera when Name is empty.
+type ModelView struct {
+	Name   string
+	Camera flowfile.Camera
+}
+
+// ModelRenderResult is what ModelRenderer returns for a full-quality model render.
+type ModelRenderResult struct {
+	// Image is the rendered single view or labelled multi-view sheet, nil when Pending is true or building failed.
+	Image *image.RGBA
+	// Pending says the full-quality model is still building in the background, so the caller should tell the agent to ask again shortly instead of failing.
+	Pending bool
+	// Diagnostics are the errors and warnings reported while building the model.
+	Diagnostics []ModelProblem
+}
+
+// ModelRenderer is an optional interface a host's Models may implement to render a full-quality 3D model from given angles or as a sheet of standard views for agents to inspect.
+// Any goroutine may call it.
+type ModelRenderer interface {
+	RenderModel(ctx context.Context, path string, views []ModelView, size int) (ModelRenderResult, error)
+}
+
 // modelPixels bounds the side of the picture of a model drawn still, and modelWait how long a capture waits for its models, which take longer to build than images to load; the command line gives up on the app soon after.
 const (
 	modelPixels = 2048

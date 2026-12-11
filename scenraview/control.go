@@ -160,7 +160,7 @@ func steerTools() []mcp.Tool {
 // call answers a client's call.
 func (c *Control) call(ctx context.Context, name string, arguments json.RawMessage) (string, bool) {
 	switch name {
-	case ToolView, ToolLayout, ToolImage, ToolShow, ToolSelect, ToolSetView, ToolZoom, ToolWrite, ToolEdit:
+	case ToolView, ToolLayout, ToolImage, ToolModel, ToolShow, ToolSelect, ToolSetView, ToolZoom, ToolWrite, ToolEdit:
 	default:
 		return c.host(ctx, name, arguments)
 	}
@@ -575,12 +575,28 @@ func (c *Control) write(ctx context.Context, at attached, arguments json.RawMess
 		if c.o.Reveal != nil {
 			c.o.Reveal(e)
 		}
-		// The problems without how the file lays out answer if laying out takes too long.
+		// The problems with whatever finished so far answer if laying out or model checks take too long.
+		var mu sync.Mutex
+		var latest string
 		var timer *time.Timer
 		e.problemsOf(abs, func(quick string) {
-			timer = time.AfterFunc(callLimit, func() { done(said+"\n"+quick, false) })
+			mu.Lock()
+			latest = quick
+			if timer == nil {
+				timer = time.AfterFunc(callLimit, func() {
+					mu.Lock()
+					t := latest
+					mu.Unlock()
+					done(said+"\n"+t, false)
+				})
+			}
+			mu.Unlock()
 		}, func(problems string) {
-			timer.Stop()
+			mu.Lock()
+			if timer != nil {
+				timer.Stop()
+			}
+			mu.Unlock()
 			done(said+"\n"+problems, false)
 		})
 	})

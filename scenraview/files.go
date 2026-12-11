@@ -298,7 +298,7 @@ func (e *Editor) target(path string) (string, string, error) {
 	return abs, rel, nil
 }
 
-// problemsOf has done hear the problems of the Scenra file at path, absolute, in the project shown, as get_view tells them, and how its designs lay out; read hears them first, before they lay out.
+// problemsOf has done hear the problems of the Scenra file at path, absolute, in the project shown, as get_view tells them, including 3D model checks and how its designs lay out; read hears them first, before layout and model checks finish.
 func (e *Editor) problemsOf(path string, read, done func(string)) {
 	dir := e.folder.GetUntracked()
 	if dir == "" {
@@ -309,30 +309,34 @@ func (e *Editor) problemsOf(path string, read, done func(string)) {
 	root, files, parts, pics := e.readFolder(dir)
 	rel := e.relTo(root, path)
 	if !slices.ContainsFunc(files, func(f fileView) bool { return f.path == rel }) {
-		// A file of a project nested in the one shown is that project's, which Check tells of.
-		text, _, err := Checked(path)
-		if err != nil {
-			text = err.Error() + "\n"
-		}
-		read(text)
-		done(text)
+		// A file of a project nested in the one shown is that project's, which CheckWith tells of off the UI goroutine.
+		models := e.opts.Models
+		read("Checking " + rel + "…\n")
+		go func() {
+			text, _, err := CheckedWith(path, CheckOptions{Models: models})
+			if err != nil {
+				text = err.Error() + "\n"
+			}
+			e.cx.Post(func() { done(text) })
+		}()
 		return
 	}
-	text := problems(files, parts, pics, e.designs.GetUntracked(), func(f fileView) bool { return f.path == rel })
+	keep := func(f fileView) bool { return f.path == rel }
+	text := problems(files, parts, pics, e.designs.GetUntracked(), keep)
+	used := usedModels(files, pics, keep)
 	tell := func(text string) string {
 		if text == "" {
 			return "No problems found.\n"
 		}
 		return text
 	}
-	read(tell(text))
 	var targets []layoutTarget
 	for _, f := range files {
 		if f.path == rel {
 			targets = targetsOf(f.path, f.file, e.allDesigns())
 		}
 	}
-	e.layOut(targets, func(out []laidOut) { done(tell(text + layoutSection(out))) })
+	e.gatherAsync(root, text, used, targets, func(s string) { read(tell(s)) }, func(s string) { done(tell(s)) })
 }
 
 // Working says the agent is at work in the folder, while which the user
@@ -357,9 +361,9 @@ func (e *Editor) viewNoting(notes string) string {
 	return view(dir, root, e.nested.GetUntracked(), files, parts, pics, e.designs.GetUntracked(), notes)
 }
 
-// viewLaidOut has done hear what viewNoting tells, and what is wrong
+// viewLaidOut has done hear what viewNoting tells, the problems of the 3D models its designs use, and what is wrong
 // with how the folder's designs and components lay out; read hears what
-// viewNoting tells first, before they lay out.
+// viewNoting tells first, before layout and model checks finish.
 func (e *Editor) viewLaidOut(notes string, read, done func(string)) {
 	dir := e.folder.GetUntracked()
 	if dir == "" {
@@ -369,19 +373,67 @@ func (e *Editor) viewLaidOut(notes string, read, done func(string)) {
 	}
 	root, files, parts, pics := e.readFolder(dir)
 	text := view(dir, root, e.nested.GetUntracked(), files, parts, pics, e.designs.GetUntracked(), notes)
-	read(text)
+	used := usedModels(files, pics, func(fileView) bool { return true })
 	ds := e.allDesigns()
 	var targets []layoutTarget
 	for _, f := range files {
 		targets = append(targets, targetsOf(f.path, f.file, ds)...)
 	}
-	e.layOut(targets, func(out []laidOut) {
-		if out == nil {
-			done(text)
-			return
+	e.gatherAsync(root, text, used, targets, read, done)
+}
+
+// gatherAsync runs layout probing on the UI goroutine and 3D model checking off the UI goroutine in parallel, invoking read immediately with base (and a note when model checking is running) and done once both finish.
+func (e *Editor) gatherAsync(root, base string, used []usedModel, targets []layoutTarget, read, done func(string)) {
+	_, checksModels := e.opts.Models.(ModelChecker)
+	if !checksModels || len(used) == 0 {
+		read(base)
+		e.layOut(targets, func(out []laidOut) {
+			if out == nil {
+				done(base)
+				return
+			}
+			done(base + layoutSection(out))
+		})
+		return
+	}
+	var names []string
+	for _, u := range used {
+		names = append(names, u.rel)
+	}
+	pendingNote := fmt.Sprintf("Still checking 3D models (%s); call %s again shortly for their problems.\n", strings.Join(names, ", "), ToolView)
+	read(base + pendingNote)
+
+	layoutDone, modelsDone := false, false
+	var layoutText, modelText string
+	finish := func() {
+		if layoutDone && modelsDone {
+			done(base + modelText + layoutText)
 		}
-		done(text + layoutSection(out))
+	}
+	e.layOut(targets, func(out []laidOut) {
+		if out != nil {
+			layoutText = layoutSection(out)
+		}
+		layoutDone = true
+		if !modelsDone {
+			read(base + pendingNote + layoutText)
+		}
+		finish()
 	})
+	models := e.opts.Models
+	// Use the editor's scope context so a slow sculpt check finishes populating its cache even if the caller's wait timer fires first.
+	ctx := e.cx.Context()
+	go func() {
+		mt := checkUsedModels(ctx, root, models, used)
+		e.cx.Post(func() {
+			if e.cx.Disposed() {
+				return
+			}
+			modelText = mt
+			modelsDone = true
+			finish()
+		})
+	}()
 }
 
 // layoutOf has done hear how the designs of the file at path, relative

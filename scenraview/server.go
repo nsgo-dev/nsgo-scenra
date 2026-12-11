@@ -12,18 +12,23 @@ import (
 
 	agentio "github.com/oneo-me/nsgo-agio/agent"
 	"github.com/oneo-me/nsgo-agio/mcp"
+
+	"github.com/oneo-me/nsgo-scenra/flowfile"
 )
 
 // ServerName names the editor's MCP server to agents.
 const ServerName = "scenra"
 
 // ToolView is what the user sees of the open folder, ToolLayout where
-// the elements of a file's designs or component lay out, and ToolImage a
-// rendered PNG of a design, component, variant, or specific element layer.
+// the elements of a file's designs or component lay out, ToolImage a
+// rendered PNG of a design, component, variant, or specific element layer,
+// and ToolModel a full-quality PNG render of a 3D model from given angles
+// or as a sheet of standard views.
 const (
 	ToolView   = "get_view"
 	ToolLayout = "get_layout"
 	ToolImage  = "get_image"
+	ToolModel  = "get_model"
 )
 
 // callLimit is how long a call waits for the editor to lay designs out
@@ -68,7 +73,7 @@ func Listen() (*Server, error) {
 // tools are the server's tools, each naming its editor by tab.
 func tools() []mcp.Tool {
 	return []mcp.Tool{{Name: ToolView,
-		Description: "Tell what the user sees in Scenra: the open folder, the design or flow open in it, the node or element selected, the notes on elements, and the problems of the folder's Scenra files: those that do not parse, the classes that draw nothing, and how their designs lay out wrong, such as text cut off, elements outside their design or of no size, and w-full filling nothing. Call it before changing the files and after writing them.",
+		Description: "Tell what the user sees in Scenra: the open folder, the design or flow open in it, the node or element selected, the notes on elements, and the problems of the folder's Scenra files and the 3D models their designs use: files that do not parse, 3D model diagnostics with file, line and fix, classes that draw nothing, and how designs lay out wrong, such as text cut off, elements outside their design or of no size, and w-full filling nothing. Call it before changing the files and after writing them.",
 		InputSchema: map[string]any{"type": "object", "required": []string{"tab"}, "properties": map[string]any{
 			"tab": tabProperty,
 			"notes": map[string]any{"type": "string", "enum": []string{NotesAll, NotesOpen, NotesNone},
@@ -90,6 +95,15 @@ func tools() []mcp.Tool {
 			"design":  map[string]any{"type": "string", "description": "The ID of one design of a file of several; required when the file has several designs"},
 			"variant": map[string]any{"type": "string", "description": "The ID of the component's variant to draw it as; the component itself when left out"},
 			"element": map[string]any{"type": "string", "description": "The path of one element (layer), as get_layout and get_view write it, such as 0.2.1 or 0.1.0:0.1, to render only that layer; the whole design or component when left out"},
+		}}}, {Name: ToolModel,
+		Description: "Render a 3D model file of the project's assets/ at full quality to a PNG from a given angle, or as a labelled sheet of standard views (front, right, back, left, top, iso), and return the PNG file path so you can read it to inspect the model. If a complex model is still building in the background, it says so instead of failing; call it again shortly to get the PNG.",
+		InputSchema: map[string]any{"type": "object", "required": []string{"tab", "path"}, "properties": map[string]any{
+			"tab":       tabProperty,
+			"path":      map[string]any{"type": "string", "description": "The model file's path in the project's assets/, such as assets/models/mug/mug.assembly.yaml"},
+			"views":     map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": AllModelViews}, "description": "Standard viewpoints to render (front, back, right, left, top, bottom, iso): one renders a single image, several render a labelled sheet. Omit along with azimuth and elevation for the default 6-view sheet"},
+			"azimuth":   map[string]any{"type": "number", "minimum": -360, "maximum": 360, "description": "Horizontal angle in degrees (0 = front, 90 = right) for a single custom angle render; cannot be combined with views"},
+			"elevation": map[string]any{"type": "number", "minimum": -flowfile.MaxElevation, "maximum": flowfile.MaxElevation, "description": "Vertical angle in degrees (-89 to 89, default 0 when azimuth is set) for a single custom angle render; cannot be combined with views"},
+			"size":      map[string]any{"type": "integer", "minimum": 128, "maximum": 1024, "description": "Width and height in pixels of a single render (default 768) or of each tile in a sheet (default 384, max 768)"},
 		}}}}
 }
 
@@ -200,6 +214,60 @@ func answer(ctx context.Context, at attached, name string, arguments json.RawMes
 			}
 			e.imageOf(path, args.Design, args.Variant, args.Element, func(text string, failed bool) { done <- reply{text, failed} })
 		})
+	case ToolModel:
+		var args struct {
+			Path      string
+			Views     []string
+			Azimuth   *float64
+			Elevation *float64
+			Size      *int
+		}
+		if err := json.Unmarshal(arguments, &args); err != nil {
+			return "error: " + err.Error(), true
+		}
+		req, bad := parseModelRequest(args.Path, args.Views, args.Azimuth, args.Elevation, args.Size)
+		if bad != "" {
+			return bad, true
+		}
+		type resolved struct {
+			root, rel, abs string
+			renderer       ModelRenderer
+			errMsg         string
+		}
+		resCh := make(chan resolved, 1)
+		e.cx.Post(func() {
+			root, rel, abs, renderer, errMsg := e.resolveModelFile(req.path)
+			resCh <- resolved{root, rel, abs, renderer, errMsg}
+		})
+		var r resolved
+		select {
+		case r = <-resCh:
+		case <-at.gone:
+			return "error: the Scenra tab closed before it answered", true
+		case <-ctx.Done():
+			return "error: " + ctx.Err().Error(), true
+		}
+		if r.errMsg != "" {
+			return r.errMsg, true
+		}
+		renderCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		go func() {
+			select {
+			case <-at.gone:
+				cancel()
+			case <-renderCtx.Done():
+			}
+		}()
+		text, failed := renderModelToText(renderCtx, r.renderer, r.root, r.rel, r.abs, req)
+		select {
+		case <-at.gone:
+			if failed {
+				return "error: the Scenra tab closed before it answered", true
+			}
+		default:
+		}
+		return text, failed
 	case ToolView:
 		var args struct{ Notes string }
 		if len(arguments) > 0 {
@@ -215,13 +283,28 @@ func answer(ctx context.Context, at attached, name string, arguments json.RawMes
 			return "error: notes takes " + NotesAll + ", " + NotesOpen + " or " + NotesNone, true
 		}
 		e.cx.Post(func() {
-			// The view without the layout answers if laying out takes too
-			// long.
+			// The view with whatever finished so far answers if laying out or model checks take too long.
+			var mu sync.Mutex
+			var latest string
 			var timer *time.Timer
 			e.viewLaidOut(args.Notes, func(quick string) {
-				timer = time.AfterFunc(callLimit, func() { done <- reply{quick, false} })
+				mu.Lock()
+				latest = quick
+				if timer == nil {
+					timer = time.AfterFunc(callLimit, func() {
+						mu.Lock()
+						t := latest
+						mu.Unlock()
+						done <- reply{t, false}
+					})
+				}
+				mu.Unlock()
 			}, func(text string) {
-				timer.Stop()
+				mu.Lock()
+				if timer != nil {
+					timer.Stop()
+				}
+				mu.Unlock()
 				done <- reply{text, false}
 			})
 		})

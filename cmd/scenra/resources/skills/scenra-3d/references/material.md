@@ -1,0 +1,30 @@
+<!-- Generated from the linked Kiln library (format: "material"); do not edit by hand. Run go generate ./cmd/scenra/models after updating Kiln. -->
+
+# Material format
+
+*.material.yaml, NSGo Game surface materials a scene object names with material: <path>.
+
+```text
+Colours are CSS colours such as '#rrggbb'; factors run 0..1. Types: s string, b bool, i integer, n number, [t] list, {name:t} mapping. ! required.
+The raster renderers draw every key. Path tracing shades the rasterizer's metallic-roughness model from baseColor, texture, procedural, metallic, roughness, clearcoat, clearcoatRoughness, transmission, ior, emissive, opacity, alpha, doubleSided, unlit, vertexColors, filter, repeat, uv (triplanar included) and the normal, orm, metallic, roughness and emissive maps; it ignores the other keys, including anisotropy, blend, toon shading, toon, outline, rim, backlight and shader.
+Material: alpha:any, anisotropy:any, backlight:any, baseColor:s, blend:s, clearcoat:n, clearcoatRoughness:n, cull:s, depth:any, doubleSided:b, emissive:s, emissiveMap:any, filter:s, ior:n, metallic:n, metallicMap:s, name:s, normalMap:any, opacity:n, ormMap:s, outline:any, params:any, procedural:any, repeat:b, rim:any, roughness:n, roughnessMap:s, shader:s, shading:s, texture:s, toon:any, transmission:n, type!:material, uid:s, unlit:b, uv:any, version!:1, vertexColors:b
+AlphaSettings: cutoff:n, mode:s
+AnisotropySettings: rotation:n, strength:n
+BacklightSettings: color:s, strength:n
+DepthSettings: test:b, write:s
+OutlineSettings: color:s, space:s, width:n
+ProceduralTexture: colors:[s], direction:s, kind:s, octaves:i, scale:n, seed:i, size:i
+RimSettings: amount:n, tint:n
+ShaderParams: color:{name:s}, float:{name:n}, texture:{name:s}, vec2:{name:[n]}, vec3:{name:[n]}, vec4:{name:[n]}
+TextureMap: scale:n, strength:n, texture:s
+ToonSettings: bands:n, rim:n
+UVSettings: offset:[n], scale:[n], triplanar:b
+Example:
+type: material
+version: 1
+name: Glass
+baseColor: '#dfe8ee'
+roughness: 0.05
+transmission: 0.9
+ior: 1.5
+```

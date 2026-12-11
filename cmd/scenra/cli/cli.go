@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/oneo-me/nsgo-agio/mcp"
 
+	"github.com/oneo-me/nsgo-scenra/cmd/scenra/models"
 	"github.com/oneo-me/nsgo-scenra/scenraview"
 )
 
@@ -545,8 +546,9 @@ func (c *run) check(args []string) int {
 	}
 	var results []result
 	code := ExitOK
+	kilnModels := models.New("")
 	for _, path := range args {
-		text, found, err := scenraview.Checked(path)
+		text, found, err := scenraview.CheckedWith(path, scenraview.CheckOptions{Models: kilnModels})
 		r := result{Path: path, Text: text, Problems: found}
 		if err != nil {
 			r.Error = err.Error()

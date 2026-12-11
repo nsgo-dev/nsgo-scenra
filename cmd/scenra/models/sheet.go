@@ -1,0 +1,168 @@
+package models
+
+import (
+	"image"
+	"image/color"
+	"image/draw"
+	"strings"
+)
+
+const sheetGap = 2
+
+var (
+	sheetBorderBG = color.RGBA{0x1e, 0x20, 0x26, 0xff}
+	sheetLabelBG  = color.RGBA{0x14, 0x16, 0x1a, 0xcc}
+	sheetLabelFG  = color.RGBA{0xf4, 0xf6, 0xf8, 0xff}
+)
+
+// labeledSheet tiles imgs into a cols-column grid with a 2 px border and stamps each tile with labels[i] in its top-left corner.
+func labeledSheet(imgs []*image.RGBA, labels []string, cols int) *image.RGBA {
+	if len(imgs) == 0 {
+		return nil
+	}
+	if cols < 1 {
+		cols = 1
+	}
+	if cols > len(imgs) {
+		cols = len(imgs)
+	}
+	rows := (len(imgs) + cols - 1) / cols
+	tw, th := imgs[0].Bounds().Dx(), imgs[0].Bounds().Dy()
+	w := cols*tw + (cols+1)*sheetGap
+	h := rows*th + (rows+1)*sheetGap
+	sheet := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(sheet, sheet.Bounds(), &image.Uniform{sheetBorderBG}, image.Point{}, draw.Src)
+
+	scale := max(1, min(tw, th)/160)
+	for i, tile := range imgs {
+		if tile == nil {
+			continue
+		}
+		col, row := i%cols, i/cols
+		x0 := sheetGap + col*(tw+sheetGap)
+		y0 := sheetGap + row*(th+sheetGap)
+		dst := image.Rect(x0, y0, x0+tw, y0+th)
+		draw.Draw(sheet, dst, tile, tile.Bounds().Min, draw.Src)
+		if i < len(labels) && labels[i] != "" {
+			stampLabel(sheet, dst, strings.ToUpper(labels[i]), scale)
+		}
+	}
+	return sheet
+}
+
+// stampLabel draws text inside tile's top-left corner over a dark translucent pill using a 5x7 bitmap font scaled by scale.
+func stampLabel(dst *image.RGBA, tile image.Rectangle, text string, scale int) {
+	const (
+		gw = 5
+		gh = 7
+		sp = 1
+	)
+	runes := []rune(text)
+	if len(runes) == 0 {
+		return
+	}
+	pad := 3 * scale
+	textW := (len(runes)*(gw+sp) - sp) * scale
+	textH := gh * scale
+	box := image.Rect(tile.Min.X, tile.Min.Y, min(tile.Max.X, tile.Min.X+textW+2*pad), min(tile.Max.Y, tile.Min.Y+textH+2*pad))
+	draw.Draw(dst, box, &image.Uniform{sheetLabelBG}, image.Point{}, draw.Over)
+
+	cx := tile.Min.X + pad
+	cy := tile.Min.Y + pad
+	for _, r := range runes {
+		g := glyph5x7(r)
+		for row := range gh {
+			bits := g[row]
+			for col := range gw {
+				if bits&(1<<(gw-1-col)) == 0 {
+					continue
+				}
+				px := cx + col*scale
+				py := cy + row*scale
+				for dy := range scale {
+					for dx := range scale {
+						if px+dx < tile.Max.X && py+dy < tile.Max.Y {
+							dst.SetRGBA(px+dx, py+dy, sheetLabelFG)
+						}
+					}
+				}
+			}
+		}
+		cx += (gw + sp) * scale
+	}
+}
+
+func glyph5x7(r rune) [7]byte {
+	switch r {
+	case '0':
+		return [7]byte{0x0e, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0e}
+	case '1':
+		return [7]byte{0x04, 0x0c, 0x04, 0x04, 0x04, 0x04, 0x0e}
+	case '2':
+		return [7]byte{0x0e, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1f}
+	case '3':
+		return [7]byte{0x1f, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0e}
+	case '4':
+		return [7]byte{0x02, 0x06, 0x0a, 0x12, 0x1f, 0x02, 0x02}
+	case '5':
+		return [7]byte{0x1f, 0x10, 0x1e, 0x01, 0x01, 0x11, 0x0e}
+	case '6':
+		return [7]byte{0x06, 0x08, 0x10, 0x1e, 0x11, 0x11, 0x0e}
+	case '7':
+		return [7]byte{0x1f, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}
+	case '8':
+		return [7]byte{0x0e, 0x11, 0x11, 0x0e, 0x11, 0x11, 0x0e}
+	case '9':
+		return [7]byte{0x0e, 0x11, 0x11, 0x0f, 0x01, 0x02, 0x0c}
+	case 'A':
+		return [7]byte{0x0e, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11}
+	case 'B':
+		return [7]byte{0x1e, 0x11, 0x11, 0x1e, 0x11, 0x11, 0x1e}
+	case 'C':
+		return [7]byte{0x0e, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0e}
+	case 'D':
+		return [7]byte{0x1c, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1c}
+	case 'E':
+		return [7]byte{0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x1f}
+	case 'F':
+		return [7]byte{0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x10}
+	case 'G':
+		return [7]byte{0x0e, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0f}
+	case 'H':
+		return [7]byte{0x11, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11}
+	case 'I':
+		return [7]byte{0x0e, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0e}
+	case 'K':
+		return [7]byte{0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11}
+	case 'L':
+		return [7]byte{0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f}
+	case 'M':
+		return [7]byte{0x11, 0x1b, 0x15, 0x15, 0x11, 0x11, 0x11}
+	case 'N':
+		return [7]byte{0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11}
+	case 'O':
+		return [7]byte{0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e}
+	case 'P':
+		return [7]byte{0x1e, 0x11, 0x11, 0x1e, 0x10, 0x10, 0x10}
+	case 'R':
+		return [7]byte{0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11}
+	case 'S':
+		return [7]byte{0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e}
+	case 'T':
+		return [7]byte{0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04}
+	case 'U':
+		return [7]byte{0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e}
+	case 'V':
+		return [7]byte{0x11, 0x11, 0x11, 0x11, 0x11, 0x0a, 0x04}
+	case 'W':
+		return [7]byte{0x11, 0x11, 0x11, 0x15, 0x15, 0x1b, 0x11}
+	case '-':
+		return [7]byte{0x00, 0x00, 0x00, 0x1f, 0x00, 0x00, 0x00}
+	case '.':
+		return [7]byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x0c, 0x0c}
+	case '°':
+		return [7]byte{0x06, 0x09, 0x06, 0x00, 0x00, 0x00, 0x00}
+	default:
+		return [7]byte{}
+	}
+}
