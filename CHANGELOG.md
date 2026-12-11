@@ -2,16 +2,10 @@
 
 Published release notes live on [GitHub Releases](https://github.com/nsgo-dev/nsgo-scenra/releases); upcoming changes wait in [`changelog.d/`](changelog.d/README.md).
 
-## [0.5.5] - 2026-12-10
+## [0.6.0] - 2026-12-11
 
 ### Added
 
-- Add a `video` element that plays a clip of `assets/` on the canvas and shows its poster in previews and rendered images. (#83 by @houko)
-
-### Changed
-
-- Ship a newer Kiln, whose assemblies keep each sculpt part's triangle target instead of exporting its full mesh, and from now on the latest Kiln with every release. (#82, #85 by @houko)
-
-### Fixed
-
-- Stop reloading unreferenced assets, remounting the canvas on unrelated asset changes, and decoding animated GIFs in unseen layout probes or Home covers. (#84 by @houko)
+- Add a `model` element that draws a 3D model of `assets/` in place from its CAD, sculpt, assembly, scene, `.glb`, `.gltf`, `.obj` or `.stl` file with lighting, shading, sky, grid, floor, visibility filters, parameter overrides, scene cameras and cutscene animation playback, redraws it as its sources change, and turns by dragging it once selected. (#89, #96 by @oneo-me)
+- Teach agents to author and inspect 3D models with a synced `scenra-3d` skill, model and cutscene diagnostics in `get_view` and `scenra check`, and multi-angle/shading renders with geometry summaries via `get_model`, while syncing a dedicated `kiln` skill for extended Kiln CLI workflows. (#94, #96 by @oneo-me)
+- Build Windows on ARM installers and packages, so Windows 11 ARM PCs run Scenra natively. (#92 by @Laotree)
