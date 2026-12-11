@@ -7,12 +7,11 @@ import (
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
 
-	"github.com/oneo-me/nsgo-scenra/cmd/scenra/models"
 	"github.com/oneo-me/nsgo-scenra/scenraview"
 )
 
 func main() {
 	nsgo.RunQuickLookThumbnail(func(cx *core.Scope, path string, size core.Size) core.Node {
-		return scenraview.Thumbnail{Path: path, Size: size, Models: models.New(cx.CacheDir())}
+		return scenraview.Thumbnail{Path: path, Size: size}
 	})
 }

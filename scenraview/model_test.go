@@ -585,55 +585,84 @@ func TestPreviewShowsDraftWhileFullModelBuilds(t *testing.T) {
 	}
 }
 
-func TestThumbnailUsesDraftAndFallsBackToPlaceholderOnTimeout(t *testing.T) {
+func TestThumbnailUsesFullWhenFastFallsBackToDraftAndPlaceholderOnTimeout(t *testing.T) {
 	dir := folderOfFiles(t, map[string]string{
 		"home.scenra":             "design width=400 height=400\nbox class=\"p-5\"\n  text \"Slow\"\n  model \"A sculpt\" src=assets/slow.sculpt.yaml class=\"h-64\"\nend\n",
 		"assets/slow.sculpt.yaml": "version: 1\n",
 	})
 	oldBudget := thumbnailModelBudget
-	thumbnailModelBudget = 120 * time.Millisecond
+	thumbnailModelBudget = 200 * time.Millisecond
 	t.Cleanup(func() { thumbnailModelBudget = oldBudget })
 
-	// First verify Thumbnail prefers RenderDraft and never calls Render when a draft succeeds.
-	var fullCalls int
-	draftOnly := &slowDraftModels{
+	// 1. When full Render finishes within its time slice (e.g., fast model or cache hit), Thumbnail uses full quality without calling RenderDraft.
+	var draftCalls int
+	fastFull := &slowDraftModels{
 		draft: func(_ context.Context, _ Model, w, h int) (*image.RGBA, error) {
+			draftCalls++
 			return solidRGBA(w, h, color.RGBA{0, 255, 0, 255}), nil
 		},
 		full: func(_ context.Context, _ Model, w, h int) (*image.RGBA, error) {
-			fullCalls++
 			return solidRGBA(w, h, color.RGBA{0, 0, 255, 255}), nil
 		},
 	}
 	app1 := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return Thumbnail{Path: filepath.Join(dir, "home.scenra"), Size: core.Size{Width: 256, Height: 256}, Models: draftOnly, TestID: "thumb-draft"}
+		return Thumbnail{Path: filepath.Join(dir, "home.scenra"), Size: core.Size{Width: 256, Height: 256}, Models: fastFull, TestID: "thumb-full"}
 	}, nsgotest.Size(256, 256))
 	app1.WaitFor("text:Slow", 5*time.Second)
-	if fullCalls != 0 {
-		t.Fatalf("thumbnail ran full Render %d times when RenderDraft succeeded", fullCalls)
+	if draftCalls != 0 {
+		t.Fatalf("thumbnail called RenderDraft %d times when full Render succeeded quickly", draftCalls)
 	}
 	if !slices.ContainsFunc(app1.Query("id:thumbnail-still >> role:image"), func(v *nsgotest.View) bool {
 		return v.Kind == nsgotest.KindImage
 	}) {
-		t.Fatalf("thumbnail did not show draft model image")
+		t.Fatalf("thumbnail did not show full model image")
 	}
 
-	// Next verify a model that exceeds the thumbnail budget cancels cleanly and leaves the design visible with a placeholder instead of hanging.
-	slow := &slowDraftModels{
+	// 2. When full Render exceeds its half-budget slice, Thumbnail falls back to RenderDraft within the remaining budget.
+	var fallbackDraftCalls int
+	slowFullFastDraft := &slowDraftModels{
+		full: func(ctx context.Context, _ Model, w, h int) (*image.RGBA, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		},
+		draft: func(_ context.Context, _ Model, w, h int) (*image.RGBA, error) {
+			fallbackDraftCalls++
+			return solidRGBA(w, h, color.RGBA{0, 255, 0, 255}), nil
+		},
+	}
+	app2 := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return Thumbnail{Path: filepath.Join(dir, "home.scenra"), Size: core.Size{Width: 256, Height: 256}, Models: slowFullFastDraft, TestID: "thumb-draft"}
+	}, nsgotest.Size(256, 256))
+	app2.WaitFor("text:Slow", 5*time.Second)
+	if fallbackDraftCalls != 1 {
+		t.Fatalf("thumbnail fallback RenderDraft calls = %d, want 1", fallbackDraftCalls)
+	}
+	if !slices.ContainsFunc(app2.Query("id:thumbnail-still >> role:image"), func(v *nsgotest.View) bool {
+		return v.Kind == nsgotest.KindImage
+	}) {
+		t.Fatalf("thumbnail did not show fallback draft image")
+	}
+
+	// 3. When both full and draft exceed the thumbnail budget, Thumbnail cancels cleanly and leaves the design visible with a placeholder instead of hanging.
+	allSlow := &slowDraftModels{
+		full: func(ctx context.Context, _ Model, w, h int) (*image.RGBA, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		},
 		draft: func(ctx context.Context, _ Model, w, h int) (*image.RGBA, error) {
 			<-ctx.Done()
 			return nil, ctx.Err()
 		},
 	}
 	start := time.Now()
-	app2 := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return Thumbnail{Path: filepath.Join(dir, "home.scenra"), Size: core.Size{Width: 256, Height: 256}, Models: slow, TestID: "thumb-slow"}
+	app3 := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return Thumbnail{Path: filepath.Join(dir, "home.scenra"), Size: core.Size{Width: 256, Height: 256}, Models: allSlow, TestID: "thumb-slow"}
 	}, nsgotest.Size(256, 256))
-	app2.WaitFor("text:Slow", 5*time.Second)
+	app3.WaitFor("text:Slow", 5*time.Second)
 	if elapsed := time.Since(start); elapsed > 2*time.Second {
 		t.Fatalf("slow model held up thumbnail for %v", elapsed)
 	}
-	if slices.ContainsFunc(app2.Query("id:thumbnail-still >> role:image"), func(v *nsgotest.View) bool {
+	if slices.ContainsFunc(app3.Query("id:thumbnail-still >> role:image"), func(v *nsgotest.View) bool {
 		return v.Kind == nsgotest.KindImage
 	}) {
 		t.Fatalf("timed-out model unexpectedly rendered an image")

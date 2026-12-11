@@ -895,10 +895,10 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 		p, ok := flowfile.AssetPath(src)
 		pic, there := sel.assets[p]
 		switch {
-		case src != "" && !(ok && there && flowfile.IsModel(p)):
-			return placeholder(lucide.PackageX)
 		case src == "" || sel.models == nil:
 			return placeholder(lucide.Box)
+		case !(ok && there && flowfile.IsModel(p)):
+			return placeholder(lucide.PackageX)
 		}
 		return core.View{Class: "h-40 overflow-hidden " + class, Role: core.RoleImage, Label: el.Text, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide,
 			Children: modelDrawing(cx, el, key, pic, sel)}
