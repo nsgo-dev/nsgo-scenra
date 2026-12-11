@@ -1,13 +1,13 @@
 # 3D models
 
-A design holds a 3D object as a `model` element naming a source or mesh file of `assets/`, and Scenra draws it in place by linking [Kiln](https://github.com/nsgo-dev/headless-kiln) as a Go library. An agent authors ordinary models by writing YAML source files and checking them through Scenra's server, while the bundled `kiln` CLI provides capabilities beyond Scenra's built-in display and authoring loop.
+A design holds a 3D object as a `model` element naming a source or mesh file of `assets/`, and Scenra draws it in place by linking [Kiln](https://github.com/nsgo-dev/headless-kiln) as a Go library. An agent authors ordinary models by writing YAML source files and checking them through Scenra's server, and runs the same Kiln as the `kiln` command line for what that loop lacks.
 
 ## Why library plus CLI
 
 - **In-canvas models stay live source files**: linking Kiln lets the canvas render and hot-reload sources directly without intermediate exports that go stale when sources change.
 - **Built-in display covers lookdev and playback**: the `model` element exposes Kiln's full `modelview` display surface (lighting, shading, sky, grid, floor, object visibility, parametric/seed overrides, named scene cameras, and timeline cutscene playback) directly in `.scenra` files.
-- **Extended 3D pipelines stay in `kiln` CLI**: workflows outside design display and basic authoring—reference-image fitting, auto-rigging and procedural clips, 2D spritesheets, MP4/GIF turntables, CPU path tracing and AOV/EXR renders, mesh modifiers and baking, CAD/3D-print exports, SVG engineering drawings, deep geometry inspection, and free asset libraries—stay in the bundled `kiln` executable rather than bloating Scenra's UI or MCP surface.
-- **One version, synced together**: `tools/kiln.sh` bundles the exact Kiln version linked in `go.mod`, `tools/kiln.sh sync` updates `go.mod` and regenerates both `scenra-3d` and `kiln` skill references, and drift tests fail when Kiln adds formats, display properties, or CLI commands Scenra has not reviewed yet.
+- **Extended 3D pipelines stay in the `kiln` command line**: importing, projecting, rigging, clips, exports, turntables, sprite sheets and fitting to reference pictures would bloat Scenra's UI and MCP surface, and Kiln's own skill already teaches them.
+- **Kiln is linked once**: the app's executable is also the whole `kiln` command line when started under that name, so the CLI, the canvas and the skill are always one version, and the app ships no second copy of Kiln. Agents get a `kiln` link to the running app before their `PATH`, kept in the app's data directory and repaired at each start, so a moved or updated app fixes it.
 
 ## Boundaries
 
@@ -29,7 +29,7 @@ A design holds a 3D object as a `model` element naming a source or mesh file of 
 
 ## Authoring and syncing with Kiln
 
-- `scenra-3d` teaches built-in 3D authoring and display, carrying generated format references for all in-canvas formats (`cad`, `sculpt`, `assembly`, `texture`, `scene`, `material`, `animation`, `cutscene`).
-- `kiln` teaches the CLI capabilities outside Scenra's built-in loop, carrying a generated command catalog and CLI-only format references (`reference`, `batch`).
+- `scenra-3d` teaches built-in 3D authoring and display, carrying generated format references for all in-canvas formats (`cad`, `sculpt`, `assembly`, `texture`, `scene`, `material`, `animation`, `cutscene`), and points to `kiln` for the rest.
+- `kiln` is Kiln's own skill, embedded in the linked Kiln and written out beside the link at start, so it never drifts from the commands agents run.
 - The editor's server reports each model and cutscene's problems by line in `get_view`, and `get_model` renders full-quality views (including diagnostic shading modes, lookdev toggles, parameter overrides, and cutscene poses) alongside geometry summary metrics.
-- Updating Kiln runs `tools/kiln.sh sync [commit]` (or `go get` + `go generate ./cmd/scenra/models`), followed by `go tool nsgo check && go tool nsgo test` to catch any new Kiln formats, `modelview` display options, or CLI commands.
+- Updating Kiln runs `go get github.com/nsgo-dev/kiln-app/apps/kiln@main` and `go generate ./cmd/scenra/models`, followed by `go tool nsgo check && go tool nsgo test` to catch any new Kiln formats or `modelview` display options.

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kilncli"
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -33,6 +34,8 @@ import (
 )
 
 func main() {
+	// Started through the kiln link agents run, the app is the kiln command line, before anything of the app starts.
+	kilncli.Dispatch()
 	// A command acts on the running app, or checks files, instead of starting it.
 	if code, ok := cli.Main(os.Args[1:]); ok {
 		os.Exit(code)
