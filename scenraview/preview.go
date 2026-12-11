@@ -77,7 +77,7 @@ func (p Preview) Render(cx *core.Scope) core.Node {
 		TestID:    "preview-camera",
 		State:     c,
 		FitMargin: designFitMargin,
-		Content:   Still{Source: source, Project: project, Models: p.Models, TestID: "preview-still"},
+		Content:   Still{Source: source, Project: project, Models: p.Models, drafts: true, TestID: "preview-still"},
 		Children:  []core.Node{toolbar},
 	}
 	return core.View{

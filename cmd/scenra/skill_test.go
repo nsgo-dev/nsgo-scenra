@@ -92,7 +92,7 @@ func TestTheAppSkillTeachesTheServer(t *testing.T) {
 	}
 }
 
-// The 3D modelling skill lives apart from scenra, teaches built-in authoring and full model display with the server tools, never shells out to kiln CLI itself, and points to Kiln's own kiln skill for extended CLI workflows.
+// The 3D modelling skill lives apart from scenra, teaches built-in authoring and full model display with the server tools, never shells out to kiln CLI itself, and points to the kiln command line, whose kiln skill prints Kiln's own skill, for extended CLI workflows.
 func TestThe3DSkillTeachesModellingWithoutCLI(t *testing.T) {
 	format, err := os.ReadFile("resources/skills/scenra/SKILL.md")
 	if err != nil {
@@ -141,6 +141,8 @@ func TestThe3DSkillTeachesModellingWithoutCLI(t *testing.T) {
 		"`anim`",
 		"`anim_time`",
 		"`kiln`",
+		"`kiln skill`",
+		"`kiln assets key`",
 		"still building",
 	} {
 		if !strings.Contains(skill, want) {

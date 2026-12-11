@@ -585,6 +585,53 @@ func TestPreviewShowsDraftWhileFullModelBuilds(t *testing.T) {
 	}
 }
 
+// Only a preview draws drafts: a still elsewhere, such as a cover, waits for the full picture, and a preview whose draft fails still draws the full one.
+func TestDraftsShowOnlyInPreviewsAndDoNotStopTheFullPicture(t *testing.T) {
+	source := "design width=400 height=400\nbox class=\"p-5\"\n  text \"Mug\"\n  model \"A mug\" src=assets/mug.sculpt.yaml class=\"h-64\"\nend\n"
+	dir := folderOfFiles(t, map[string]string{
+		"home.scenra":            source,
+		"assets/mug.sculpt.yaml": "version: 1\n",
+	})
+	var mu sync.Mutex
+	var drafts, fulls int
+	models := &slowDraftModels{
+		draft: func(context.Context, Model, int, int) (*image.RGBA, error) {
+			mu.Lock()
+			drafts++
+			mu.Unlock()
+			return nil, errors.New("draft failed")
+		},
+		full: func(_ context.Context, _ Model, w, h int) (*image.RGBA, error) {
+			mu.Lock()
+			fulls++
+			mu.Unlock()
+			return solidRGBA(w, h, color.RGBA{0, 0, 255, 255}), nil
+		},
+	}
+	drawn := func(app *nsgotest.App, still string) {
+		app.WaitFor("text:Mug", 5*time.Second)
+		app.WaitUntil(5*time.Second, func() bool {
+			return slices.ContainsFunc(app.Query("id:"+still+" >> role:image"), func(v *nsgotest.View) bool { return v.Kind == nsgotest.KindImage })
+		})
+	}
+	drawn(nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return Still{Source: source, Project: dir, Models: models, TestID: "still"}
+	}), "still")
+	mu.Lock()
+	if drafts != 0 || fulls == 0 {
+		t.Errorf("a still drew %d drafts and %d full pictures, want none and some", drafts, fulls)
+	}
+	mu.Unlock()
+	drawn(nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return Preview{Path: filepath.Join(dir, "home.scenra"), Models: models, TestID: "preview"}
+	}), "preview-still")
+	mu.Lock()
+	defer mu.Unlock()
+	if drafts == 0 {
+		t.Error("the preview drew no draft")
+	}
+}
+
 func TestThumbnailUsesFullWhenFastFallsBackToDraftAndPlaceholderOnTimeout(t *testing.T) {
 	dir := folderOfFiles(t, map[string]string{
 		"home.scenra":             "design width=400 height=400\nbox class=\"p-5\"\n  text \"Slow\"\n  model \"A sculpt\" src=assets/slow.sculpt.yaml class=\"h-64\"\nend\n",

@@ -46,6 +46,8 @@ type Still struct {
 	// wait has the models drawn as they lay out rather than later, for a drawing taken at once, and modelBudget bounds how long all of them together may wait before falling back to placeholders.
 	wait        bool
 	modelBudget time.Duration
+	// drafts shows the models' drafts while their full pictures build.
+	drafts bool
 }
 
 // Drawable reports whether Still draws source: designs, a component or
@@ -135,7 +137,7 @@ func (s Still) Render(cx *core.Scope) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		p := read.Get()
 		sel := stillSelection(cx, f.Screens, p.parts, p.pics)
-		sel.models, sel.wait, sel.modelDeadline = s.Models, s.wait, deadline
+		sel.models, sel.wait, sel.modelDeadline, sel.drafts = s.Models, s.wait, deadline, s.drafts
 		sel.bare = func() bool { return true }
 		// The file is the project's under a name of its own, as this
 		// version of it may not be the one the project holds.

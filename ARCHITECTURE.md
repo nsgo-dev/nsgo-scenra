@@ -17,9 +17,9 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 | `scenraview/showcase.go`, `cover.go`, `preview.go`, `thumbnail.go` | Read-only drawings: components together, a project drawn small, previews and thumbnails. |
 | `scenraview/locales/` | The views' messages. |
 | `cmd/scenra/` | The app: window, tabs, Home tab, menu, settings, agents, statistics, the website's demo build, QuickLook extensions and its own `locales/`. |
-| `cmd/scenra/models/` | 3D models drawn with Kiln, for the app, and the `kiln` link and skill it gives agents. |
+| `cmd/scenra/models/` | 3D models drawn with Kiln, for the app, and the `kiln` link it gives agents. |
 | `cmd/scenra/cli/` | The `scenra` command line, which acts on the running app through its control server or checks files without it. |
-| `cmd/scenra/resources/skills/` | `scenra`, teaching agents the format anywhere, `scenra-app`, teaching them the app's server, and `scenra-3d`, teaching built-in 3D modelling and display with format references generated from the linked Kiln. Kiln's own `kiln` skill comes from the linked Kiln. |
+| `cmd/scenra/resources/skills/` | `scenra`, teaching agents the format anywhere, `scenra-app`, teaching them the app's server, and `scenra-3d`, teaching built-in 3D modelling and display with format references generated from the linked Kiln. Kiln's own skill comes from the linked Kiln, as `kiln skill` prints it. |
 | `tools/iconsgen/` | Generates the Lucide icon names `flowfile` accepts and the map `scenraview` draws them from. |
 | `website/` | The official static site in English and Simplified Chinese, deployed to GitHub Pages at scenra.nsgo.dev. |
 
@@ -34,10 +34,10 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 - The files are the only channel between the user and the agent: sending a message saves the user's changes, and the user cannot edit while the agent works.
 - Every change to a document goes through the editor, which records it for undo; what an agent writes in one turn undoes together.
 - Files are made by agents, as the skill teaches where each kind goes, or by the command line's `write`, so the editor has no way to make one and ⌘N starts a conversation.
-- The skills ship as resources, not embedded, so agents read them from the app's package. The format's skill names no tool, so it serves agents editing files anywhere.
+- Scenra's skills ship as resources, not embedded, so agents read them from the app's package; Kiln's skill stays inside the linked Kiln, and agents read it from `kiln skill` only when they need the command line, so it never competes with `scenra-3d`. The format's skill names no tool, so it serves agents editing files anywhere.
 - User-visible words live in `locales/`, in both languages.
 - Statistics never carry document content, messages or paths, and `nsgo dev` builds and test binaries send none.
-- 3D models are files of `assets/` drawn in place by [Kiln](https://github.com/nsgo-dev/headless-kiln), which only `cmd/scenra` links, so apps embedding `scenraview` carry no 3D engine. Agents author and display them through Scenra's built-in `model` element and server tools (`scenra-3d`). The app's executable is also the `kiln` command line, which agents find on their `PATH` with Kiln's own skill, so Kiln is linked once.
+- 3D models are files of `assets/` drawn in place by [Kiln](https://github.com/nsgo-dev/headless-kiln), which only `cmd/scenra` links, so apps embedding `scenraview` carry no 3D engine. Agents author and display them through Scenra's built-in `model` element and server tools (`scenra-3d`). The app's executable is also the `kiln` command line, which agents find on their `PATH`, so Kiln is linked once.
 
 ## Core flows
 
