@@ -356,15 +356,35 @@ func (p modelPicture) Render(cx *core.Scope) core.Node {
 	})}}
 }
 
-// renderStillFast prefers a fast draft when m has one, falling through to Render otherwise.
+// renderStillFast tries the full-quality render first within half of ctx's remaining deadline (so fast or cached models render at full quality), and falls back to RenderDraft within the remaining budget if the full build times out.
 func renderStillFast(ctx context.Context, models Models, m Model, width, height int) (*image.RGBA, error) {
-	if dr, ok := models.(ModelDraftRenderer); ok {
-		img, err := dr.RenderDraft(ctx, m, width, height)
-		if err != nil || img != nil {
-			return img, err
+	dr, hasDraft := models.(ModelDraftRenderer)
+	if !hasDraft {
+		return models.Render(ctx, m, width, height)
+	}
+	fullCtx := ctx
+	var stopFull context.CancelFunc
+	if dl, ok := ctx.Deadline(); ok {
+		if rem := time.Until(dl); rem > 0 {
+			fullCtx, stopFull = context.WithTimeout(ctx, rem/2)
 		}
 	}
-	return models.Render(ctx, m, width, height)
+	img, err := models.Render(fullCtx, m, width, height)
+	if stopFull != nil {
+		stopFull()
+	}
+	if err == nil {
+		return img, nil
+	}
+	// Only fall back to a draft when the full build hit its own time slice and the outer budget still has time left.
+	if ctx.Err() != nil || !errors.Is(err, context.DeadlineExceeded) {
+		return nil, err
+	}
+	draft, derr := dr.RenderDraft(ctx, m, width, height)
+	if derr != nil || draft != nil {
+		return draft, derr
+	}
+	return nil, err
 }
 
 // pixelsOf is size in pixels at ratio of them a point, its longer side at most limit, modelPixels when 0.

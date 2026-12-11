@@ -13,13 +13,13 @@ A design holds a 3D object as a `model` element naming a source or mesh file of 
 
 - Kiln owns the source formats, their checks and references, building, and the component that shows a model, so other NSGo apps use the same one.
 - `flowfile` knows only the element, its display/animation attributes, and where its files lie, never what the files hold.
-- `scenraview` draws models through interfaces its host gives and never imports Kiln, so apps embedding it do not carry a 3D engine. `cmd/scenra/models` implements those interfaces with Kiln, for the app and its QuickLook extensions.
+- `scenraview` draws models through interfaces its host gives and never imports Kiln, so apps embedding it do not carry a 3D engine. `cmd/scenra/models` implements those interfaces with Kiln for the app alone; the macOS QuickLook preview and thumbnail extensions do not link Kiln because App Sandbox denies reading sibling `assets/` directories outside the previewed `.scenra` file, so they draw a box placeholder instead.
 - Sources live in `assets/` beside the pictures. What is built from them is a cache of the app's, never part of the project.
 
 ## Drawing
 
 - A model at rest is a still picture, and goes live only while it spins, plays a cutscene, or the user turns it. A folder may show many models, and each live one holds a GPU surface.
-- Drawings that do not play, such as thumbnails and rendered PNGs, show the still picture posed at `anim-time` (or rest), so a model needs no poster. QuickLook previews show a draft while the full model builds in the background, and thumbnails prefer a draft within a short time budget so a slow model falls back to a placeholder instead of holding up or emptying the thumbnail.
+- Drawings that do not play, such as thumbnails and rendered PNGs, show the still picture posed at `anim-time` (or rest), so a model needs no poster. Hosts passing `Models` to `Preview` show a draft while the full model builds in the background, and `Thumbnail` tries the full build within half of a short time budget before falling back to a draft and then a placeholder.
 - Models build in the background, as building takes from milliseconds for a part to over half a minute for a detailed sculpt. A draft shows first where supported, and the last good model stays when a build fails.
 - A model depends on the files its source uses, which only Kiln knows, so what draws a model follows them. The scan tells only that a model or cutscene is there, and a source changing draws no design again.
 - A design drawn again mounts its models afresh, as any change to its file does while an agent writes. A picture kept of each model covers the new drawing until it is ready, and stays while the source does not build.
