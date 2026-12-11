@@ -2,7 +2,7 @@
 
 A design holds a 3D object as a `model` element naming a source file of `assets/`, and Scenra draws it in place by linking [Kiln](https://github.com/nsgo-dev/headless-kiln) as a Go library. An agent makes one by writing files, as it makes designs.
 
-[Making models](#making-models) is the agreed design, not yet built: [#87](https://github.com/nsgo-dev/nsgo-scenra/issues/87) and [#88](https://github.com/nsgo-dev/nsgo-scenra/issues/88) build it. Until then agents also run Kiln's command line, as [Editor](editor.md#agents-and-the-server) says.
+[Making models](#making-models) is built; removing the bundled Kiln command line stays for [#88](https://github.com/nsgo-dev/nsgo-scenra/issues/88).
 
 ## Why a library
 

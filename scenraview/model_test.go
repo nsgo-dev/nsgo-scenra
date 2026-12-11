@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/oneo-me/nsgo-agio/mcp"
 
 	"github.com/oneo-me/nsgo-scenra/flowfile"
 )
@@ -28,6 +29,10 @@ type fakeModels struct {
 	asked   []string
 	// broken are the files that do not build.
 	broken map[string]bool
+	// problems are returned by CheckModel, keyed by base filename.
+	problems map[string][]ModelProblem
+	// renderResult overrides RenderModel when non-nil.
+	renderResult func(path string, views []ModelView, size int) (ModelRenderResult, error)
 }
 
 func (m *fakeModels) View(cx *core.Scope, model Model, look ModelLook) core.Node {
@@ -303,5 +308,182 @@ func TestPicturesOfModelsStayWithinTheirLimit(t *testing.T) {
 		if got := pixelsOf(c.size, 2, c.limit); got != c.want {
 			t.Errorf("%v within %d is %v, want %v", c.size, c.limit, got, c.want)
 		}
+	}
+}
+
+func (m *fakeModels) CheckModel(_ context.Context, path string) ([]ModelProblem, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.problems[filepath.Base(path)]), nil
+}
+
+func (m *fakeModels) RenderModel(_ context.Context, path string, views []ModelView, size int) (ModelRenderResult, error) {
+	if m.renderResult != nil {
+		return m.renderResult(path, views, size)
+	}
+	w := size
+	if w <= 0 {
+		w = 256
+	}
+	img := image.NewRGBA(image.Rect(0, 0, w, w))
+	img.SetRGBA(0, 0, color.RGBA{40, 120, 200, 255})
+	return ModelRenderResult{Image: img}, nil
+}
+
+func TestCheckWithReportsModelSourceProblems(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"assets/mug.cad.yaml":  "version: 1\nparts: []\n",
+		"assets/good.cad.yaml": "version: 1\nparts: []\n",
+		"mug.scenra":           "design\nmodel \"Mug\" src=assets/mug.cad.yaml\n",
+		"good.scenra":          "design\nmodel \"Good\" src=assets/good.cad.yaml\n",
+	})
+	// Without Models, existing files with supported extensions report no problems.
+	without, found, err := Checked(dir)
+	if err != nil || found || !strings.Contains(without, "No problems found.") {
+		t.Fatalf("Checked without models = found:%v err:%v\n%s", found, err, without)
+	}
+
+	// With a ModelChecker, model source problems appear with file, line and fix.
+	fm := &fakeModels{problems: map[string][]ModelProblem{
+		"mug.cad.yaml": {{
+			Severity: "error",
+			File:     filepath.Join(dir, "assets", "mug.cad.yaml"),
+			Line:     2,
+			Message:  "parts must not be empty",
+			Fix:      "add at least one part",
+		}},
+	}}
+	with, found, err := CheckedWith(dir, CheckOptions{Models: fm})
+	if err != nil || !found {
+		t.Fatalf("CheckedWith models = found:%v err:%v\n%s", found, err, with)
+	}
+	want := "assets/mug.cad.yaml:2: error: parts must not be empty (fix: add at least one part)"
+	if !strings.Contains(with, want) {
+		t.Fatalf("missing %q in:\n%s", want, with)
+	}
+	// Checking a clean single file does not report another file's broken model.
+	clean, found, err := CheckedWith(filepath.Join(dir, "good.scenra"), CheckOptions{Models: fm})
+	if err != nil || found || strings.Contains(clean, "mug.cad.yaml") {
+		t.Fatalf("clean single file check = found:%v err:%v\n%s", found, err, clean)
+	}
+}
+
+func TestServerGetViewAndGetModel(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"home.scenra":         modelDesign,
+		"assets/mug.cad.yaml": "version: 1\nparts: []\n",
+	})
+	var gotViews []ModelView
+	var gotSize int
+	fm := &fakeModels{
+		problems: map[string][]ModelProblem{
+			"mug.cad.yaml": {{
+				Severity: "error",
+				File:     filepath.Join(dir, "assets", "mug.cad.yaml"),
+				Line:     2,
+				Message:  "unknown key",
+				Fix:      "see references/cad.md in the scenra-3d skill for the valid keys",
+			}},
+		},
+	}
+	fm.renderResult = func(_ string, views []ModelView, size int) (ModelRenderResult, error) {
+		gotViews, gotSize = slices.Clone(views), size
+		img := image.NewRGBA(image.Rect(0, 0, 128, 128))
+		return ModelRenderResult{Image: img}, nil
+	}
+
+	srv, err := Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { srv.Close() })
+
+	app, e := startModels(t, fm, dir, "home.scenra")
+	app.Post(func() { srv.Attach(e) })
+	app.Settle()
+
+	call := func(tool string, args map[string]any) (string, bool) {
+		t.Helper()
+		type result struct {
+			text   string
+			failed bool
+			err    error
+		}
+		r := await(app, func() result {
+			text, failed, err := mcp.CallTool(context.Background(), srv.Agent(), tool, args)
+			return result{text, failed, err}
+		})
+		if r.err != nil {
+			t.Fatalf("%s call error: %v", tool, r.err)
+		}
+		return r.text, r.failed
+	}
+
+	// get_view includes model problems with file, line and fix.
+	viewText, failed := call(ToolView, map[string]any{"tab": e.ID()})
+	if failed {
+		t.Fatalf("get_view failed: %s", viewText)
+	}
+	if !strings.Contains(viewText, "assets/mug.cad.yaml:2: error: unknown key (fix: see references/cad.md") {
+		t.Fatalf("get_view omitted model problem:\n%s", viewText)
+	}
+
+	// get_model default 6-view sheet.
+	modelText, failed := call(ToolModel, map[string]any{
+		"tab":  e.ID(),
+		"path": "assets/mug.cad.yaml",
+	})
+	if failed {
+		t.Fatalf("get_model default failed: %s", modelText)
+	}
+	pngPath := RenderedPNG(modelText)
+	if pngPath == "" {
+		t.Fatalf("get_model did not report a PNG path: %s", modelText)
+	}
+	if _, err := os.Stat(pngPath); err != nil {
+		t.Fatalf("rendered PNG missing at %s: %v", pngPath, err)
+	}
+	os.Remove(pngPath)
+	if len(gotViews) != len(StandardModelViews) {
+		t.Fatalf("default views = %v", gotViews)
+	}
+
+	// get_model custom angle.
+	angleText, failed := call(ToolModel, map[string]any{
+		"tab":       e.ID(),
+		"path":      "assets/mug.cad.yaml",
+		"azimuth":   90,
+		"elevation": 15,
+		"size":      320,
+	})
+	if failed {
+		t.Fatalf("get_model angle failed: %s", angleText)
+	}
+	os.Remove(RenderedPNG(angleText))
+	if len(gotViews) != 1 || gotViews[0].Camera != (flowfile.Camera{Azimuth: 90, Elevation: 15}) || gotSize != 320 {
+		t.Fatalf("custom angle got views=%v size=%d", gotViews, gotSize)
+	}
+
+	// get_model pending build returns non-error retry message.
+	fm.renderResult = func(string, []ModelView, int) (ModelRenderResult, error) {
+		return ModelRenderResult{Pending: true}, nil
+	}
+	pendingText, failed := call(ToolModel, map[string]any{
+		"tab":  e.ID(),
+		"path": "assets/mug.cad.yaml",
+	})
+	if failed || !strings.Contains(pendingText, "still building") {
+		t.Fatalf("pending build = failed:%v text:%q", failed, pendingText)
+	}
+
+	// Combining views and azimuth is rejected.
+	_, failed = call(ToolModel, map[string]any{
+		"tab":     e.ID(),
+		"path":    "assets/mug.cad.yaml",
+		"views":   []string{"front"},
+		"azimuth": 45,
+	})
+	if !failed {
+		t.Fatalf("conflicting args did not fail")
 	}
 }

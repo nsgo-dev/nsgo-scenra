@@ -25,17 +25,29 @@ const (
 // renders bounds how many pictures render at once, each on a GPU session or a CPU's worth of threads of its own.
 const renders = 2
 
-// Kiln is scenraview.Models drawing with Kiln.
+//go:generate go run ../../../tools/kilnspecgen
+
+// Kiln is scenraview.Models drawing with Kiln, also implementing scenraview.ModelChecker and scenraview.ModelRenderer.
 type Kiln struct {
 	// dir keeps what Kiln builds, "" keeping nothing.
-	dir  string
-	turn chan struct{}
-	kept *pictures
+	dir    string
+	turn   chan struct{}
+	kept   *pictures
+	checks *checkCache
+	builds *buildCache
+	// renderWait overrides defaultRenderWait and buildFull overrides kiln.Build in tests.
+	renderWait time.Duration
+	buildFull  func(context.Context, string) (*kiln.BuildResult, error)
 }
 
 // New draws models with Kiln, keeping what it builds in the app's cache folder cache, "" for none.
 func New(cache string) *Kiln {
-	k := &Kiln{turn: make(chan struct{}, renders), kept: newPictures()}
+	k := &Kiln{
+		turn:   make(chan struct{}, renders),
+		kept:   newPictures(),
+		checks: newCheckCache(),
+		builds: newBuildCache(),
+	}
 	if cache != "" {
 		k.dir = filepath.Join(cache, "models")
 	}

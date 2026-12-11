@@ -207,6 +207,22 @@ func TestCheckNeedsNoApp(t *testing.T) {
 	}
 }
 
+func TestCheckReports3DModelProblems(t *testing.T) {
+	sessionsIn(t)
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "assets"), 0o755)
+	os.WriteFile(filepath.Join(dir, "home.scenra"), []byte("design\nmodel \"Mug\" src=assets/mug.cad.yaml\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "assets", "mug.cad.yaml"), []byte("version: 1\nbadKey: 1\nparts:\n  - name: cup\n    primitive: box\n    size: [1, 1, 1]\n"), 0o644)
+	code, out, _ := runCLI("check", dir)
+	if code != ExitFailed || !strings.Contains(out, "assets/mug.cad.yaml:2:") || strings.Contains(out, "kiln spec") {
+		t.Fatalf("check of broken model = %d\n%s", code, out)
+	}
+	os.WriteFile(filepath.Join(dir, "assets", "mug.cad.yaml"), []byte("version: 1\nparts:\n  - name: cup\n    primitive: box\n    size: [1, 1, 1]\n"), 0o644)
+	if code, out, _ := runCLI("check", dir); code != ExitOK || !strings.Contains(out, "No problems found.") {
+		t.Fatalf("check of fixed model = %d\n%s", code, out)
+	}
+}
+
 func TestUsage(t *testing.T) {
 	sessionsIn(t)
 	if _, ok := Main([]string{"/some/folder"}); ok {

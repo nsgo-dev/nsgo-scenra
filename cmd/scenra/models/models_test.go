@@ -1,14 +1,17 @@
 package models
 
 import (
+	"context"
 	"image"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
@@ -192,5 +195,193 @@ func TestPicturesKeepTheLatestOfEachCamera(t *testing.T) {
 	}
 	if got, _ := p.of(mug(0), mug(0).Camera); got != nil || p.size > keptBytes {
 		t.Fatalf("pictures take %d bytes, of %d", p.size, keptBytes)
+	}
+}
+
+func TestCheckModelReportsErrorsSanitizesCLIAndCachesByDeps(t *testing.T) {
+	dir := t.TempDir()
+	cadPath := writeModel(t, dir, "slab.cad.yaml", slab("1.0"))
+	asmPath := writeModel(t, dir, "stand.assembly.yaml", stand)
+	k := New(t.TempDir())
+
+	probs, err := k.CheckModel(t.Context(), asmPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(probs) != 0 {
+		t.Fatalf("valid assembly has problems: %+v", probs)
+	}
+
+	// Break the CAD part with an unknown key on a part (line 7) so Kiln emits its spec fix, and verify the fix points at references/cad.md rather than kiln spec.
+	writeModel(t, dir, "slab.cad.yaml", "version: 1\nname: slab\nunits: m\nparts:\n  - name: slab\n    primitive: box\n    bogusPartKey: 123\n    size: [1, 0.3, 1]\n")
+	probs, err = k.CheckModel(t.Context(), asmPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(probs) == 0 {
+		t.Fatal("broken CAD dependency reported no problems")
+	}
+	foundLine, foundFix := false, false
+	for _, p := range probs {
+		if strings.Contains(p.Message, "kiln ") || strings.Contains(p.Fix, "kiln ") {
+			t.Errorf("diagnostic leaked kiln CLI: %+v", p)
+		}
+		if p.Line == 7 && filepath.Base(p.File) == "slab.cad.yaml" {
+			foundLine = true
+		}
+		if strings.Contains(p.Fix, "references/cad.md") || strings.Contains(p.Fix, "allowed keys") {
+			foundFix = true
+		}
+	}
+	if !foundLine || !foundFix {
+		t.Fatalf("unexpected diagnostics (foundLine=%v foundFix=%v): %+v", foundLine, foundFix, probs)
+	}
+
+	// Calling again without file changes hits the cache.
+	if _, ok := k.checks.lookup(asmPath); !ok {
+		t.Fatal("assembly check was not cached")
+	}
+
+	// Fixing the dependency invalidates the cache on the next check.
+	writeModel(t, dir, "slab.cad.yaml", slab("0.8"))
+	probs, err = k.CheckModel(t.Context(), cadPath)
+	if err != nil || len(probs) != 0 {
+		t.Fatalf("fixed CAD still has problems (%v): %+v", err, probs)
+	}
+	probs, err = k.CheckModel(t.Context(), asmPath)
+	if err != nil || len(probs) != 0 {
+		t.Fatalf("fixed assembly still has problems (%v): %+v", err, probs)
+	}
+}
+
+func TestSanitizeDiagnosticRemovesCLICommands(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"kiln spec cad lists the keys", "see references/cad.md in the scenra-3d skill for the valid keys"},
+		{"shift the asset by +0.5 m along Y (or run kiln mesh -ground)", "shift the asset by +0.5 m along Y"},
+		{"generate UVs with kiln mesh -unwrap-uv or author UVs on the source model", "author UVs on the source model"},
+		{"more than the 100000 kiln sculpt extracts", "more than the 100000 the sculpt builder extracts"},
+	}
+	for _, c := range cases {
+		_, got := SanitizeDiagnostic("", c.in)
+		if got != c.want {
+			t.Errorf("SanitizeDiagnostic(%q) = %q, want %q", c.in, got, c.want)
+		}
+		if strings.Contains(got, "kiln ") {
+			t.Errorf("SanitizeDiagnostic(%q) still contains kiln CLI: %q", c.in, got)
+		}
+	}
+}
+
+func TestRenderModelDrawsSheetSingleAngleAndPendingBuilds(t *testing.T) {
+	dir := t.TempDir()
+	cadPath := writeModel(t, dir, "slab.cad.yaml", slab("1.0"))
+	k := New(t.TempDir())
+
+	// Default 6-view turnaround sheet (3x2 grid of 256px tiles).
+	sheet, err := k.RenderModel(t.Context(), cadPath, nil, 256)
+	if err != nil || sheet.Pending || sheet.Image == nil {
+		t.Fatalf("default sheet render failed: pending=%v img=%v err=%v diags=%+v", sheet.Pending, sheet.Image != nil, err, sheet.Diagnostics)
+	}
+	if b := sheet.Image.Bounds(); b.Dx() != 3*256+4*sheetGap || b.Dy() != 2*256+3*sheetGap {
+		t.Fatalf("sheet size = %v", b)
+	}
+
+	// Single custom orbit angle.
+	single, err := k.RenderModel(t.Context(), cadPath, []scenraview.ModelView{{Camera: flowfile.Camera{Azimuth: 45, Elevation: 25}}}, 200)
+	if err != nil || single.Pending || single.Image == nil {
+		t.Fatalf("single angle render failed: %v %+v", err, single.Diagnostics)
+	}
+	if b := single.Image.Bounds(); b.Dx() != 200 || b.Dy() != 200 {
+		t.Fatalf("single angle size = %v", b)
+	}
+
+	// Slow full build returns Pending=true without cancelling the background build; follow-up call gets the finished PNG.
+	gate := make(chan struct{})
+	var builds atomic.Int32
+	slow := New(t.TempDir())
+	slow.renderWait = 40 * time.Millisecond
+	slow.buildFull = func(ctx context.Context, p string) (*kiln.BuildResult, error) {
+		builds.Add(1)
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return kiln.Build(ctx, p, kiln.BuildOptions{Quality: kiln.QualityFull, CacheDir: slow.dir})
+	}
+	first, err := slow.RenderModel(t.Context(), cadPath, []scenraview.ModelView{{Name: "front"}}, 160)
+	if err != nil || !first.Pending || first.Image != nil {
+		t.Fatalf("slow build first call: pending=%v img=%v err=%v", first.Pending, first.Image != nil, err)
+	}
+	close(gate)
+	slow.renderWait = 10 * time.Second
+	second, err := slow.RenderModel(t.Context(), cadPath, []scenraview.ModelView{{Name: "front"}}, 160)
+	if err != nil || second.Pending || second.Image == nil {
+		t.Fatalf("slow build retry failed: pending=%v img=%v err=%v", second.Pending, second.Image != nil, err)
+	}
+	if builds.Load() != 1 {
+		t.Fatalf("expected 1 shared build across pending + retry, got %d", builds.Load())
+	}
+
+	// Unparsable source returns structured diagnostics with line number.
+	badPath := writeModel(t, dir, "bad.cad.yaml", "version: 1\nparts:\n  - primitive: [unclosed\n")
+	badRes, err := k.RenderModel(t.Context(), badPath, nil, 160)
+	if err != nil || badRes.Image != nil || len(badRes.Diagnostics) == 0 {
+		t.Fatalf("bad source render = err:%v img:%v diags:%+v", err, badRes.Image != nil, badRes.Diagnostics)
+	}
+}
+
+func TestUnparsableSourceReportedWithLineWhileCanvasKeepsLastGoodModel(t *testing.T) {
+	dir := t.TempDir()
+	assetsDir := filepath.Join(dir, "assets")
+	if err := os.MkdirAll(assetsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cadPath := writeModel(t, assetsDir, "mug.cad.yaml", slab("1.0"))
+	designPath := writeModel(t, dir, "home.scenra", "design width=400 height=400\nbox class=\"p-5\"\n  model \"Mug\" src=assets/mug.cad.yaml class=\"h-64\"\nend\n")
+	k := New(t.TempDir())
+	var e *scenraview.Editor
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		e = scenraview.New(cx, scenraview.Options{Models: k})
+		return scenraview.Window{Editor: e}
+	})
+	app.Post(func() { _ = e.OpenPath(designPath) })
+	app.Settle()
+
+	m := scenraview.Model{File: cadPath, Camera: flowfile.DefaultCamera}
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		if img, _ := k.kept.of(m, m.Camera); img != nil && drawn(img) > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("initial good model picture was not kept")
+		}
+		time.Sleep(25 * time.Millisecond)
+		app.Settle()
+	}
+	beforeImg, _ := k.kept.of(m, m.Camera)
+	beforePixels := drawn(beforeImg)
+
+	// Overwrite with unparsable YAML and verify its file and line are reported.
+	writeModel(t, assetsDir, "mug.cad.yaml", "version: 1\nname: mug\n\tparts: []\n")
+	time.Sleep(3 * watchEvery)
+	app.Settle()
+
+	// CheckWith reports the parse error with its line number.
+	report, found, err := scenraview.CheckedWith(dir, scenraview.CheckOptions{Models: k})
+	if err != nil || !found {
+		t.Fatalf("CheckedWith failed: found=%v err=%v\n%s", found, err, report)
+	}
+	if !strings.Contains(report, "assets/mug.cad.yaml:2: error:") {
+		t.Fatalf("expected parse error with line number in:\n%s", report)
+	}
+	// The canvas still keeps the last good model picture.
+	afterImg, _ := k.kept.of(m, m.Camera)
+	if afterImg == nil || drawn(afterImg) != beforePixels {
+		t.Fatalf("last good model picture was lost after parse error")
 	}
 }
