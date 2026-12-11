@@ -72,6 +72,8 @@ github.com/nsgo-dev/goja v0.1.0-nsgo.2.0.20261122032045-fee2b34506fc h1:+NcUDZPr
 github.com/nsgo-dev/goja v0.1.0-nsgo.2.0.20261122032045-fee2b34506fc/go.mod h1:a8RchL/4Hq7YGP5XrWPTMOEFFyo2J6qe8GLHZQNRxxo=
 github.com/nsgo-dev/kiln-app/apps/kiln v0.0.0-20261210163631-2709f6f83cf1 h1:seIaS1t6BzgCPFQSf+9GbU+sbDOHtzrO27ivyD7ptT0=
 github.com/nsgo-dev/kiln-app/apps/kiln v0.0.0-20261210163631-2709f6f83cf1/go.mod h1:zJvbfGEt7lNNtRhRKDWS/8YhsW0WfjRmAGwiGdSaJ4I=
+github.com/nsgo-dev/kiln-app/apps/kiln v0.0.0-20261211060159-19867363ed14 h1:6DLqkM2p2adUPmrnPUuhyKOO7ftA20zs8HV/liwF6kM=
+github.com/nsgo-dev/kiln-app/apps/kiln v0.0.0-20261211060159-19867363ed14/go.mod h1:zJvbfGEt7lNNtRhRKDWS/8YhsW0WfjRmAGwiGdSaJ4I=
 github.com/nsgo-dev/nsgo v0.0.0-20261112121347-3eb043c9d1db h1:m+WsjZHuFpnl5e+6kbWh3nCqGpnDw1VghrLIqmflKgo=
 github.com/nsgo-dev/nsgo v0.0.0-20261112121347-3eb043c9d1db/go.mod h1:CqPfBVvmmYVPE+6B3LHcRVr9B5kyx4GVEQWEzz1mzF4=
 github.com/nsgo-dev/nsgo v0.0.0-20261112142707-fad7c44c132b h1:pXO7l1tFXhTRf+U1+MCJDPgc9YV+/P76b/1+NG2SATk=

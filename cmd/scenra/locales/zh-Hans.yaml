@@ -111,7 +111,7 @@ stopTabTitle: "要停止在“{folder}”中工作的智能体吗？"
 stopWindowTitle: 要停止仍在工作的智能体吗？
 stopDetail: 已做的更改会保留，但无法再撤销。
 kilnSection: 3D 模型
-kilnUse: 允许助手制作 3D 模型
+kilnUse: 向助手提供 Kiln 命令行工具
 kilnLooking: 正在查找 Kiln…
 kilnReady: "正在使用 {path}"
 kilnMissing: 未安装 Kiln

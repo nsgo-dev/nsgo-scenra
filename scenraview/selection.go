@@ -422,6 +422,16 @@ func imageProblems(els []flowfile.Element, pics assets) []string {
 			out = append(out, fmt.Sprintf("model src %q: there is no %s", src, p))
 		}
 	}
+	for _, anim := range flowfile.ModelAnims(els) {
+		p, ok := flowfile.AssetPath(anim)
+		_, there := pics[p]
+		switch {
+		case !ok || !flowfile.IsCutscene(p):
+			out = append(out, fmt.Sprintf("model anim %q: put the cutscene in %s/, as a file ending in %s, and name it there", anim, flowfile.AssetsDir, strings.Join(flowfile.CutsceneExts, ", ")))
+		case !there:
+			out = append(out, fmt.Sprintf("model anim %q: there is no %s", anim, p))
+		}
+	}
 	return out
 }
 

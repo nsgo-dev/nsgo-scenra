@@ -96,14 +96,26 @@ func tools() []mcp.Tool {
 			"variant": map[string]any{"type": "string", "description": "The ID of the component's variant to draw it as; the component itself when left out"},
 			"element": map[string]any{"type": "string", "description": "The path of one element (layer), as get_layout and get_view write it, such as 0.2.1 or 0.1.0:0.1, to render only that layer; the whole design or component when left out"},
 		}}}, {Name: ToolModel,
-		Description: "Render a 3D model file of the project's assets/ at full quality to a PNG from a given angle, or as a labelled sheet of standard views (front, right, back, left, top, iso), and return the PNG file path so you can read it to inspect the model. If a complex model is still building in the background, it says so instead of failing; call it again shortly to get the PNG.",
+		Description: "Render a 3D model file of the project's assets/ at full quality to a PNG from a given angle, a named scene camera, or a labelled sheet of standard views (front, right, back, left, top, iso), and return the PNG path, model summary (size, bounds, triangle/object counts, cameras) and any diagnostics. Supports lookdev shading modes (clay, wireframe, normal, uv, face-orientation, ao, etc.), lighting, sky/grid/floor, isolate/hide, CAD/sculpt params/seed and cutscene posing. If a complex model is still building in the background, it says so instead of failing; call it again shortly to get the PNG.",
 		InputSchema: map[string]any{"type": "object", "required": []string{"tab", "path"}, "properties": map[string]any{
-			"tab":       tabProperty,
-			"path":      map[string]any{"type": "string", "description": "The model file's path in the project's assets/, such as assets/models/mug/mug.assembly.yaml"},
-			"views":     map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": AllModelViews}, "description": "Standard viewpoints to render (front, back, right, left, top, bottom, iso): one renders a single image, several render a labelled sheet. Omit along with azimuth and elevation for the default 6-view sheet"},
-			"azimuth":   map[string]any{"type": "number", "minimum": -360, "maximum": 360, "description": "Horizontal angle in degrees (0 = front, 90 = right) for a single custom angle render; cannot be combined with views"},
-			"elevation": map[string]any{"type": "number", "minimum": -flowfile.MaxElevation, "maximum": flowfile.MaxElevation, "description": "Vertical angle in degrees (-89 to 89, default 0 when azimuth is set) for a single custom angle render; cannot be combined with views"},
-			"size":      map[string]any{"type": "integer", "minimum": 128, "maximum": 1024, "description": "Width and height in pixels of a single render (default 768) or of each tile in a sheet (default 384, max 768)"},
+			"tab":          tabProperty,
+			"path":         map[string]any{"type": "string", "description": "The model file's path in the project's assets/, such as assets/models/mug/mug.assembly.yaml"},
+			"views":        map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": AllModelViews}, "description": "Standard viewpoints to render (front, back, right, left, top, bottom, iso): one renders a single image, several render a labelled sheet. Omit along with azimuth, elevation and scene_camera for the default 6-view sheet"},
+			"azimuth":      map[string]any{"type": "number", "minimum": -360, "maximum": 360, "description": "Horizontal angle in degrees (0 = front, 90 = right) for a single custom angle render; cannot be combined with views or scene_camera"},
+			"elevation":    map[string]any{"type": "number", "minimum": -flowfile.MaxElevation, "maximum": flowfile.MaxElevation, "description": "Vertical angle in degrees (-89 to 89, default 0 when azimuth is set) for a single custom angle render; cannot be combined with views or scene_camera"},
+			"scene_camera": map[string]any{"type": "string", "description": "Named camera ID inside a *.scene.yaml or glTF model (such as hero or char/HeadCam) for a single render; cannot be combined with views or azimuth/elevation"},
+			"size":         map[string]any{"type": "integer", "minimum": 128, "maximum": 1024, "description": "Width and height in pixels of a single render (default 768) or of each tile in a sheet (default 384, max 768)"},
+			"shading":      map[string]any{"type": "string", "enum": AllModelRenderShadings, "description": "Shading mode for visual inspection (default lit): clay, wireframe, normal, unlit, depth, id, face-orientation, uv, matcap or ao"},
+			"lighting":     map[string]any{"type": "string", "enum": flowfile.ModelLightings, "description": "Lighting override: auto (default), studio (3-point lookdev rig) or scene"},
+			"sky":          map[string]any{"type": "boolean", "description": "Draw the scene skybox instead of a transparent background"},
+			"grid":         map[string]any{"type": "boolean", "description": "Draw a Y=0 ground reference grid"},
+			"floor":        map[string]any{"type": "boolean", "description": "Add a neutral ground plane under non-scene models"},
+			"isolate":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Restrict visible objects to these scene object IDs and their subtrees"},
+			"hide":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Hide these scene object IDs and their subtrees"},
+			"params":       map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "number"}, "description": "Override top-level CAD, sculpt or assembly parameters"},
+			"seed":         map[string]any{"type": "integer", "description": "Override the random seed of a procedural sculpt or assembly"},
+			"anim":         map[string]any{"type": "string", "description": "Path to a *.cutscene.yaml file in assets/ to pose the model"},
+			"anim_time":    map[string]any{"type": "number", "minimum": 0, "description": "Timestamp in seconds within anim to pose (default 0)"},
 		}}}}
 }
 
@@ -215,29 +227,23 @@ func answer(ctx context.Context, at attached, name string, arguments json.RawMes
 			e.imageOf(path, args.Design, args.Variant, args.Element, func(text string, failed bool) { done <- reply{text, failed} })
 		})
 	case ToolModel:
-		var args struct {
-			Path      string
-			Views     []string
-			Azimuth   *float64
-			Elevation *float64
-			Size      *int
-		}
+		var args rawModelArgs
 		if err := json.Unmarshal(arguments, &args); err != nil {
 			return "error: " + err.Error(), true
 		}
-		req, bad := parseModelRequest(args.Path, args.Views, args.Azimuth, args.Elevation, args.Size)
+		req, bad := parseModelRequest(args)
 		if bad != "" {
 			return bad, true
 		}
 		type resolved struct {
-			root, rel, abs string
-			renderer       ModelRenderer
-			errMsg         string
+			root, rel, abs, animAbs string
+			renderer                ModelRenderer
+			errMsg                  string
 		}
 		resCh := make(chan resolved, 1)
 		e.cx.Post(func() {
-			root, rel, abs, renderer, errMsg := e.resolveModelFile(req.path)
-			resCh <- resolved{root, rel, abs, renderer, errMsg}
+			root, rel, abs, animAbs, renderer, errMsg := e.resolveModelFile(req.path, req.animPath)
+			resCh <- resolved{root, rel, abs, animAbs, renderer, errMsg}
 		})
 		var r resolved
 		select {
@@ -259,7 +265,9 @@ func answer(ctx context.Context, at attached, name string, arguments json.RawMes
 			case <-renderCtx.Done():
 			}
 		}()
-		text, failed := renderModelToText(renderCtx, r.renderer, r.root, r.rel, r.abs, req)
+		opts := req.opts
+		opts.Anim = r.animAbs
+		text, failed := renderModelToText(renderCtx, r.renderer, r.root, r.rel, r.abs, opts)
 		select {
 		case <-at.gone:
 			if failed {

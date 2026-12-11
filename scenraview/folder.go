@@ -469,7 +469,7 @@ func (s scanner) asset(p, rel string) (asset, bool) {
 			a.file = s.abs(p)
 		}
 		return a, true
-	case flowfile.IsModel(rel):
+	case flowfile.IsModel(rel), flowfile.IsCutscene(rel):
 		// What draws a model follows its file and those it is built from, so the scan only tells it is there, and one that changed draws no design again.
 		s.read(p, func(*scanned) {})
 		return asset{file: s.abs(p), files: s.files}, true
@@ -740,7 +740,7 @@ func (s scanner) inheritAssets(dir string, pics assets) {
 			return nil
 		}
 		rel, ok := s.rel(dir, p)
-		if !ok || (!flowfile.IsAsset(rel) && !flowfile.IsVideo(rel) && !flowfile.IsModel(rel) && !flowfile.IsFont(rel)) {
+		if !ok || (!flowfile.IsAsset(rel) && !flowfile.IsVideo(rel) && !flowfile.IsModel(rel) && !flowfile.IsCutscene(rel) && !flowfile.IsFont(rel)) {
 			return nil
 		}
 		if _, taken := pics[rel]; taken {

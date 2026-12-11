@@ -2,6 +2,7 @@ package models
 
 import (
 	"image"
+	"maps"
 	"reflect"
 	"slices"
 	"sync"
@@ -35,7 +36,7 @@ func (p *pictures) keep(m scenraview.Model, img *image.RGBA) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.all = slices.DeleteFunc(p.all, func(o picture) bool {
-		gone := sameFile(o.model, m) && o.model.Camera == m.Camera
+		gone := sameModel(o.model, m) && o.model.Camera == m.Camera
 		if gone {
 			p.size -= len(o.image.Pix)
 		}
@@ -55,11 +56,31 @@ func (p *pictures) of(m scenraview.Model, camera flowfile.Camera) (*image.RGBA, 
 	defer p.mu.Unlock()
 	var found picture
 	for _, o := range p.all {
-		if sameFile(o.model, m) && (o.model.Camera == camera || found.image == nil || found.model.Camera != camera) {
+		if sameModel(o.model, m) && (o.model.Camera == camera || found.image == nil || found.model.Camera != camera) {
 			found = o
 		}
 	}
 	return found.image, found.model.Camera
+}
+
+// sameModel says a and b describe the same model asset and lookdev configuration (apart from orbit Camera).
+func sameModel(a, b scenraview.Model) bool {
+	if !sameFile(a, b) {
+		return false
+	}
+	if a.SceneCamera != b.SceneCamera || a.HasCamera != b.HasCamera ||
+		a.Lighting != b.Lighting || a.Shading != b.Shading ||
+		a.Sky != b.Sky || a.Grid != b.Grid || a.Floor != b.Floor ||
+		a.Anim != b.Anim || a.AnimTime != b.AnimTime {
+		return false
+	}
+	if !slices.Equal(a.Isolate, b.Isolate) || !slices.Equal(a.Hide, b.Hide) || !maps.Equal(a.Params, b.Params) {
+		return false
+	}
+	if (a.Seed == nil) != (b.Seed == nil) || (a.Seed != nil && *a.Seed != *b.Seed) {
+		return false
+	}
+	return true
 }
 
 // sameFile says a and b are the model of one file.

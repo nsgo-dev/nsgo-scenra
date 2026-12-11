@@ -35,14 +35,14 @@ func resourcesDir() string {
 	return root
 }
 
-// skillDirs are the skills among the app's resources: scenra teaching the files, scenra-app working in the app, and scenra-3d authoring 3D models; none when they are not there, as in tests.
+// skillDirs are the skills among the app's resources: scenra teaching the files, scenra-app working in the app, scenra-3d authoring and displaying 3D models in Scenra, and kiln using the Kiln CLI for capabilities beyond Scenra's built-in loop; none when they are not there, as in tests.
 func skillDirs() []string {
 	root := resourcesDir()
 	if root == "" {
 		return nil
 	}
 	var dirs []string
-	for _, name := range []string{"scenra", "scenra-app", "scenra-3d"} {
+	for _, name := range []string{"scenra", "scenra-app", "scenra-3d", "kiln"} {
 		dir := filepath.Join(root, "skills", name)
 		if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err == nil {
 			dirs = append(dirs, dir)

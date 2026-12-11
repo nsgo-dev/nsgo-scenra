@@ -84,6 +84,9 @@ func TestModelsAreFilesOfTheAssetsFolder(t *testing.T) {
 		"assets/mug.SCULPT.yaml":              true,
 		"assets/room.scene.yaml":              true,
 		"assets/mug.glb":                      true,
+		"assets/mug.gltf":                     true,
+		"assets/mug.obj":                      true,
+		"assets/mug.stl":                      true,
 		"assets/mug.material.yaml":            false,
 		"assets/mug.yaml":                     false,
 		"assets/.glb":                         false,
@@ -121,14 +124,71 @@ func TestUsesChangeModels(t *testing.T) {
 	for _, c := range []struct{ key, value, want string }{
 		{"mug.src", "assets/b.sculpt.yaml", ""},
 		{"mug.camera", "0 0", ""},
+		{"mug.shading", "clay", ""},
+		{"mug.lighting", "studio", ""},
+		{"mug.anim", "assets/walk.cutscene.yaml", ""},
+		{"mug.anim", "assets/walk.yaml", "sets the anim of mug, a model, to assets/walk.yaml, which is no file ending in .cutscene.yaml"},
 		{"mug.src", "assets/b.png", "sets the src of mug, a model, to assets/b.png, which is no file ending in .cad.yaml"},
 		{"pic.src", "assets/b.glb", "sets the src of pic, an image, to assets/b.glb, a 3D model"},
 		{"pic.camera", "0 0", "sets the camera of pic, a image, which only models take"},
 		{"pic.spin", "30", "sets the spin of pic, a image, which only models take"},
+		{"pic.shading", "clay", "sets the shading of pic, a image, which only models take"},
 	} {
 		got := strings.Join(OverrideProblems(use(map[string]string{c.key: c.value}), parts), "; ")
 		if c.want == "" && got != "" || !strings.Contains(got, c.want) {
 			t.Errorf("%s=%s: %q, want %q", c.key, c.value, got, c.want)
+		}
+	}
+}
+
+func TestModelDisplayAndAnimationAttrs(t *testing.T) {
+	line := `model "Hero" src=assets/hero.scene.yaml scene-camera="  main  " lighting=STUDIO shading=Wireframe sky=TRUE grid=true floor=false isolate="body  sword" hide="debug" params="z=2.50 a=10" seed=42 anim=assets/walk.cutscene.yaml anim-time=1.250`
+	f, err := Parse("design\n" + line + "\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	el := f.Screens[0].UI[0]
+	if el.SceneCamera() != "main" || el.ModelLighting() != "studio" || el.ModelShading() != "wireframe" ||
+		!el.ModelSky() || !el.ModelGrid() || el.ModelFloor() ||
+		!slices.Equal(el.ModelIsolate(), []string{"body", "sword"}) ||
+		!slices.Equal(el.ModelHide(), []string{"debug"}) ||
+		el.ModelParams()["a"] != 10 || el.ModelParams()["z"] != 2.5 ||
+		el.ModelAnim() != "assets/walk.cutscene.yaml" || el.ModelAnimTime() != 1.25 {
+		t.Fatalf("parsed model attrs unexpectedly: %+v", el)
+	}
+	if seed, ok := el.ModelSeed(); !ok || seed != 42 {
+		t.Fatalf("seed = %d, %v", seed, ok)
+	}
+	want := "model \"Hero\" src=\"assets/hero.scene.yaml\" scene-camera=\"main\" lighting=\"studio\" shading=\"wireframe\" sky=\"true\" grid=\"true\" floor=\"false\" isolate=\"body sword\" hide=\"debug\" params=\"a=10 z=2.5\" seed=\"42\" anim=\"assets/walk.cutscene.yaml\" anim-time=\"1.25\"\n"
+	if got := FormatUI(f.Screens[0].UI); got != want {
+		t.Fatalf("formatted:\n%s\nwant:\n%s", got, want)
+	}
+	if got := ModelAnims(f.Screens[0].UI); !slices.Equal(got, []string{"assets/walk.cutscene.yaml"}) {
+		t.Fatalf("ModelAnims = %v", got)
+	}
+	for bad, msg := range map[string]string{
+		`model "M" lighting=neon`:     "lighting=",
+		`model "M" shading=toon`:      "shading=",
+		`model "M" sky=yes`:           "sky=",
+		`model "M" grid=1`:            "grid=",
+		`model "M" floor=on`:          "floor=",
+		`model "M" isolate="  "`:      "isolate=",
+		`model "M" hide=""`:           "hide=",
+		`model "M" params="bad"`:      "params=",
+		`model "M" params="w=abc"`:    "non-numeric",
+		`model "M" seed=1.5`:          "seed=",
+		`model "M" scene-camera="  "`: "scene-camera=",
+		`model "M" anim-time=-1`:      "anim-time=",
+		`model "M" anim-time=fast`:    "anim-time=",
+	} {
+		if _, err := ParseUI(bad + "\n"); err == nil || !strings.Contains(err.Error(), msg) {
+			t.Errorf("%s: got %v, want %q", bad, err, msg)
+		}
+	}
+	// Model-only attrs stay free as component element names.
+	for _, name := range []string{"lighting", "shading", "sky", "grid", "floor", "isolate", "hide", "params", "seed", "anim"} {
+		if !ValidName(name) {
+			t.Errorf("%q became a reserved name", name)
 		}
 	}
 }

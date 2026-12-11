@@ -42,14 +42,32 @@ func newCheckCache() *checkCache {
 
 // CheckModel implements scenraview.ModelChecker, caching diagnostics by the stamps of every dependency file Kiln read or looked for.
 func (k *Kiln) CheckModel(ctx context.Context, path string) ([]scenraview.ModelProblem, error) {
+	return k.checkModel(ctx, path, "")
+}
+
+// CheckModelAnim implements scenraview.ModelAnimChecker, validating both the model/scene and its attached cutscene together.
+func (k *Kiln) CheckModelAnim(ctx context.Context, path, animPath string) ([]scenraview.ModelProblem, error) {
+	return k.checkModel(ctx, path, animPath)
+}
+
+func (k *Kiln) checkModel(ctx context.Context, path, animPath string) ([]scenraview.ModelProblem, error) {
 	if abs, err := filepath.Abs(path); err == nil {
 		path = abs
 	}
-	if probs, ok := k.checks.lookup(path); ok {
+	if animPath != "" {
+		if abs, err := filepath.Abs(animPath); err == nil {
+			animPath = abs
+		}
+	}
+	key := path
+	if animPath != "" {
+		key = path + "\x00" + animPath
+	}
+	if probs, ok := k.checks.lookup(key); ok {
 		return probs, nil
 	}
 	k.checks.mu.Lock()
-	if call, ok := k.checks.inflight[path]; ok {
+	if call, ok := k.checks.inflight[key]; ok {
 		k.checks.mu.Unlock()
 		select {
 		case <-call.done:
@@ -59,23 +77,26 @@ func (k *Kiln) CheckModel(ctx context.Context, path string) ([]scenraview.ModelP
 		}
 	}
 	call := &checkCall{done: make(chan struct{})}
-	k.checks.inflight[path] = call
+	k.checks.inflight[key] = call
 	k.checks.mu.Unlock()
 
 	go func() {
 		started := time.Now()
 		startStamp := stampOf(path)
-		res, err := kiln.Check(ctx, path, kiln.CheckOptions{})
+		res, err := kiln.Check(ctx, path, kiln.CheckOptions{Anim: animPath})
 		probs, retErr := convertCheckResult(path, res, err, ctx.Err() != nil)
 		if retErr == nil && ctx.Err() == nil && res != nil {
 			deps := stampsOfDeps(path, res.Dependencies)
+			if animPath != "" {
+				deps[animPath] = stampOf(animPath)
+			}
 			if stampsFresh(path, startStamp, started, deps) {
-				k.checks.store(path, deps, probs)
+				k.checks.store(key, deps, probs)
 			}
 		}
 		call.problems, call.err = probs, retErr
 		k.checks.mu.Lock()
-		delete(k.checks.inflight, path)
+		delete(k.checks.inflight, key)
 		k.checks.mu.Unlock()
 		close(call.done)
 	}()

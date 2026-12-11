@@ -32,7 +32,7 @@ type fakeModels struct {
 	// problems are returned by CheckModel, keyed by base filename.
 	problems map[string][]ModelProblem
 	// renderResult overrides RenderModel when non-nil.
-	renderResult func(path string, views []ModelView, size int) (ModelRenderResult, error)
+	renderResult func(path string, opts ModelRenderOptions) (ModelRenderResult, error)
 }
 
 func (m *fakeModels) View(cx *core.Scope, model Model, look ModelLook) core.Node {
@@ -269,12 +269,13 @@ func TestSourcesChangingDrawNoDesignAgain(t *testing.T) {
 
 func TestCheckReportsModelsThatCannotDraw(t *testing.T) {
 	dir := folderOfFiles(t, map[string]string{
-		"assets/mug.cad.yaml": "parts: []\n",
-		"assets/mug.yaml":     "parts: []\n",
-		"fine.scenra":         "design\nmodel \"Mug\" src=assets/mug.cad.yaml\nmodel \"Later\"\n",
-		"missing.scenra":      "design\nmodel \"Mug\" src=assets/gone.glb\n",
-		"kind.scenra":         "design\nmodel \"Mug\" src=assets/mug.yaml\n",
-		"remote.scenra":       "design\nmodel \"Mug\" src=https://example.com/mug.glb\n",
+		"assets/mug.cad.yaml":       "parts: []\n",
+		"assets/mug.yaml":           "parts: []\n",
+		"assets/walk.cutscene.yaml": "version: 2\n",
+		"fine.scenra":               "design\nmodel \"Mug\" src=assets/mug.cad.yaml anim=assets/walk.cutscene.yaml\nmodel \"Later\"\n",
+		"missing.scenra":            "design\nmodel \"Mug\" src=assets/gone.glb anim=assets/missing.cutscene.yaml\n",
+		"kind.scenra":               "design\nmodel \"Mug\" src=assets/mug.yaml anim=assets/mug.yaml\n",
+		"remote.scenra":             "design\nmodel \"Mug\" src=https://example.com/mug.glb\n",
 	})
 	got, err := Check(dir)
 	if err != nil {
@@ -282,7 +283,9 @@ func TestCheckReportsModelsThatCannotDraw(t *testing.T) {
 	}
 	for _, want := range []string{
 		`missing.scenra: model src "assets/gone.glb": there is no assets/gone.glb`,
-		`kind.scenra: model src "assets/mug.yaml": put the model in assets/, as a file ending in .cad.yaml, .sculpt.yaml, .assembly.yaml, .scene.yaml, .glb, and name it there`,
+		`missing.scenra: model anim "assets/missing.cutscene.yaml": there is no assets/missing.cutscene.yaml`,
+		`kind.scenra: model src "assets/mug.yaml": put the model in assets/, as a file ending in .cad.yaml, .sculpt.yaml, .assembly.yaml, .scene.yaml, .glb, .gltf, .obj, .stl, and name it there`,
+		`kind.scenra: model anim "assets/mug.yaml": put the cutscene in assets/, as a file ending in .cutscene.yaml, and name it there`,
 		`remote.scenra: model src "https://example.com/mug.glb": put the model in assets/`,
 	} {
 		if !strings.Contains(got, want) {
@@ -317,11 +320,11 @@ func (m *fakeModels) CheckModel(_ context.Context, path string) ([]ModelProblem,
 	return slices.Clone(m.problems[filepath.Base(path)]), nil
 }
 
-func (m *fakeModels) RenderModel(_ context.Context, path string, views []ModelView, size int) (ModelRenderResult, error) {
+func (m *fakeModels) RenderModel(_ context.Context, path string, opts ModelRenderOptions) (ModelRenderResult, error) {
 	if m.renderResult != nil {
-		return m.renderResult(path, views, size)
+		return m.renderResult(path, opts)
 	}
-	w := size
+	w := opts.Size
 	if w <= 0 {
 		w = 256
 	}
@@ -373,8 +376,7 @@ func TestServerGetViewAndGetModel(t *testing.T) {
 		"home.scenra":         modelDesign,
 		"assets/mug.cad.yaml": "version: 1\nparts: []\n",
 	})
-	var gotViews []ModelView
-	var gotSize int
+	var gotOpts ModelRenderOptions
 	fm := &fakeModels{
 		problems: map[string][]ModelProblem{
 			"mug.cad.yaml": {{
@@ -386,10 +388,21 @@ func TestServerGetViewAndGetModel(t *testing.T) {
 			}},
 		},
 	}
-	fm.renderResult = func(_ string, views []ModelView, size int) (ModelRenderResult, error) {
-		gotViews, gotSize = slices.Clone(views), size
+	fm.renderResult = func(_ string, opts ModelRenderOptions) (ModelRenderResult, error) {
+		gotOpts = opts
 		img := image.NewRGBA(image.Rect(0, 0, 128, 128))
-		return ModelRenderResult{Image: img}, nil
+		return ModelRenderResult{
+			Image: img,
+			Summary: &ModelSummary{
+				Kind:      "cad",
+				Triangles: 120,
+				Objects:   2,
+				Materials: 1,
+				BoundsMin: [3]float64{-0.5, 0, -0.5},
+				BoundsMax: [3]float64{0.5, 0.3, 0.5},
+				HasBounds: true,
+			},
+		}, nil
 	}
 
 	srv, err := Listen()
@@ -444,28 +457,35 @@ func TestServerGetViewAndGetModel(t *testing.T) {
 		t.Fatalf("rendered PNG missing at %s: %v", pngPath, err)
 	}
 	os.Remove(pngPath)
-	if len(gotViews) != len(StandardModelViews) {
-		t.Fatalf("default views = %v", gotViews)
+	if len(gotOpts.Views) != len(StandardModelViews) {
+		t.Fatalf("default views = %v", gotOpts.Views)
+	}
+	if !strings.Contains(modelText, "triangles: 120") || !strings.Contains(modelText, "size: 1.000×0.300×1.000 m") {
+		t.Fatalf("get_model did not include summary:\n%s", modelText)
 	}
 
-	// get_model custom angle.
+	// get_model custom angle with shading, lighting and params.
 	angleText, failed := call(ToolModel, map[string]any{
 		"tab":       e.ID(),
 		"path":      "assets/mug.cad.yaml",
 		"azimuth":   90,
 		"elevation": 15,
 		"size":      320,
+		"shading":   "wireframe",
+		"lighting":  "studio",
+		"grid":      true,
+		"params":    map[string]any{"width": 1.5},
 	})
 	if failed {
 		t.Fatalf("get_model angle failed: %s", angleText)
 	}
 	os.Remove(RenderedPNG(angleText))
-	if len(gotViews) != 1 || gotViews[0].Camera != (flowfile.Camera{Azimuth: 90, Elevation: 15}) || gotSize != 320 {
-		t.Fatalf("custom angle got views=%v size=%d", gotViews, gotSize)
+	if len(gotOpts.Views) != 1 || gotOpts.Views[0].Camera != (flowfile.Camera{Azimuth: 90, Elevation: 15}) || gotOpts.Size != 320 || gotOpts.Shading != "wireframe" || gotOpts.Lighting != "studio" || !gotOpts.Grid || gotOpts.Params["width"] != 1.5 {
+		t.Fatalf("custom angle got opts=%+v", gotOpts)
 	}
 
 	// get_model pending build returns non-error retry message.
-	fm.renderResult = func(string, []ModelView, int) (ModelRenderResult, error) {
+	fm.renderResult = func(string, ModelRenderOptions) (ModelRenderResult, error) {
 		return ModelRenderResult{Pending: true}, nil
 	}
 	pendingText, failed := call(ToolModel, map[string]any{
