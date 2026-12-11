@@ -50,6 +50,8 @@ type selection struct {
 	models        Models
 	follow, wait  bool
 	modelDeadline time.Time
+	// drafts shows a model's draft, when its Models draw one, while its full picture builds, as a preview does; elsewhere, such as on a cover, a model waits for its full picture.
+	drafts bool
 	// camera, when set, is where the model el at key is seen from now, and turning the key of the one the user is turning, "" for none.
 	camera  func(key string, el flowfile.Element) flowfile.Camera
 	turning func() string

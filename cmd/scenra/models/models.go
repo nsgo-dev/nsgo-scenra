@@ -174,10 +174,10 @@ func loadCutsceneFor(m scenraview.Model, sc *kiln.Scene, aspect float32) (*kiln.
 	return cs, nil
 }
 
-// RenderDraft implements scenraview.ModelDraftRenderer, returning a fast draft picture for sculpts and assemblies and (nil, nil) for formats without a separate draft stage.
+// RenderDraft implements scenraview.ModelDraftRenderer, drawing a fast draft of a sculpt or assembly with the same parameters, visibility and look as Render, and (nil, nil) for other formats and for a model posed by a cutscene or seen from a scene camera, which the still draft cannot show as Render would.
 func (k *Kiln) RenderDraft(ctx context.Context, m scenraview.Model, width, height int) (*image.RGBA, error) {
 	kind, ok := kiln.DetectAssetKind(m.File)
-	if !ok || (kind != kiln.AssetSculpt && kind != kiln.AssetAssembly) {
+	if !ok || (kind != kiln.AssetSculpt && kind != kiln.AssetAssembly) || m.Anim != "" || m.SceneCamera != "" {
 		return nil, nil
 	}
 	select {
@@ -187,7 +187,20 @@ func (k *Kiln) RenderDraft(ctx context.Context, m scenraview.Model, width, heigh
 		return nil, ctx.Err()
 	}
 	angle := angleOf(m.Camera)
-	res, err := modelview.RenderStill(ctx, modelview.StillOptions{Source: m.File, FS: m.Files, Width: width, Height: height, Angle: &angle, Quality: kiln.QualityDraft, CacheDir: k.dir})
+	res, err := modelview.RenderStill(ctx, modelview.StillOptions{
+		Source:       m.File,
+		FS:           m.Files,
+		Width:        width,
+		Height:       height,
+		Angle:        &angle,
+		Lighting:     lightingOf(m.Lighting),
+		Shading:      shadingOf(m.Shading),
+		ShowGrid:     m.Grid,
+		ShowSky:      m.Sky,
+		Quality:      kiln.QualityDraft,
+		CacheDir:     k.dir,
+		BuildOptions: buildOptionsOf(m, k.dir),
+	})
 	if err != nil {
 		return nil, err
 	}

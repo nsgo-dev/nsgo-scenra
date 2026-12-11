@@ -147,7 +147,7 @@ type ModelRenderer interface {
 	RenderModel(ctx context.Context, path string, opts ModelRenderOptions) (ModelRenderResult, error)
 }
 
-// ModelDraftRenderer is an optional interface a host's Models may implement to draw a fast draft of a 3D model before or in place of its full-quality build, such as in QuickLook previews and thumbnails.
+// ModelDraftRenderer is an optional interface a host's Models may implement to draw a fast draft of a 3D model before or in place of its full-quality build: a Preview shows it while the full picture builds, and a Thumbnail falls back to it when the full build outlasts its time.
 // RenderDraft returns (nil, nil) when m has no separate draft stage so the caller proceeds directly to Render.
 type ModelDraftRenderer interface {
 	RenderDraft(ctx context.Context, m Model, width, height int) (*image.RGBA, error)
@@ -233,7 +233,7 @@ func modelDrawing(cx *core.Scope, el flowfile.Element, key string, pic asset, se
 			OnShown: shown,
 		})
 	} else {
-		drawing = modelPicture{models: sel.models, model: m, maxPixels: sel.maxPixels, loads: sel.loads, wait: sel.wait, deadline: sel.modelDeadline, shown: shown}
+		drawing = modelPicture{models: sel.models, model: m, maxPixels: sel.maxPixels, loads: sel.loads, wait: sel.wait, deadline: sel.modelDeadline, drafts: sel.drafts, shown: shown}
 	}
 	return []core.Node{
 		core.Show{When: func() bool { return state.Get() != modelShown }, Then: func(*core.Scope) core.Node {
@@ -264,6 +264,7 @@ type modelPicture struct {
 	loads     *imageLoads
 	wait      bool
 	deadline  time.Time
+	drafts    bool
 	shown     func(bool)
 }
 
@@ -321,30 +322,31 @@ func (p modelPicture) Render(cx *core.Scope) core.Node {
 			return
 		}
 		go func() {
-			if p.loads == nil {
-				if dr, ok := p.models.(ModelDraftRenderer); ok {
-					draft, derr := dr.RenderDraft(ctx, p.model, at.X, at.Y)
-					if ctx.Err() != nil {
-						return
-					}
-					if derr != nil {
-						if !errors.Is(derr, context.DeadlineExceeded) && !errors.Is(derr, context.Canceled) {
-							cx.Post(func() { take(nil, derr) })
+			var draft *image.RGBA
+			if dr, ok := p.models.(ModelDraftRenderer); ok && p.drafts && p.loads == nil {
+				// A draft that fails says nothing of the full build, which goes on to tell.
+				if d, err := dr.RenderDraft(ctx, p.model, at.X, at.Y); err == nil && d != nil {
+					draft = d
+					cx.Post(func() {
+						if ctx.Err() != nil || cx.Disposed() {
 							return
 						}
-					} else if draft != nil {
-						cx.Post(func() {
-							if ctx.Err() != nil || cx.Disposed() {
-								return
-							}
-							picture.Set(draft)
-							p.shown(true)
-						})
-					}
+						picture.Set(d)
+						p.shown(true)
+					})
+				}
+				if ctx.Err() != nil {
+					return
 				}
 			}
 			img, err := p.models.Render(ctx, p.model, at.X, at.Y)
-			cx.Post(func() { take(img, err) })
+			cx.Post(func() {
+				// A full build that fails takes its draft down, so the model shows as broken rather than as its draft.
+				if err != nil && draft != nil && picture.GetUntracked() == draft {
+					picture.Set(nil)
+				}
+				take(img, err)
+			})
 		}()
 	}
 	return core.View{Class: "absolute inset-0", OnLayout: laidOut, Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
@@ -380,9 +382,9 @@ func renderStillFast(ctx context.Context, models Models, m Model, width, height 
 	if ctx.Err() != nil || !errors.Is(err, context.DeadlineExceeded) {
 		return nil, err
 	}
-	draft, derr := dr.RenderDraft(ctx, m, width, height)
-	if derr != nil || draft != nil {
-		return draft, derr
+	// A draft that fails or has no stage of its own leaves the full build's timeout, which keeps the placeholder rather than marking the model broken.
+	if draft, derr := dr.RenderDraft(ctx, m, width, height); derr == nil && draft != nil {
+		return draft, nil
 	}
 	return nil, err
 }

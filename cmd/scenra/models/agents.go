@@ -1,62 +1,48 @@
 package models
 
 import (
-	"bytes"
-	"io/fs"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kilncli"
 )
 
-// AgentTools gives the agents an app starts the full kiln command line from the app's own copy of Kiln, so Kiln is linked once: bin is a directory to put before the agents' PATH, holding a kiln that starts this executable, which runs as kiln because its main calls kilncli.Dispatch first, and skill is the skill directory, named kiln, that teaches Kiln's workflow, in the version this executable links. Both are kept in dir, a directory of the user's for the app, and repaired at each call, so a moved or updated app fixes them at its next start. Any app linking Kiln may call it.
-func AgentTools(dir string) (bin, skill string, err error) {
-	bin, err = kilncli.Link(filepath.Join(dir, "bin"))
+// LinkKiln gives the agents an app starts the full kiln command line from the app's own copy of Kiln, so Kiln is linked once: it returns a directory to put before the agents' PATH, holding a kiln that starts this executable, which runs as kiln because its main calls kilncli.Dispatch first. Agents learn Kiln's workflow from kiln skill, the skill of the same version.
+//
+// The directory is under dir, the app's own, in a folder named after this executable's path, since every copy of the app shares dir and kilncli.Link takes the entry for the executable calling it: an installed app and a development build running side by side each keep their own, and an app moved or updated in place repairs its entry at its next start. Folders whose entry no longer starts anything, as after a development build was removed, go. Any app linking Kiln may call it.
+func LinkKiln(dir string) (string, error) {
+	self, err := os.Executable()
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
-	skill, err = filepath.Abs(filepath.Join(dir, "skills", "kiln"))
-	if err != nil {
-		return "", "", err
+	if resolved, err := filepath.EvalSymlinks(self); err == nil {
+		self = resolved
 	}
-	if err := syncFiles(kilncli.Skill(), skill); err != nil {
-		return "", "", err
-	}
-	return bin, skill, nil
+	sum := sha256.Sum256([]byte(self))
+	key := hex.EncodeToString(sum[:6])
+	pruneKilns(dir, key)
+	return kilncli.Link(filepath.Join(dir, key))
 }
 
-// syncFiles makes the files of dir those of src, writing only those that differ, each whole before it gets its name, so an agent reading the skill never reads half a file. Files src no longer has stay, as agents may be reading them.
-func syncFiles(src fs.FS, dir string) error {
-	return fs.WalkDir(src, ".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+// pruneKilns removes the folders of dir but keep whose kiln no longer starts anything, a symlink to an executable that is gone; on Windows a hard link keeps its file, so those stay.
+func pruneKilns(dir, keep string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() || e.Name() == keep {
+			continue
 		}
-		target := filepath.Join(dir, filepath.FromSlash(path))
-		if d.IsDir() {
-			return os.MkdirAll(target, 0o755)
+		folder := filepath.Join(dir, e.Name())
+		kiln := filepath.Join(folder, "kiln")
+		if _, err := os.Lstat(kiln); err != nil {
+			continue
 		}
-		data, err := fs.ReadFile(src, path)
-		if err != nil {
-			return err
+		if _, err := os.Stat(kiln); err != nil {
+			os.RemoveAll(folder)
 		}
-		if old, err := os.ReadFile(target); err == nil && bytes.Equal(old, data) {
-			return nil
-		}
-		tmp, err := os.CreateTemp(filepath.Dir(target), ".kiln-*")
-		if err != nil {
-			return err
-		}
-		defer os.Remove(tmp.Name())
-		if _, err := tmp.Write(data); err != nil {
-			tmp.Close()
-			return err
-		}
-		if err := tmp.Close(); err != nil {
-			return err
-		}
-		if err := os.Chmod(tmp.Name(), 0o644); err != nil {
-			return err
-		}
-		return os.Rename(tmp.Name(), target)
-	})
+	}
 }
