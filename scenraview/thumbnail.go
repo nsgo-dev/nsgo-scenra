@@ -2,6 +2,7 @@ package scenraview
 
 import (
 	"os"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/base/camera"
 	"github.com/nsgo-dev/nsgo/core"
@@ -9,6 +10,9 @@ import (
 
 	"github.com/oneo-me/nsgo-scenra/flowfile"
 )
+
+// thumbnailModelBudget bounds the total time a thumbnail spends building and rendering 3D models so Finder's 10-second thumbnail limit never drops the whole thumbnail.
+var thumbnailModelBudget = 4 * time.Second
 
 // Thumbnail draws a Scenra file still and whole, fitted to Size, as a
 // QuickLook thumbnail: like Preview it reads Path and its project's
@@ -48,7 +52,7 @@ func (t Thumbnail) Render(cx *core.Scope) core.Node {
 		Children: []core.Node{camera.View{
 			State:     &camera.State{},
 			FitMargin: margin,
-			Content:   Still{Source: source, Project: ProjectOf(t.Path), Models: t.Models, wait: true, TestID: "thumbnail-still"},
+			Content:   Still{Source: source, Project: ProjectOf(t.Path), Models: t.Models, wait: true, modelBudget: thumbnailModelBudget, TestID: "thumbnail-still"},
 		}},
 	}
 }

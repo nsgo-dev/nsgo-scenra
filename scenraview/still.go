@@ -6,6 +6,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
@@ -42,8 +43,9 @@ type Still struct {
 	Models Models
 	TestID string
 	Style  core.Style
-	// wait has the models drawn as they lay out rather than later, for a drawing taken at once.
-	wait bool
+	// wait has the models drawn as they lay out rather than later, for a drawing taken at once, and modelBudget bounds how long all of them together may wait before falling back to placeholders.
+	wait        bool
+	modelBudget time.Duration
 }
 
 // Drawable reports whether Still draws source: designs, a component or
@@ -76,11 +78,21 @@ func (s Still) Render(cx *core.Scope) core.Node {
 		docs  designs
 		read  bool
 	}
-	read := core.NewSignalFunc(cx, project{}, func(a, b project) bool {
+	var initial project
+	reads := s.Project != "" || s.Files != nil
+	if reads && s.wait {
+		t, root := disk, s.Project
+		if s.Files != nil {
+			t, root = tree{files: s.Files}, path.Clean(filepath.ToSlash(root))
+		}
+		_, parts, pics, _, docs, _ := t.scan(root, nil)
+		registerFonts(cx, pics)
+		initial = project{parts, pics, docs, true}
+	}
+	read := core.NewSignalFunc(cx, initial, func(a, b project) bool {
 		return a.read == b.read && sameComponents(a.parts, b.parts) && sameAssets(a.pics, b.pics) && sameDesigns(a.docs, b.docs)
 	})
-	reads := s.Project != "" || s.Files != nil
-	if reads {
+	if reads && !s.wait {
 		t, root := disk, s.Project
 		if s.Files != nil {
 			t, root = tree{files: s.Files}, path.Clean(filepath.ToSlash(root))
@@ -116,10 +128,14 @@ func (s Still) Render(cx *core.Scope) core.Node {
 	// hosted are the outlets the designs filling them lay out at, by the
 	// designs' index, as the editor measures them.
 	hosted := core.NewSignalFunc(cx, map[int]hosting(nil), maps.Equal[map[int]hosting])
+	var deadline time.Time
+	if s.modelBudget > 0 {
+		deadline = time.Now().Add(s.modelBudget)
+	}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		p := read.Get()
 		sel := stillSelection(cx, f.Screens, p.parts, p.pics)
-		sel.models, sel.wait = s.Models, s.wait
+		sel.models, sel.wait, sel.modelDeadline = s.Models, s.wait, deadline
 		sel.bare = func() bool { return true }
 		// The file is the project's under a name of its own, as this
 		// version of it may not be the one the project holds.

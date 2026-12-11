@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
@@ -45,9 +46,10 @@ type selection struct {
 	wireframe bool
 	// live says the drawing is the editor's canvas, where videos play; every other drawing is still and shows their posters, as a native player is not captured offscreen.
 	live bool
-	// models draws the 3D models, placeholders without it. follow says they follow their files though nothing plays, as on the components page, and wait that they are drawn before anything shows, as in a thumbnail.
-	models       Models
-	follow, wait bool
+	// models draws the 3D models, placeholders without it. follow says they follow their files though nothing plays, as on the components page, wait that they are drawn before anything shows, as in a thumbnail, and modelDeadline bounds how long those synchronous draws may wait before falling back to a placeholder.
+	models        Models
+	follow, wait  bool
+	modelDeadline time.Time
 	// camera, when set, is where the model el at key is seen from now, and turning the key of the one the user is turning, "" for none.
 	camera  func(key string, el flowfile.Element) flowfile.Camera
 	turning func() string

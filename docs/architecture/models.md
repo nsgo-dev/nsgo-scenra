@@ -19,7 +19,7 @@ A design holds a 3D object as a `model` element naming a source or mesh file of 
 ## Drawing
 
 - A model at rest is a still picture, and goes live only while it spins, plays a cutscene, or the user turns it. A folder may show many models, and each live one holds a GPU surface.
-- Drawings that do not play, such as thumbnails and rendered PNGs, show the still picture posed at `anim-time` (or rest), so a model needs no poster.
+- Drawings that do not play, such as thumbnails and rendered PNGs, show the still picture posed at `anim-time` (or rest), so a model needs no poster. QuickLook previews show a draft while the full model builds in the background, and thumbnails prefer a draft within a short time budget so a slow model falls back to a placeholder instead of holding up or emptying the thumbnail.
 - Models build in the background, as building takes from milliseconds for a part to over half a minute for a detailed sculpt. A draft shows first where supported, and the last good model stays when a build fails.
 - A model depends on the files its source uses, which only Kiln knows, so what draws a model follows them. The scan tells only that a model or cutscene is there, and a source changing draws no design again.
 - A design drawn again mounts its models afresh, as any change to its file does while an agent writes. A picture kept of each model covers the new drawing until it is ready, and stays while the source does not build.

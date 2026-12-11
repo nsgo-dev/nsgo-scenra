@@ -18,17 +18,11 @@ func statsSwitch(cx *core.Scope) core.Node {
 		Label: locales.For(cx).StatsSend()}
 }
 
-// settingsDialog is the settings over the window, whichever tab shows: the language and theme, the agents and their models, the limits of their accounts, the model titling conversations, 3D models with kiln unless k is nil, as in demo builds, the usage statistics and the app's version and links. open and category live outside the views a new language builds again, so the dialog stays on its page.
-func settingsDialog(cx *core.Scope, m *chatview.Model, n *namer, k *kiln, open *core.Signal[bool], category *core.Signal[string]) core.Node {
-	key := func() string {
-		if k == nil {
-			return updatesKey(cx)
-		}
-		return updatesKey(cx) + " " + k.key()
-	}
-	return chatview.SettingsDialog{Model: m, Open: open, Category: category, Key: key,
+// settingsDialog is the settings over the window, whichever tab shows: the language and theme, the agents and their models, the limits of their accounts, the model titling conversations, the usage statistics and the app's version and links. open and category live outside the views a new language builds again, so the dialog stays on its page.
+func settingsDialog(cx *core.Scope, m *chatview.Model, n *namer, open *core.Signal[bool], category *core.Signal[string]) core.Node {
+	return chatview.SettingsDialog{Model: m, Open: open, Category: category, Key: func() string { return updatesKey(cx) },
 		Settings: func(agents []ui.SettingsCategory) []ui.SettingsCategory {
-			return settingsCategories(cx, m, n, k, agents)
+			return settingsCategories(cx, m, n, agents)
 		}}
 }
 
@@ -40,7 +34,7 @@ func searchWords(localized string, english ...string) []string {
 // settingsCategories are Scenra's own categories around the agents'. The
 // controls hold their state in scopes of their own, as the page is built
 // again when the agents change.
-func settingsCategories(cx *core.Scope, m *chatview.Model, n *namer, k *kiln, agents []ui.SettingsCategory) []ui.SettingsCategory {
+func settingsCategories(cx *core.Scope, m *chatview.Model, n *namer, agents []ui.SettingsCategory) []ui.SettingsCategory {
 	tr := locales.For(cx)
 	general := ui.SettingsCategory{ID: "general", Title: tr.SettingsGeneral(), Icon: lucide.Settings, Groups: []ui.SettingsGroup{{
 		ID: "general", Items: []ui.SettingsItem{{
@@ -55,9 +49,6 @@ func settingsCategories(cx *core.Scope, m *chatview.Model, n *namer, k *kiln, ag
 		}}}}}
 	out := append([]ui.SettingsCategory{general}, agents...)
 	out = append(out, accountsSettings(cx, m), namingSettings(cx, n))
-	if k != nil {
-		out = append(out, kilnSettings(cx, k))
-	}
 	return append(out, stats, aboutSettings(cx))
 }
 
