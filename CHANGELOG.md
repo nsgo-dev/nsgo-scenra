@@ -2,10 +2,13 @@
 
 Published release notes live on [GitHub Releases](https://github.com/nsgo-dev/nsgo-scenra/releases); upcoming changes wait in [`changelog.d/`](changelog.d/README.md).
 
-## [0.6.0] - 2026-12-11
+## [0.6.1] - 2026-12-11
 
-### Added
+### Changed
 
-- Add a `model` element that draws a 3D model of `assets/` in place from its CAD, sculpt, assembly, scene, `.glb`, `.gltf`, `.obj` or `.stl` file with lighting, shading, sky, grid, floor, visibility filters, parameter overrides, scene cameras and cutscene animation playback, redraws it as its sources change, and turns by dragging it once selected. (#89, #96 by @oneo-me)
-- Teach agents to author and inspect 3D models with a synced `scenra-3d` skill, model and cutscene diagnostics in `get_view` and `scenra check`, and multi-angle/shading renders with geometry summaries via `get_model`, while syncing a dedicated `kiln` skill for extended Kiln CLI workflows. (#94, #96 by @oneo-me)
-- Build Windows on ARM installers and packages, so Windows 11 ARM PCs run Scenra natively. (#92 by @Laotree)
+- Link Kiln once and give the assistant the full `kiln` command line and Kiln's own skill from the app itself, instead of shipping and looking for a separate `kiln` executable, and remove the 3D models settings page. (#95 by @oneo-me, #97 by @houko)
+
+### Fixed
+
+- Export images and render them for the assistant in the background, without a window flashing on screen or taking the focus, and stop cropping designs larger than the display. (#99 by @oneo-me)
+- Stop crashing when exporting an image on Linux. (#99 by @oneo-me)
