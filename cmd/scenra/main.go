@@ -84,11 +84,10 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 	stats := newUsage(cx)
 	var m *chatview.Model
 	var srv *scenraview.Server
-	var k *kiln
 	if demoBuild {
 		m = demoAgents(cx)
 	} else {
-		m, srv, k = startAgents(cx, agents)
+		m, srv = startAgents(cx, agents)
 	}
 	namer := newNamer(cx, m)
 	var t *tabs
@@ -225,7 +224,7 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 						return layer(func() bool { return t.shown.Get() == tb }, scenraview.Window{Editor: tb.e, NoHeader: true})
 					}),
 				}},
-				settingsDialog(cx, m, namer, k, settingsOpen, settingsPage),
+				settingsDialog(cx, m, namer, settingsOpen, settingsPage),
 				ui.Toasts{Toaster: toasts, Placement: ui.ToastBottomStart},
 			}}
 		})

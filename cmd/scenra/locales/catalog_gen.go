@@ -64,7 +64,6 @@ var Parameters = map[string][]string{
 	"LastChecked":          {"time_"},
 	"RevealFailed":         {"error_"},
 	"StopTabTitle":         {"folder"},
-	"KilnReady":            {"path"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -89,7 +88,6 @@ type Translation struct {
 	LastChecked          func(time_ string) string
 	RevealFailed         func(error_ string) string
 	StopTabTitle         func(folder string) string
-	KilnReady            func(path string) string
 }
 
 var supplyMu sync.Mutex
@@ -194,14 +192,6 @@ const (
 	textStopAndQuit
 	textStopWindowTitle
 	textStopDetail
-	textKilnSection
-	textKilnUse
-	textKilnLooking
-	textKilnMissing
-	textKilnRefresh
-	textKilnInstall
-	textCopyCommand
-	textKilnKeywords
 	numTexts
 )
 
@@ -304,18 +294,10 @@ var keyOfText = [numTexts]string{
 	"stopAndQuit",
 	"stopWindowTitle",
 	"stopDetail",
-	"kilnSection",
-	"kilnUse",
-	"kilnLooking",
-	"kilnMissing",
-	"kilnRefresh",
-	"kilnInstall",
-	"copyCommand",
-	"kilnKeywords",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("ScenraFileEditViewHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Install Command Line Tool…Move Scenra to the Applications folder and open it from there first.Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsNo usage limits have been read yet. They show here once an agent you are signed in to reports them.Test the modelTestTesting…Check for updates automaticallyDownload updates automaticallyNot checked yetlocalecolor modeusage analytics telemetry datarename key endpointupgrade automatic downloadhomepage sitewhat's new historycode repositoryreport problem supportopen source legalWindowHelpOpen RecentClear MenuReopen Closed TabClose WindowShow Next TabShow Previous TabClose Other TabsReveal in FinderShow in ExplorerShow in File ManagerAsk AssistantFind in ConversationStop AgentAgent workingCancelStop and CloseStop and QuitStop the agents still working?Changes made so far stay, but can no longer be undone.3D modelsLet the assistant make 3D modelsLooking for Kiln…Kiln is not installedLook for Kiln againInstall with GoCopy command3D model render turntable sprite asset Kiln",
+var textsEn = i18n.NewTexts("ScenraFileEditViewHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Install Command Line Tool…Move Scenra to the Applications folder and open it from there first.Close TabTabsSettingsGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.Base URLAPI keyOptional for local serversModelOff when emptyReasoning effortModel defaultOffLowMediumHighMaxStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsNo usage limits have been read yet. They show here once an agent you are signed in to reports them.Test the modelTestTesting…Check for updates automaticallyDownload updates automaticallyNot checked yetlocalecolor modeusage analytics telemetry datarename key endpointupgrade automatic downloadhomepage sitewhat's new historycode repositoryreport problem supportopen source legalWindowHelpOpen RecentClear MenuReopen Closed TabClose WindowShow Next TabShow Previous TabClose Other TabsReveal in FinderShow in ExplorerShow in File ManagerAsk AssistantFind in ConversationStop AgentAgent workingCancelStop and CloseStop and QuitStop the agents still working?Changes made so far stay, but can no longer be undone.",
 	[]uint16{
 		6, 4, 4, 4, 4, 6, 71, 18, 12, 14, 14, 9, 12, 25, 41, 20,
 		28, 68, 9, 4, 8, 7, 8, 13, 5, 13, 5, 4, 7, 19, 131, 8,
@@ -323,11 +305,10 @@ var textsEn = i18n.NewTexts("ScenraFileEditViewHomeRecentOpen a folder to start 
 		7, 11, 15, 11, 15, 23, 13, 20, 8, 12, 99, 14, 4, 10, 31, 30,
 		15, 6, 10, 30, 19, 26, 13, 18, 15, 22, 17, 6, 4, 11, 10, 17,
 		12, 13, 17, 16, 16, 16, 20, 13, 20, 10, 13, 6, 14, 13, 30, 54,
-		9, 32, 19, 21, 19, 15, 12, 43,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Scenra文件编辑显示首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…安装命令行工具…请先将 Scenra 移到“应用程序”文件夹，再从那里打开。关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制尚未读取到用量限制。登录智能体的账户后，会显示在这里。测试模型测试正在测试…自动检查更新自动下载更新尚未检查语言 界面语言 中文 英文 区域主题 外观 深色 浅色 暗色 亮色 夜间 模式 颜色统计 隐私 数据 使用情况 遥测 分析对话 标题 命名 重命名 模型 密钥 接口版本 更新 升级 自动 下载 检查更新官网 网站 主页更新日志 发布 版本说明 新功能源代码 源码 代码 仓库 开源反馈 问题 错误 报告 建议 支持许可证 许可 协议 开源 版权窗口帮助最近打开清除菜单重新打开关闭的标签页关闭窗口显示下一个标签页显示上一个标签页关闭其他标签页在访达中显示在资源管理器中显示在文件管理器中显示询问助手在对话中查找停止智能体智能体工作中取消停止并关闭停止并退出要停止仍在工作的智能体吗？已做的更改会保留，但无法再撤销。3D 模型允许助手制作 3D 模型正在查找 Kiln…未安装 Kiln重新查找 Kiln用 Go 安装复制命令3D 模型 建模 渲染 转台 精灵图 素材 Kiln",
+var textsZhHans = i18n.NewTexts("Scenra文件编辑显示首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…安装命令行工具…请先将 Scenra 移到“应用程序”文件夹，再从那里打开。关闭标签页标签页设置通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用 OpenAI 兼容接口的模型根据第一条消息为新对话命名，未设置时使用该消息的首行。Base URLAPI Key本地服务可留空模型留空则不启用推理强度模型默认关闭低中高最高统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制尚未读取到用量限制。登录智能体的账户后，会显示在这里。测试模型测试正在测试…自动检查更新自动下载更新尚未检查语言 界面语言 中文 英文 区域主题 外观 深色 浅色 暗色 亮色 夜间 模式 颜色统计 隐私 数据 使用情况 遥测 分析对话 标题 命名 重命名 模型 密钥 接口版本 更新 升级 自动 下载 检查更新官网 网站 主页更新日志 发布 版本说明 新功能源代码 源码 代码 仓库 开源反馈 问题 错误 报告 建议 支持许可证 许可 协议 开源 版权窗口帮助最近打开清除菜单重新打开关闭的标签页关闭窗口显示下一个标签页显示上一个标签页关闭其他标签页在访达中显示在资源管理器中显示在文件管理器中显示询问助手在对话中查找停止智能体智能体工作中取消停止并关闭停止并退出要停止仍在工作的智能体吗？已做的更改会保留，但无法再撤销。",
 	[]uint16{
 		6, 6, 6, 6, 6, 6, 82, 18, 18, 18, 21, 12, 15, 21, 36, 15,
 		24, 74, 15, 9, 6, 6, 6, 12, 6, 12, 6, 6, 12, 12, 113, 8,
@@ -335,7 +316,6 @@ var textsZhHans = i18n.NewTexts("Scenra文件编辑显示首页最近打开一�
 		6, 9, 12, 13, 18, 30, 12, 12, 6, 12, 81, 12, 6, 15, 18, 18,
 		12, 40, 62, 47, 51, 47, 20, 42, 37, 41, 37, 6, 6, 12, 12, 30,
 		12, 24, 24, 21, 18, 27, 27, 12, 18, 15, 18, 6, 15, 15, 39, 48,
-		9, 28, 20, 14, 17, 13, 12, 52,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -465,9 +445,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.StopTabTitle != nil {
 		s.StopTabTitle = t.StopTabTitle
-	}
-	if t.KilnReady != nil {
-		s.KilnReady = t.KilnReady
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1622,88 +1599,3 @@ func StopDetail(cx *core.Scope) string { return textFor(cx, textStopDetail) }
 
 // StopDetail is the package's StopDetail in the language of msgs.
 func (msgs Messages) StopDetail() string { return msgs.text(textStopDetail) }
-
-// KilnSection says "3D models"
-// in the language the app shows under cx.
-func KilnSection(cx *core.Scope) string { return textFor(cx, textKilnSection) }
-
-// KilnSection is the package's KilnSection in the language of msgs.
-func (msgs Messages) KilnSection() string { return msgs.text(textKilnSection) }
-
-// KilnUse says "Let the assistant make 3D models"
-// in the language the app shows under cx.
-func KilnUse(cx *core.Scope) string { return textFor(cx, textKilnUse) }
-
-// KilnUse is the package's KilnUse in the language of msgs.
-func (msgs Messages) KilnUse() string { return msgs.text(textKilnUse) }
-
-// KilnLooking says "Looking for Kiln…"
-// in the language the app shows under cx.
-func KilnLooking(cx *core.Scope) string { return textFor(cx, textKilnLooking) }
-
-// KilnLooking is the package's KilnLooking in the language of msgs.
-func (msgs Messages) KilnLooking() string { return msgs.text(textKilnLooking) }
-
-// KilnReady says "Using {path}"
-// in the language the app shows under cx.
-//
-// The Kiln executable the assistant makes 3D models with; path is where it is.
-func KilnReady(cx *core.Scope, path string) string { return For(cx).KilnReady(path) }
-
-// KilnReady is the package's KilnReady in the language of msgs.
-func (msgs Messages) KilnReady(path string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.KilnReady(path))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if s != nil {
-			if f := (*s)[lang].KilnReady; f != nil {
-				return f(path)
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Using " + msgs.arg(path)
-		case "zh-Hans":
-			return "正在使用 " + path
-		}
-	}
-}
-
-// KilnMissing says "Kiln is not installed"
-// in the language the app shows under cx.
-func KilnMissing(cx *core.Scope) string { return textFor(cx, textKilnMissing) }
-
-// KilnMissing is the package's KilnMissing in the language of msgs.
-func (msgs Messages) KilnMissing() string { return msgs.text(textKilnMissing) }
-
-// KilnRefresh says "Look for Kiln again"
-// in the language the app shows under cx.
-func KilnRefresh(cx *core.Scope) string { return textFor(cx, textKilnRefresh) }
-
-// KilnRefresh is the package's KilnRefresh in the language of msgs.
-func (msgs Messages) KilnRefresh() string { return msgs.text(textKilnRefresh) }
-
-// KilnInstall says "Install with Go"
-// in the language the app shows under cx.
-func KilnInstall(cx *core.Scope) string { return textFor(cx, textKilnInstall) }
-
-// KilnInstall is the package's KilnInstall in the language of msgs.
-func (msgs Messages) KilnInstall() string { return msgs.text(textKilnInstall) }
-
-// CopyCommand says "Copy command"
-// in the language the app shows under cx.
-func CopyCommand(cx *core.Scope) string { return textFor(cx, textCopyCommand) }
-
-// CopyCommand is the package's CopyCommand in the language of msgs.
-func (msgs Messages) CopyCommand() string { return msgs.text(textCopyCommand) }
-
-// KilnKeywords says "3D model render turntable sprite asset Kiln"
-// in the language the app shows under cx.
-//
-// Words, separated by spaces, that also find the 3D model settings when searching the settings.
-func KilnKeywords(cx *core.Scope) string { return textFor(cx, textKilnKeywords) }
-
-// KilnKeywords is the package's KilnKeywords in the language of msgs.
-func (msgs Messages) KilnKeywords() string { return msgs.text(textKilnKeywords) }

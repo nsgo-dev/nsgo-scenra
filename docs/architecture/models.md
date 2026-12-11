@@ -2,8 +2,6 @@
 
 A design holds a 3D object as a `model` element naming a source file of `assets/`, and Scenra draws it in place by linking [Kiln](https://github.com/nsgo-dev/headless-kiln) as a Go library. An agent makes one by writing files, as it makes designs.
 
-[Making models](#making-models) is built; removing the bundled Kiln command line stays for [#88](https://github.com/nsgo-dev/nsgo-scenra/issues/88).
-
 ## Why a library
 
 - The files stay the only channel between the user and the agent. A command line makes pictures that go stale once their source changes, and a new angle needs a new render.
@@ -20,7 +18,7 @@ A design holds a 3D object as a `model` element naming a source file of `assets/
 ## Drawing
 
 - A model at rest is a still picture, and goes live only while it spins or the user turns it. A folder may show many models, and each live one holds a GPU surface.
-- Drawings that do not play, such as thumbnails and rendered PNGs, show the same still picture, so a model needs no poster.
+- Drawings that do not play, such as thumbnails and rendered PNGs, show the same still picture, so a model needs no poster. QuickLook previews show a draft while the full model builds in the background, and thumbnails prefer a draft within a short time budget so a slow model falls back to a placeholder instead of holding up or emptying the thumbnail.
 - Models build in the background, as building takes from milliseconds for a part to over half a minute for a detailed sculpt. A draft shows first, and the last good model stays when a build fails.
 - A model depends on the files its source uses, which only Kiln knows, so what draws a model follows them. The scan tells only that a model is there, and a source changing draws no design again.
 - A design drawn again mounts its models afresh, as any change to its file does while an agent writes. A picture kept of each model covers the new drawing until it is ready, and stays while the source does not build.

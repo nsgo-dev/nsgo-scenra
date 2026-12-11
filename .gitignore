@@ -4,5 +4,3 @@ dist/
 ._*
 Thumbs.db
 desktop.ini
-# The Kiln releases bundle, which tools/kiln.sh builds
-cmd/scenra/resources/bin/

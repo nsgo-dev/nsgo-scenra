@@ -487,3 +487,135 @@ func TestServerGetViewAndGetModel(t *testing.T) {
 		t.Fatalf("conflicting args did not fail")
 	}
 }
+
+type slowDraftModels struct {
+	fakeModels
+	draft func(ctx context.Context, model Model, width, height int) (*image.RGBA, error)
+	full  func(ctx context.Context, model Model, width, height int) (*image.RGBA, error)
+}
+
+func (m *slowDraftModels) RenderDraft(ctx context.Context, model Model, width, height int) (*image.RGBA, error) {
+	if m.draft != nil {
+		return m.draft(ctx, model, width, height)
+	}
+	return nil, nil
+}
+
+func (m *slowDraftModels) Render(ctx context.Context, model Model, width, height int) (*image.RGBA, error) {
+	if m.full != nil {
+		return m.full(ctx, model, width, height)
+	}
+	return m.fakeModels.Render(ctx, model, width, height)
+}
+
+func solidRGBA(width, height int, c color.RGBA) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	img.SetRGBA(0, 0, c)
+	return img
+}
+
+func TestPreviewShowsDraftWhileFullModelBuilds(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"home.scenra":            "design width=400 height=400\nbox class=\"p-5\"\n  text \"Mug\"\n  model \"A mug\" src=assets/mug.sculpt.yaml class=\"h-64\"\nend\n",
+		"assets/mug.sculpt.yaml": "version: 1\n",
+	})
+	releaseFull := make(chan struct{})
+	defer close(releaseFull)
+	draftShown := make(chan struct{}, 1)
+	fullDone := make(chan struct{}, 1)
+	models := &slowDraftModels{
+		draft: func(_ context.Context, _ Model, w, h int) (*image.RGBA, error) {
+			select {
+			case draftShown <- struct{}{}:
+			default:
+			}
+			return solidRGBA(w, h, color.RGBA{0, 200, 0, 255}), nil
+		},
+		full: func(ctx context.Context, _ Model, w, h int) (*image.RGBA, error) {
+			select {
+			case <-releaseFull:
+				select {
+				case fullDone <- struct{}{}:
+				default:
+				}
+				return solidRGBA(w, h, color.RGBA{0, 0, 255, 255}), nil
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		},
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return Preview{Path: filepath.Join(dir, "home.scenra"), Models: models, TestID: "preview"}
+	})
+	app.WaitFor("text:Mug", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool {
+		return slices.ContainsFunc(app.Query("id:preview-still >> role:image"), func(v *nsgotest.View) bool {
+			return v.Kind == nsgotest.KindImage
+		})
+	})
+	select {
+	case <-draftShown:
+	default:
+		t.Fatal("preview did not render a draft while the full build waited")
+	}
+	select {
+	case <-fullDone:
+		t.Fatal("full build finished before being released")
+	default:
+	}
+}
+
+func TestThumbnailUsesDraftAndFallsBackToPlaceholderOnTimeout(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"home.scenra":             "design width=400 height=400\nbox class=\"p-5\"\n  text \"Slow\"\n  model \"A sculpt\" src=assets/slow.sculpt.yaml class=\"h-64\"\nend\n",
+		"assets/slow.sculpt.yaml": "version: 1\n",
+	})
+	oldBudget := thumbnailModelBudget
+	thumbnailModelBudget = 120 * time.Millisecond
+	t.Cleanup(func() { thumbnailModelBudget = oldBudget })
+
+	// First verify Thumbnail prefers RenderDraft and never calls Render when a draft succeeds.
+	var fullCalls int
+	draftOnly := &slowDraftModels{
+		draft: func(_ context.Context, _ Model, w, h int) (*image.RGBA, error) {
+			return solidRGBA(w, h, color.RGBA{0, 255, 0, 255}), nil
+		},
+		full: func(_ context.Context, _ Model, w, h int) (*image.RGBA, error) {
+			fullCalls++
+			return solidRGBA(w, h, color.RGBA{0, 0, 255, 255}), nil
+		},
+	}
+	app1 := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return Thumbnail{Path: filepath.Join(dir, "home.scenra"), Size: core.Size{Width: 256, Height: 256}, Models: draftOnly, TestID: "thumb-draft"}
+	}, nsgotest.Size(256, 256))
+	app1.WaitFor("text:Slow", 5*time.Second)
+	if fullCalls != 0 {
+		t.Fatalf("thumbnail ran full Render %d times when RenderDraft succeeded", fullCalls)
+	}
+	if !slices.ContainsFunc(app1.Query("id:thumbnail-still >> role:image"), func(v *nsgotest.View) bool {
+		return v.Kind == nsgotest.KindImage
+	}) {
+		t.Fatalf("thumbnail did not show draft model image")
+	}
+
+	// Next verify a model that exceeds the thumbnail budget cancels cleanly and leaves the design visible with a placeholder instead of hanging.
+	slow := &slowDraftModels{
+		draft: func(ctx context.Context, _ Model, w, h int) (*image.RGBA, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		},
+	}
+	start := time.Now()
+	app2 := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return Thumbnail{Path: filepath.Join(dir, "home.scenra"), Size: core.Size{Width: 256, Height: 256}, Models: slow, TestID: "thumb-slow"}
+	}, nsgotest.Size(256, 256))
+	app2.WaitFor("text:Slow", 5*time.Second)
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("slow model held up thumbnail for %v", elapsed)
+	}
+	if slices.ContainsFunc(app2.Query("id:thumbnail-still >> role:image"), func(v *nsgotest.View) bool {
+		return v.Kind == nsgotest.KindImage
+	}) {
+		t.Fatalf("timed-out model unexpectedly rendered an image")
+	}
+}

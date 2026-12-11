@@ -172,16 +172,3 @@ stopTabTitle:
   description: Asked before closing a tab whose agent is still working; folder is the tab's folder name.
 stopWindowTitle: Stop the agents still working?
 stopDetail: Changes made so far stay, but can no longer be undone.
-kilnSection: 3D models
-kilnUse: Let the assistant make 3D models
-kilnLooking: Looking for Kiln…
-kilnReady:
-  message: "Using {path}"
-  description: The Kiln executable the assistant makes 3D models with; path is where it is.
-kilnMissing: Kiln is not installed
-kilnRefresh: Look for Kiln again
-kilnInstall: Install with Go
-copyCommand: Copy command
-kilnKeywords:
-  message: 3D model render turntable sprite asset Kiln
-  description: Words, separated by spaces, that also find the 3D model settings when searching the settings.

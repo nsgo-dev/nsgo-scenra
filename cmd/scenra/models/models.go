@@ -27,14 +27,15 @@ const renders = 2
 
 //go:generate go run ../../../tools/kilnspecgen
 
-// Kiln is scenraview.Models drawing with Kiln, also implementing scenraview.ModelChecker and scenraview.ModelRenderer.
+// Kiln is scenraview.Models drawing with Kiln, also implementing scenraview.ModelChecker, scenraview.ModelRenderer and scenraview.ModelDraftRenderer.
 type Kiln struct {
 	// dir keeps what Kiln builds, "" keeping nothing.
-	dir    string
-	turn   chan struct{}
-	kept   *pictures
-	checks *checkCache
-	builds *buildCache
+	dir       string
+	turn      chan struct{}
+	draftTurn chan struct{}
+	kept      *pictures
+	checks    *checkCache
+	builds    *buildCache
 	// renderWait overrides defaultRenderWait and buildFull overrides kiln.Build in tests.
 	renderWait time.Duration
 	buildFull  func(context.Context, string) (*kiln.BuildResult, error)
@@ -43,15 +44,36 @@ type Kiln struct {
 // New draws models with Kiln, keeping what it builds in the app's cache folder cache, "" for none.
 func New(cache string) *Kiln {
 	k := &Kiln{
-		turn:   make(chan struct{}, renders),
-		kept:   newPictures(),
-		checks: newCheckCache(),
-		builds: newBuildCache(),
+		turn:      make(chan struct{}, renders),
+		draftTurn: make(chan struct{}, renders),
+		kept:      newPictures(),
+		checks:    newCheckCache(),
+		builds:    newBuildCache(),
 	}
 	if cache != "" {
 		k.dir = filepath.Join(cache, "models")
 	}
 	return k
+}
+
+// RenderDraft implements scenraview.ModelDraftRenderer, returning a fast draft picture for sculpts and assemblies and (nil, nil) for formats without a separate draft stage.
+func (k *Kiln) RenderDraft(ctx context.Context, m scenraview.Model, width, height int) (*image.RGBA, error) {
+	kind, ok := kiln.DetectAssetKind(m.File)
+	if !ok || (kind != kiln.AssetSculpt && kind != kiln.AssetAssembly) {
+		return nil, nil
+	}
+	select {
+	case k.draftTurn <- struct{}{}:
+		defer func() { <-k.draftTurn }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	angle := angleOf(m.Camera)
+	res, err := modelview.RenderStill(ctx, modelview.StillOptions{Source: m.File, FS: m.Files, Width: width, Height: height, Angle: &angle, Quality: kiln.QualityDraft, CacheDir: k.dir})
+	if err != nil {
+		return nil, err
+	}
+	return res.Image, nil
 }
 
 // Render implements scenraview.Models.

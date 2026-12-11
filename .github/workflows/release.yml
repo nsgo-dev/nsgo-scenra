@@ -53,20 +53,9 @@ jobs:
         env:
           # Signs the installers and appcasts the installed apps update from.
           NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
-          KILN_SRC: ${{ runner.temp }}/kiln-app
-        # Each target builds alone, with its own system's Kiln in resources/bin, since every package takes all of resources.
         run: |
           test -n "$NSGO_UPDATES_KEY" || { echo "The NSGO_UPDATES_KEY secret is missing"; exit 1; }
-          targets=$(yq '.build.targets[]' cmd/scenra/nsgo.yaml)
-          test -n "$targets" || { echo "cmd/scenra/nsgo.yaml lists no build.targets"; exit 1; }
-          # Every target bundles the same Kiln, the latest when the release starts.
-          KILN_COMMIT=$(tools/kiln.sh commit)
-          export KILN_COMMIT
-          echo "Bundling Kiln at $KILN_COMMIT"
-          for target in $targets; do
-            tools/kiln.sh "$target" cmd/scenra/resources/bin
-            go tool nsgo build -target "$target" cmd/scenra
-          done
+          go tool nsgo build cmd/scenra
 
       - name: Publish release
         env:

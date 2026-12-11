@@ -110,12 +110,3 @@ stopAndQuit: 停止并退出
 stopTabTitle: "要停止在“{folder}”中工作的智能体吗？"
 stopWindowTitle: 要停止仍在工作的智能体吗？
 stopDetail: 已做的更改会保留，但无法再撤销。
-kilnSection: 3D 模型
-kilnUse: 允许助手制作 3D 模型
-kilnLooking: 正在查找 Kiln…
-kilnReady: "正在使用 {path}"
-kilnMissing: 未安装 Kiln
-kilnRefresh: 重新查找 Kiln
-kilnInstall: 用 Go 安装
-copyCommand: 复制命令
-kilnKeywords: 3D 模型 建模 渲染 转台 精灵图 素材 Kiln
