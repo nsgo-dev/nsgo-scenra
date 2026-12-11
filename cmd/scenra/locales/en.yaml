@@ -44,6 +44,9 @@ moveToApplications:
 closeTab: Close Tab
 tabs: Tabs
 settingsTitle: Settings
+settingsApplication: Application
+settingsAssistant: Assistant
+settingsProviders: Providers
 settingsGeneral: General
 languageSection: Language
 languageSystem:
@@ -59,13 +62,15 @@ languageName:
   message: English
   description: This language's name in itself, as the language setting lists it.
 namingSection: Conversation titles
-namingDetail: Titles a new conversation from its first message with a model behind an OpenAI-compatible API, else with that message's first line.
-namingURL: Base URL
-namingKey: API key
-namingKeyPlaceholder: Optional for local servers
-namingModel: Model
-namingModelPlaceholder: Off when empty
+namingDetail: Titles a new conversation from its first message with a model service, else with that message's first line.
+namingModel: Conversation naming model
+namingModelChoice: Choose conversation naming model
+namingModelNone: Use first message
+titleLanguage: Title language
+titleLanguageDescription: Titles the naming model gives use this language.
+titleLanguageInterface: Same as interface
 namingEffort: Reasoning effort
+namingEffortDescription: How long the naming model thinks before titling; less is faster.
 namingEffortDefault: Model default
 namingEffortOff: "Off"
 namingEffortLow: Low
@@ -75,6 +80,42 @@ namingEffortMax: Max
 namingFailed:
   message: "Naming failed: {error}"
   description: Why the last request for a title failed; error is the service's or network's message.
+providerType: OpenAI-compatible
+providerEmpty: No providers
+addProvider: Add provider
+providerUnnamed: New provider
+providerName: Provider name
+providerNamePlaceholder: e.g. OpenAI or Local
+providerBaseUrl: Base URL
+providerApiKey: API key
+addProviderModel: Custom model
+providerModelsEmpty: No models yet; fetch them
+providerModelPlaceholder: e.g. gpt-5-mini
+removeProviderModel: "Remove {model}"
+removeProvider: Remove
+enableModel: "Enable {model}"
+fetchModels: Fetch models
+fetchingModels: Fetching…
+fetchModelsFailed: "Failed to fetch models: {reason}"
+customModel: Custom
+fetchedModel: Fetched
+customModelName: Model name
+customModelNamePlaceholder: Display name
+customModelId: Model ID
+providerModelsCount:
+  message: "Models · {enabled}/{count} enabled"
+  placeholders:
+    count: {type: int}
+    enabled: {type: int}
+piProviders: Pi's models
+piModelsFile: pi's models.json
+piModelsFileDetail: Kept in Scenra's configuration folder, where pi uses these providers in place of this computer's own models.json. pi's login and conversations stay as they are.
+piProviderId: Provider ID
+piProviderIdPlaceholder: e.g. ollama
+piApi: API
+piModel: Model
+piModelPlaceholder: e.g. qwen2.5-coder:7b
+addPiModel: Add model
 statsSection: Statistics
 statsSend: Send usage statistics
 statsDetail: Sends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.
@@ -96,13 +137,7 @@ releaseNotes: Release notes
 freeAndOpenSource: Free and open source
 accountsSection: Accounts
 usageLimits: Usage limits
-accountsEmpty: No usage limits have been read yet. They show here once an agent you are signed in to reports them.
-namingKeyUnsafe:
-  message: "Can't keep the API key in the system's secure store, so Scenra keeps it in its own settings: {error}"
-  description: The keychain or the platform's secure store could not save the API key, which the app's plain settings file keeps instead; error is the store's message.
-namingKeyUnreachable:
-  message: "Can't reach the system's secure store: {error}"
-  description: Reading or removing the API key in the keychain or the platform's secure store failed; error is the store's message.
+accountsEmpty: No usage limits have been read yet. They show here once an enabled provider you are signed in to reports them.
 namingTestTitle: Test the model
 namingTest: Test
 namingTesting: Testing…

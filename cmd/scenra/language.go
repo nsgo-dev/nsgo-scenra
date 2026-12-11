@@ -39,7 +39,7 @@ func languageSelect(cx *core.Scope) core.Node {
 		options = append(options, ui.Option[string]{Value: lang, Label: locales.In(lang).LanguageName()})
 	}
 	return ui.Select[string]{Options: options, Value: chosen.Get, OnChange: func(lang string) { chosen.Set(lang); setLanguage(cx, lang) },
-		Label: tr.LanguageSection(), TestID: "language", Style: core.Style{Width: core.Pt(180)}}
+		Label: tr.LanguageSection(), TestID: "language", Style: core.Style{Width: core.Pt(160), MaxWidth: core.Pct(100)}}
 }
 
 // languageNames are the catalog's languages named in themselves, for the

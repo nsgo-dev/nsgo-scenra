@@ -84,18 +84,27 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 	rememberAppearance(cx)
 	toasts := ui.NewToaster(cx)
 	settingsOpen, settingsPage := core.NewSignal(cx, false), core.NewSignal(cx, "")
+	prefs := newPrefsStore(cx, settingsPage)
 	stats := newUsage(cx)
 	var m *chatview.Model
 	var srv *scenraview.Server
 	if demoBuild {
 		m = demoAgents(cx)
+		prefs.model = m
 	} else {
-		m, srv = startAgents(cx, agents)
+		m, srv = startAgents(cx, agents, prefs)
 	}
-	namer := newNamer(cx, m)
+	namer := newNamer(cx, m, prefs)
 	var t *tabs
 	settings := func() { settingsOpen.Set(true) }
-	agentSettings := func() { settingsPage.Set("agents"); settingsOpen.Set(true) }
+	agentSettings := func() {
+		if list := prefs.get().agents(); len(list) > 0 {
+			settingsPage.Set(providerCategory(list[0].ID))
+		} else {
+			settingsPage.Set("general")
+		}
+		settingsOpen.Set(true)
+	}
 	kilnModels := models.New(cx.CacheDir())
 	// Each tab's editor works in its own folder, which its conversations
 	// name to the server.
@@ -227,7 +236,7 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 						return layer(func() bool { return t.shown.Get() == tb }, scenraview.Window{Editor: tb.e, NoHeader: true})
 					}),
 				}},
-				settingsDialog(cx, m, namer, settingsOpen, settingsPage),
+				settingsDialog(cx, m, prefs, namer, settingsOpen),
 				ui.Toasts{Toaster: toasts, Placement: ui.ToastBottomStart},
 			}}
 		})
