@@ -6,6 +6,7 @@ import (
 	"github.com/oneo-me/nsgo-scenra/flowfile"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -806,7 +807,7 @@ func TestTheBannerSaysWhyNoAgentCanRun(t *testing.T) {
 }
 
 func withErr(t agio.Tool, err string) agio.Tool { t.Err = err; return t }
-func withOff(t agio.Tool) agio.Tool              { t.Disabled = true; return t }
+func withOff(t agio.Tool) agio.Tool             { t.Disabled = true; return t }
 func withModelsOff(t agio.Tool) agio.Tool {
 	for _, m := range t.Catalog.Models {
 		t.DisabledModels = append(t.DisabledModels, m.ID)
@@ -850,4 +851,59 @@ func TestHostsFocusStopAndSearchTheAssistant(t *testing.T) {
 	app.WaitUntil(time.Second, func() bool { return e.a.state != nil && e.a.state.SearchOpen() })
 	app.Post(e.StopAssistant)
 	app.WaitUntil(5*time.Second, func() bool { return !core.Untracked(e.cx, e.Working) })
+}
+
+func TestTurnStatsAndGatewayModelGrouping(t *testing.T) {
+	tr := locales.In("en")
+	now := time.Now()
+	if got := turnStats(tr, &transcript.Turn{Status: transcript.Completed}, now); len(got) != 0 {
+		t.Fatalf("empty turnStats = %v", got)
+	}
+	done := &transcript.Turn{
+		Status:     transcript.Completed,
+		Input:      1200,
+		Output:     300,
+		Paced:      300,
+		Generating: 3 * time.Second,
+	}
+	if got, want := turnStats(tr, done, now), []string{"1.5k tokens", "100 tok/s"}; !slices.Equal(got, want) {
+		t.Fatalf("completed turnStats = %v, want %v", got, want)
+	}
+	running := &transcript.Turn{
+		Status: transcript.Running,
+		Input:  1000,
+		Stream: transcript.Stream{Bytes: 400, Since: now.Add(-2 * time.Second)},
+	}
+	if got, want := turnStats(tr, running, now), []string{"1.1k tokens", "50 tok/s"}; !slices.Equal(got, want) {
+		t.Fatalf("running turnStats = %v, want %v", got, want)
+	}
+	burst := &transcript.Turn{
+		Status:     transcript.Completed,
+		Input:      500,
+		Output:     10000,
+		Paced:      10000,
+		Generating: time.Second,
+	}
+	if got, want := turnStats(tr, burst, now), []string{"10.5k tokens"}; !slices.Equal(got, want) {
+		t.Fatalf("burst turnStats = %v, want %v (speed above MaxSpeed omitted)", got, want)
+	}
+
+	models := []agentio.Model{
+		{Tool: agentio.Claude, ID: "opus", Name: "Opus", Provider: "Anthropic"},
+		{Tool: agentio.Claude, ID: "a", Name: "everyapi/gpt-6.2-astra", Provider: "everyapi"},
+		{Tool: agentio.Claude, ID: "haiku", Name: "Haiku", Provider: "Anthropic"},
+		{Tool: agentio.Claude, ID: "b", Name: "everyapi/kimi-k3", Provider: "everyapi"},
+		{Tool: agentio.Codex, ID: "gpt", Name: "GPT"},
+	}
+	var grouped []string
+	for _, m := range byGroup(models) {
+		grouped = append(grouped, modelGroup(m)+" "+m.ID)
+	}
+	want := []string{"Claude Code opus", "Claude Code haiku", "Claude Code · everyapi a", "Claude Code · everyapi b", "Codex gpt"}
+	if !slices.Equal(grouped, want) {
+		t.Fatalf("byGroup = %v, want %v", grouped, want)
+	}
+	if reflect.ValueOf(modelIcon(agentio.Model{Tool: agentio.Claude, Provider: "everyapi"})).Pointer() != reflect.ValueOf(chatview.EveryAPIIcon()).Pointer() {
+		t.Fatal("EveryAPI gateway model did not use chatview.EveryAPIIcon")
+	}
 }

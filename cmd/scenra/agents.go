@@ -131,6 +131,7 @@ func startAgents(cx *core.Scope, opts host.Options, prefs *prefsStore) (*chatvie
 	m := chatview.Bind(cx, pathBackend{Host: h, kiln: kiln})
 	prefs.model = m
 	prefs.discover = h.Discover
+	prefs.followGatewayModels()
 	if piDir != "" {
 		prefs.piSync = func(_, after providerPrefs) {
 			if err := writePiDir(piDir, userPi, after.Pi); err != nil {

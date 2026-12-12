@@ -63,8 +63,9 @@ func errorText(err error) string {
 	return err.Error()
 }
 
-// provider is the naming model the settings chose, in the titles' language.
-func (n *namer) provider() naming.Provider {
+// provider is the naming model the settings chose, in the titles' language,
+// before reading a CLI's relay credentials from disk.
+func (n *namer) provider() (modelProvider, naming.Provider) {
 	s := n.prefs.get()
 	language := s.TitleLanguage
 	if language == "" {
@@ -76,10 +77,12 @@ func (n *namer) provider() naming.Provider {
 		language = "en"
 	}
 	p := naming.Provider{Effort: s.NamingEffort, TitleLanguage: language}
-	if pr, mo, ok := s.providerModel(s.NamingModel); ok {
+	var pr modelProvider
+	if found, mo, ok := s.providerModel(s.NamingModel); ok {
+		pr = found
 		p.BaseURL, p.APIKey, p.Model = pr.url(), strings.TrimSpace(pr.APIKey), strings.TrimSpace(mo.Model)
 	}
-	return p
+	return pr, p
 }
 
 // look starts naming the conversations whose first message was sent since
@@ -93,8 +96,8 @@ func (n *namer) look(s agio.State) {
 		case n.fresh[c.ID] && !n.prefs.legacyKeyLoaded.Get():
 			fresh[c.ID] = true
 		case n.fresh[c.ID]:
-			if p := n.provider(); p.Configured() {
-				go n.name(p, c.ID, c.Title, c.Turns[0].Prompt)
+			if pr, p := n.provider(); p.Configured() {
+				go n.name(pr, p, c.ID, c.Title, c.Turns[0].Prompt)
 			}
 		}
 	}
@@ -103,10 +106,12 @@ func (n *namer) look(s agio.State) {
 
 // name asks for a title, which replaces the one taken from the first
 // message unless the conversation was renamed since.
-func (n *namer) name(p naming.Provider, id, title, prompt string) {
+func (n *namer) name(pr modelProvider, p naming.Provider, id, title, prompt string) {
+	req := p
+	req.BaseURL, req.APIKey = pr.endpoint()
 	ctx, cancel := context.WithTimeout(context.Background(), namingTimeout)
 	defer cancel()
-	named, err := p.Suggest(ctx, prompt)
+	named, err := req.Suggest(ctx, prompt)
 	if err == nil {
 		b := n.m.Backend()
 		if c := b.State().Conversation(id); c != nil && c.Title == title {
@@ -114,7 +119,7 @@ func (n *namer) name(p naming.Provider, id, title, prompt string) {
 		}
 	}
 	n.cx.Post(func() {
-		if p != n.provider() {
+		if _, cur := n.provider(); p != cur {
 			return
 		}
 		n.failure.Set(errorText(err))
@@ -123,22 +128,24 @@ func (n *namer) name(p naming.Provider, id, title, prompt string) {
 
 // test asks the naming model for a title of a sample message, which the settings show, or why it failed.
 func (n *namer) test() {
-	p := n.provider()
+	pr, p := n.provider()
 	n.run++
 	run := n.run
 	n.testing.Set(true)
 	n.tested.Set("")
 	n.failure.Set("")
 	go func() {
+		req := p
+		req.BaseURL, req.APIKey = pr.endpoint()
 		ctx, cancel := context.WithTimeout(context.Background(), namingTimeout)
 		defer cancel()
-		named, err := p.Suggest(ctx, namingSample)
+		named, err := req.Suggest(ctx, namingSample)
 		n.cx.Post(func() {
 			if run != n.run {
 				return
 			}
 			n.testing.Set(false)
-			if p != n.provider() {
+			if _, cur := n.provider(); p != cur {
 				return
 			}
 			n.failure.Set(errorText(err))
@@ -231,7 +238,8 @@ func namingSettings(cx *core.Scope, n *namer) ui.SettingsCategory {
 	test := ui.Button{Text: tr.NamingTest(), Variant: ui.ButtonSecondary, TestID: "naming-test", OnPress: n.test,
 		Disabled: func() bool {
 			n.prefs.rev.Get()
-			return !n.prefs.legacyKeyLoaded.Get() || !n.provider().Configured()
+			_, p := n.provider()
+			return !n.prefs.legacyKeyLoaded.Get() || !p.Configured()
 		}, Busy: n.testing.Get, BusyLabel: tr.NamingTesting()}
 	outcome := core.View{Style: core.Style{Gap: 4, AlignItems: core.AlignEnd, MaxWidth: core.Pt(320)}, Children: []core.Node{
 		caption("naming-tested", colors.Up, func() string {

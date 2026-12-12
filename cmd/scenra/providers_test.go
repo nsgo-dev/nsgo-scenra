@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -212,6 +214,25 @@ func TestOnlyEnabledProvidersQuotasAreRead(t *testing.T) {
 	if !quotaEnabled(s.allProviders(), quota.EveryAPI) {
 		t.Fatal("EveryAPI quota not enabled after adding EveryAPI")
 	}
+	beforeKey := s.allProviders()
+	s.editProvider(ea, func(p *modelProvider) { p.APIKey = "sk-ea" })
+	if everyAPIKey(s.allProviders()) != "sk-ea" {
+		t.Fatal("EveryAPI key not resolved")
+	}
+	if changed := changedQuotas(beforeKey, s.allProviders()); !slices.Equal(changed, []quota.Provider{quota.EveryAPI}) {
+		t.Fatalf("changedQuotas on EveryAPI key edit = %v, want [everyapi]", changed)
+	}
+	var gotEnv []string
+	reader := quotaReader(func() []modelProvider { return s.allProviders() }, func(_ context.Context, env []string, _ quota.Provider) (quota.Usage, error) {
+		gotEnv = env
+		return quota.Usage{}, nil
+	})
+	if _, err := reader(context.Background(), nil, quota.EveryAPI); err != nil {
+		t.Fatalf("quotaReader(EveryAPI): %v", err)
+	}
+	if !slices.Contains(gotEnv, "EVERYAPI_API_KEY=sk-ea") {
+		t.Fatalf("quotaReader env = %v, want EVERYAPI_API_KEY=sk-ea", gotEnv)
+	}
 	before := s.allProviders()
 	s.removeAgent(id)
 	s.removeProvider(ea)
@@ -242,4 +263,143 @@ func TestBuiltinProviderConfigs(t *testing.T) {
 	if len(configs) != 1 || configs[0].Name != "Qwen 3" || configs[0].Provider != "Local" || configs[0].Model != "qwen3" {
 		t.Fatalf("builtinModelConfigs = %+v", configs)
 	}
+}
+
+type fakeGatewayDriver struct {
+	models []agent.Model
+}
+
+func (d fakeGatewayDriver) Tool() agent.Tool { return agent.Claude }
+func (d fakeGatewayDriver) Catalog(context.Context, string) (agent.Catalog, error) {
+	all := append([]agent.Model{{Tool: agent.Claude, ID: "opus", Name: "Opus", Provider: "Anthropic"}}, d.models...)
+	return agent.Catalog{Model: "opus", Models: all}, nil
+}
+func (d fakeGatewayDriver) Start(agent.StartOptions, func(agent.Event), func(error)) (agent.Session, agent.Info, error) {
+	return nil, agent.Info{}, context.Canceled
+}
+func (d fakeGatewayDriver) History(string, string) ([]agent.Event, error) { return nil, nil }
+
+func TestProviderSwitchTurnsAllItsModelsOnOrOff(t *testing.T) {
+	home := t.TempDir()
+	raw, _ := json.Marshal([]modelProvider{
+		{ID: "a1", Agent: agent.Claude},
+		{ID: "s1", Name: "Service", Models: []providerModel{{ID: "m1", Model: "one"}, {ID: "m2", Model: "two", Disabled: true}}},
+	})
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return root(cx, host.Options{Env: []string{}, Home: home, Tools: []agent.Tool{agent.Claude},
+			Drivers: map[agent.Tool]agent.Driver{agent.Claude: fake{}}})
+	}, nsgotest.Size(1280, 800), nsgotest.Storage(map[string]string{keyLanguage: "zh-Hans", keyProviders: string(raw)}))
+
+	modelsOn := func() []bool {
+		var on []bool
+		for _, p := range loadSavedProviders(t, app) {
+			if p.Agent == "" {
+				for _, mo := range p.Models {
+					on = append(on, !mo.Disabled)
+				}
+			}
+		}
+		return on
+	}
+	faded := func(id string) bool {
+		parts := app.Find("id:settings-nav-" + providerCategory(id)).Children
+		return len(parts) == 2 && parts[0].Style.Opacity < 1 && parts[1].Style.Opacity < 1
+	}
+
+	app.Press("id:open-settings")
+	app.Press("id:settings-nav-provider:s1")
+	app.WaitFor("id:provider-models", 5*time.Second)
+	app.Press("id:provider-models")
+	app.WaitUntil(5*time.Second, func() bool { return slices.Equal(modelsOn(), []bool{false, false}) })
+	app.WaitUntil(5*time.Second, func() bool { return faded("s1") })
+	app.Press("id:provider-models")
+	app.WaitUntil(5*time.Second, func() bool { return slices.Equal(modelsOn(), []bool{true, true}) })
+	app.WaitUntil(5*time.Second, func() bool { return !faded("s1") })
+
+	app.Press("id:settings-nav-provider:a1")
+	app.WaitFor("text:模型 · 1/1 已启用", 5*time.Second)
+	app.Press("id:provider-models")
+	app.WaitFor("text:模型 · 0/1 已启用", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return faded("a1") })
+	app.Press("id:provider-models")
+	app.WaitFor("text:模型 · 1/1 已启用", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return !faded("a1") })
+}
+
+func TestEditingModelsKeepsThePage(t *testing.T) {
+	var models []providerModel
+	for i := range 12 {
+		models = append(models, providerModel{ID: fmt.Sprint("m", i), Model: fmt.Sprint("model-", i), Fetched: true})
+	}
+	raw, _ := json.Marshal([]modelProvider{{ID: "s1", Name: "Service", Models: models}})
+	app := startApp(t, nsgotest.Storage(map[string]string{keyLanguage: "zh-Hans", keyProviders: string(raw)}))
+	offset := func() float32 {
+		for v := app.Find("id:remove-model-m5").Parent; v != nil; v = v.Parent {
+			if v.Kind == nsgotest.KindScroll {
+				return float32(v.Offset.Y)
+			}
+		}
+		t.Fatal("the models do not scroll")
+		return 0
+	}
+	app.Press("id:open-settings")
+	app.Press("id:settings-nav-provider:s1")
+	app.WaitFor("id:remove-model-m11", 5*time.Second)
+	app.ScrollIntoView("id:remove-model-m8")
+	before := offset()
+	if before <= 0 {
+		t.Fatalf("the page did not scroll: %v", before)
+	}
+	app.Press("id:remove-model-m10")
+	app.WaitUntil(5*time.Second, func() bool { return len(loadSavedProviders(t, app)[0].Models) == 11 })
+	app.WaitFor("text:模型 · 11/11 已启用", 5*time.Second)
+	app.Press("id:model-m5")
+	app.WaitFor("text:模型 · 10/11 已启用", 5*time.Second)
+	if got := offset(); got != before {
+		t.Fatalf("the page moved from %v to %v", before, got)
+	}
+	if app.Exists("id:remove-model-m10") {
+		t.Fatal("the removed model's row stays")
+	}
+}
+
+func TestGatewayModelsFollowTheEveryAPIProvider(t *testing.T) {
+	home := t.TempDir()
+	gateway := []agent.Model{
+		{Tool: agent.Claude, ID: "claude-everyapi-kimi-k3-1", Name: "everyapi/kimi-k3", Provider: everyapiKind},
+		{Tool: agent.Claude, ID: "claude-everyapi-glm-5.3-2", Name: "everyapi/glm-5.3", Provider: everyapiKind},
+	}
+	raw, _ := json.Marshal([]modelProvider{
+		{ID: "a1", Agent: agent.Claude},
+		{ID: "e1", Kind: everyapiKind, Name: "EveryAPI", Models: []providerModel{
+			{ID: "k", Model: "kimi-k3", Fetched: true},
+			{ID: "g", Model: "glm-5.3", Fetched: true},
+		}},
+	})
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return root(cx, host.Options{Env: []string{}, Home: home, Tools: []agent.Tool{agent.Claude},
+			Drivers: map[agent.Tool]agent.Driver{agent.Claude: fakeGatewayDriver{models: gateway}}})
+	}, nsgotest.Size(1280, 800), nsgotest.Storage(map[string]string{keyLanguage: "zh-Hans", keyProviders: string(raw)}))
+
+	disabled := func(id string) bool {
+		v, _ := app.Storage().GetItem(keyDisabledModels)
+		return slices.Contains(strings.Split(v, "\n"), agent.Key(agent.Claude, id))
+	}
+	app.Press("id:open-settings")
+	app.Press("id:settings-nav-provider:a1")
+	app.WaitFor("text:模型 · 3/3 已启用", 5*time.Second)
+
+	app.Press("id:settings-nav-provider:e1")
+	app.Press("id:remove-model-g")
+	app.WaitUntil(5*time.Second, func() bool {
+		return disabled("claude-everyapi-glm-5.3-2") && !disabled("claude-everyapi-kimi-k3-1")
+	})
+	app.Press("id:model-k")
+	app.WaitUntil(5*time.Second, func() bool {
+		return disabled("claude-everyapi-kimi-k3-1") && !disabled("opus")
+	})
+	app.Press("id:model-k")
+	app.WaitUntil(5*time.Second, func() bool {
+		return !disabled("claude-everyapi-kimi-k3-1")
+	})
 }

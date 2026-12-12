@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui/chat"
 	agio "github.com/oneo-me/nsgo-agio"
 	"github.com/oneo-me/nsgo-agio/agent"
+	"github.com/oneo-me/nsgo-agio/chatview"
 	"github.com/oneo-me/nsgo-agio/transcript"
 
 	"github.com/oneo-me/nsgo-scenra/scenraview/locales"
@@ -121,6 +122,15 @@ func chatTurn(cx *core.Scope, a *assistant, id string, state *chat.ConversationS
 					return row(8, ui.Icon(lucide.CircleAlert, 14, colors.Danger), wrapped(t.Err, 13, colors.Danger))
 				case t.Status == transcript.Cancelled && !t.Started.IsZero():
 					return ui.Text(tr.StoppedAfter(duration(tr, t.Ended.Sub(t.Started))), 13, ui.Regular, colors.Muted)
+				case t.Status == transcript.Completed || t.Status == transcript.Running:
+					var now time.Time
+					if t.Status == transcript.Running && !t.Stream.Since.IsZero() {
+						now = a.now()
+					}
+					// What the turn's model calls read and wrote, and how fast, live while it runs.
+					if stats := turnStats(tr, t, now); len(stats) > 0 {
+						return ui.Text(strings.Join(stats, " · "), 11.5, ui.Regular, colors.Muted)
+					}
 				}
 				return core.Group(nil)
 			})
@@ -662,7 +672,7 @@ func modelRows(cx *core.Scope, a *assistant, id, query, selected string, choose 
 	tool, _ := agent.ParseKey(c.Model)
 	var rows []core.Node
 	group, count := "", 0
-	for _, mo := range offered(s, c.Model) {
+	for _, mo := range byGroup(offered(s, c.Model)) {
 		if locked(c) && mo.Tool != tool {
 			continue // a conversation switches its agent only between runs
 		}
@@ -703,6 +713,19 @@ func modelRows(cx *core.Scope, a *assistant, id, query, selected string, choose 
 				OnPress: func() { close(); settings() }}}}
 	}
 	return core.View{Style: core.Style{Gap: 1}, Children: rows}
+}
+
+// byGroup puts each group's models together, the groups in the order they
+// first come, so a group is headed once.
+func byGroup(models []agent.Model) []agent.Model {
+	order := map[string]int{}
+	for _, mo := range models {
+		if _, ok := order[modelGroup(mo)]; !ok {
+			order[modelGroup(mo)] = len(order)
+		}
+	}
+	slices.SortStableFunc(models, func(x, y agent.Model) int { return order[modelGroup(x)] - order[modelGroup(y)] })
+	return models
 }
 
 // optionRow is a row styled as chat.Picker's, with the choice's content
@@ -993,13 +1016,46 @@ func tierLabel(tr locales.Messages, t agent.Tier) string {
 	return t.Name
 }
 
-// modelGroup heads a model's tool, with the provider for pi, which routes
-// to several, as in "pi · anthropic".
+// modelGroup heads a model's tool, with the provider for tools that route
+// to several, as in "pi · anthropic", and for Claude Code's models served
+// by a gateway, as in "Claude Code · everyapi".
 func modelGroup(m agent.Model) string {
-	if (m.Tool == agent.Pi || m.Tool == agent.Builtin) && m.Provider != "" {
+	routed := m.Tool == agent.Pi || m.Tool == agent.Builtin || m.Tool == agent.Claude && m.Provider != "Anthropic"
+	if routed && m.Provider != "" {
 		return m.Tool.Name() + " · " + m.Provider
 	}
 	return m.Tool.Name()
+}
+
+// turnStats are a turn's tokens, read and written, and how fast its model
+// writes: while a call streams, that call's pace from the estimate of what
+// it wrote; otherwise over the writing time of the calls that could be
+// timed, never over time spent waiting for a call. None while the agent
+// reports and streams none.
+func turnStats(tr locales.Messages, t *transcript.Turn, now time.Time) []string {
+	total := t.Input + t.Output + t.Stream.Tokens()
+	if total <= 0 {
+		return nil
+	}
+	stats := []string{tr.TurnTokens(formatTokens(total))}
+	var speed float64
+	switch {
+	case t.Status == transcript.Running && !t.Stream.Since.IsZero():
+		// Under half a second is too little text to tell a pace.
+		if took := now.Sub(t.Stream.Since); took >= time.Second/2 {
+			speed = float64(t.Stream.Tokens()) / took.Seconds()
+		}
+	case t.Generating > 0:
+		speed = float64(t.Paced) / t.Generating.Seconds()
+	}
+	if speed > 0 && speed <= transcript.MaxSpeed {
+		format := "%.0f"
+		if speed < 10 {
+			format = "%.1f"
+		}
+		stats = append(stats, tr.TurnSpeed(fmt.Sprintf(format, speed)))
+	}
+	return stats
 }
 
 func formatTokens(n int64) string {
@@ -1129,6 +1185,10 @@ func modelIcon(m agent.Model) func() *core.SVG {
 			return xaiIcon
 		}
 		return piIcon
+	}
+	// A model an agent reaches through EveryAPI wears its mark.
+	if m.Provider == "everyapi" {
+		return chatview.EveryAPIIcon()
 	}
 	return toolIcon(m.Tool)
 }
