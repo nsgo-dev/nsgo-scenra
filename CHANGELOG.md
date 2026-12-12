@@ -2,13 +2,15 @@
 
 Published release notes live on [GitHub Releases](https://github.com/nsgo-dev/nsgo-scenra/releases); upcoming changes wait in [`changelog.d/`](changelog.d/README.md).
 
-## [0.6.1] - 2026-12-11
+## [0.6.2] - 2026-12-12
+
+### Added
+
+- Show per-turn token counts and live generation speed in the assistant transcript. (#102 by @oneo-me)
+- Toggle all models of a provider at once in Settings and dim providers whose models are all off. (#102 by @oneo-me)
+- Sync Claude Code's EveryAPI gateway models with EveryAPI provider settings and reuse the `everyapi` CLI sign-in. (#102 by @oneo-me)
 
 ### Changed
 
-- Link Kiln once and give the assistant the full `kiln` command line and Kiln's own skill from the app itself, instead of shipping and looking for a separate `kiln` executable, and remove the 3D models settings page. (#95 by @oneo-me, #97 by @houko)
-
-### Fixed
-
-- Export images and render them for the assistant in the background, without a window flashing on screen or taking the focus, and stop cropping designs larger than the display. (#99 by @oneo-me)
-- Stop crashing when exporting an image on Linux. (#99 by @oneo-me)
+- Unify coding agents, the built-in agent, Pi's `models.json`, and OpenAI-compatible model services under Agio's Providers settings layout and show usage limits only for enabled providers. (#100 by @oneo-me)
+- Keep provider settings scrolled in place when editing models and update the bundled Kiln 3D engine and skill references. (#102 by @oneo-me)
