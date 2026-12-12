@@ -46,17 +46,15 @@ func settingsKey(cx *core.Scope, m *chatview.Model, prefs *prefsStore, n *namer)
 	var b strings.Builder
 	fmt.Fprint(&b, len(providers), n.failure.Get(), cx.Dark(), updatesKey(cx), ";")
 	for _, p := range providers {
-		fmt.Fprint(&b, p.ID, p.Agent, len(p.Models), enabledModels(p), prefs.fetching[p.ID], prefs.fetchFailed[p.ID], ";")
-		for _, mo := range p.Models {
-			fmt.Fprint(&b, mo.Fetched, ",")
-		}
+		// Not its models: their rows follow them in place.
+		fmt.Fprint(&b, p.ID, p.Agent, prefs.fetching[p.ID], prefs.fetchFailed[p.ID], ";")
 	}
 	for _, p := range s.Pi {
 		fmt.Fprint(&b, "pi", p.ID, len(p.Models), ";")
 	}
 	if m != nil {
 		for _, t := range m.State().Tools {
-			fmt.Fprint(&b, t.Tool, t.Path, len(t.DisabledModels), ";")
+			fmt.Fprint(&b, t.Tool, t.Path, ";")
 		}
 	}
 	return b.String()

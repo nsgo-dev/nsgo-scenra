@@ -6,6 +6,7 @@
 
 ```text
 Times and length s. Values are the scene's own transform fields (x, y, posZ, rotX..rotZ rad, scaleX..scaleZ) or 3D property paths (light.*, camera.*, material.*, morph.*). Types: s string, b bool, i integer, n number, [t] list, {name:t} mapping. ! required.
+A track's extrapolate continues past its last key only up to length: a cutscene clip that plays the animation longer without loop holds the value at length, so set length to the time the clip plays and let the keys cover one cycle.
 Animation: clips:[ClipKey], events:[Event], length:n, loop:b, name:s, sounds:[SoundKey], tracks:[Track], type!:animation, uid:s, version!:1
 ClipKey: clip:s, target:s, time:n
 ColorKey: color:s, interp:s, time:n

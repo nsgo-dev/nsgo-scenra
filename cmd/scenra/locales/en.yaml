@@ -88,12 +88,15 @@ providerName: Provider name
 providerNamePlaceholder: e.g. OpenAI or Local
 providerBaseUrl: Base URL
 providerApiKey: API key
+providerApiKeyEveryapi: From the everyapi CLI sign-in
 addProviderModel: Custom model
+providerModels: Models
 providerModelsEmpty: No models yet; fetch them
 providerModelPlaceholder: e.g. gpt-5-mini
 removeProviderModel: "Remove {model}"
 removeProvider: Remove
 enableModel: "Enable {model}"
+enableProviderModels: "Enable all models of {provider}"
 fetchModels: Fetch models
 fetchingModels: Fetching…
 fetchModelsFailed: "Failed to fetch models: {reason}"

@@ -6,6 +6,7 @@
 
 ```text
 Axes: +Y up, +Z toward the default camera. Lengths m, rot* and angles rad unless named *Deg. Types: s string, b bool, i integer, n number, [t] list, {name:t} mapping. ! required.
+Sky keys by kind: color color; gradient zenith horizon ground; hdr hdr; procedural top horizon ground; physical none. horizonCurve shapes procedural skies, sunDiskScale procedural and physical ones, rotation every kind but color.
 Scene: ambientColor:s, backgroundColor:s, camera:any, connections:[Connection], dataLayers:[DataLayer], environment:any, inherits:s, layerOverrides:{name:LayerOverride}, layers:[Layer], lightmaps:s, modulate:s, name:s, navMesh:s, overrides:{name:ObjectOverride}, parameterValues:{name:any}, parameters:[SceneParameter], partition:any, tilemaps:{name:Tilemap}, uid:s, version!:i, virtualHeight:n, virtualWidth:n
 Array: count!:i, offset:[n], pivot:[n], rotate:[n]
 AutoExposure: enabled:b, maxEV:n, minEV:n, scale:n, speed:n
