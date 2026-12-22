@@ -65,6 +65,8 @@ github.com/nsgo-dev/headless-kiln/apps/kiln v0.0.0-20261219080652-63ee1de1d435 h
 github.com/nsgo-dev/headless-kiln/apps/kiln v0.0.0-20261219080652-63ee1de1d435/go.mod h1:cqUvevl77IXSVL7uDpaCZXBTfKpdocgZHvAG8uq1/lE=
 github.com/nsgo-dev/nsgo v0.7.0 h1:FgBxBdPpr+Z5nFxN3E5vl4V5QCkBqwCcBAXb/o/Orb8=
 github.com/nsgo-dev/nsgo v0.7.0/go.mod h1:GQeiXjTPsaFQgaF7vIx87dJ0ZiMo9BqyQzcTAcYko0A=
+github.com/nsgo-dev/nsgo v0.7.1-nightly.20261218 h1:zdru+KO1PjpTQ5hlrL5Kxb93x2Z7W92QPgmPl1p9s+o=
+github.com/nsgo-dev/nsgo v0.7.1-nightly.20261218/go.mod h1:GQeiXjTPsaFQgaF7vIx87dJ0ZiMo9BqyQzcTAcYko0A=
 github.com/nsgo-dev/nsgo-agio v0.5.2-0.20261218154857-fcb5555f3306 h1:vlXTa+ilZuHOzglDSR65yPOtjIiM7N1YpOOaqgTnuA4=
 github.com/nsgo-dev/nsgo-agio v0.5.2-0.20261218154857-fcb5555f3306/go.mod h1:DoZZ0x9TC2PQi3iVVuefGuCLeodSfqJn3AADKitB+nY=
 github.com/nsgo-dev/nsgo-game v0.7.0 h1:cbyh/GOEbSQMupL2VjG3hNIZov0rquJ1258TG+HZ4Io=

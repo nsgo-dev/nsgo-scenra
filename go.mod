@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/nsgo-dev/headless-kiln/apps/kiln v0.0.0-20261219080652-63ee1de1d435
-	github.com/nsgo-dev/nsgo v0.7.0
+	github.com/nsgo-dev/nsgo v0.7.1-nightly.20261218
 	github.com/nsgo-dev/nsgo-agio v0.5.2-0.20261218154857-fcb5555f3306
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/text v0.45.0
