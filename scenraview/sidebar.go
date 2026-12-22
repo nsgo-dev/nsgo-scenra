@@ -313,8 +313,9 @@ func changeCounts(cx *core.Scope, of func() (change, bool)) core.Node {
 
 // workspacePane is the file shown: a design, or a flow chart; or a way to
 // open a folder, or what to do in the one open; or the folder's
-// components together, or its variables.
-func workspacePane(cx *core.Scope, e *Editor) core.Node {
+// components together, or its variables; noToolbar leaves the tools out of
+// each.
+func workspacePane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
 	message := func(icon func() *core.SVG, text string, actions ...core.Node) core.Node {
@@ -329,10 +330,10 @@ func workspacePane(cx *core.Scope, e *Editor) core.Node {
 	// The flow pane stays while documents change, as remounting a chart
 	// trips NSGo; the design covers it while one shows.
 	body := core.View{Style: ui.FillRest, Children: []core.Node{
-		flowPane(cx, e),
+		flowPane(cx, e, noToolbar),
 		core.Show{When: func() bool { k := e.cur().doc.Get().Kind; return k == flowfile.Design || k == flowfile.Component }, Then: func(cx *core.Scope) core.Node {
 			return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)},
-				Children: []core.Node{designPane(cx, e)}}
+				Children: []core.Node{designPane(cx, e, noToolbar)}}
 		}},
 		core.Show{When: func() bool { return e.cur().unread() }, Then: func(cx *core.Scope) core.Node {
 			return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)},
@@ -366,7 +367,7 @@ func workspacePane(cx *core.Scope, e *Editor) core.Node {
 				Else: func(*core.Scope) core.Node { return body }},
 			core.Show{When: func() bool { return e.page.Get() == pageComponents && e.folder.Get() != "" }, Then: func(cx *core.Scope) core.Node {
 				return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)},
-					Children: []core.Node{showcasePane(cx, e)}}
+					Children: []core.Node{showcasePane(cx, e, noToolbar)}}
 			}},
 			core.Show{When: func() bool { return e.page.Get() == pageVariables && e.folder.Get() != "" }, Then: func(cx *core.Scope) core.Node {
 				return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)},

@@ -105,7 +105,7 @@ func TestOptionsFilesAndSidebarAPIs(t *testing.T) {
 		cx.Storage().SetItem("testfs.folder", localDir)
 		e = New(cx, Options{Files: repo, Remember: "testfs"})
 		return core.View{Style: core.Style{FlexGrow: 1, Direction: core.Row}, Children: []core.Node{
-			Workspace{e},
+			Workspace{Editor: e},
 		}}
 	}, nsgotest.Size(1200, 800))
 
@@ -333,7 +333,7 @@ func TestOptionsFilesFolderBoundLimitsAssetInheritance(t *testing.T) {
 	var e *Editor
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		e = New(cx, Options{Files: repo, Folder: "design"})
-		return Workspace{e}
+		return Workspace{Editor: e}
 	})
 
 	app.WaitUntil(5*time.Second, func() bool {

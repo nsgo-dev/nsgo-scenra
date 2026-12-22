@@ -327,8 +327,9 @@ func sameLook(a, b lookOf) bool {
 // selects it, as secondary clicking or Alt-pressing does one with a tap,
 // and pressing around it clears the selection. What can be tapped glows a
 // moment as a design shows or is read again, and again from the toolbar,
-// and with it the tags of the elements with notes.
-func designPane(cx *core.Scope, e *Editor) core.Node {
+// and with it the tags of the elements with notes. noToolbar leaves the
+// tools out.
+func designPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
 	c := &camera.State{}
@@ -340,7 +341,7 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 	toolbar, content := core.NewSignal(cx, core.Points(0)), core.NewSignal(cx, core.Size{})
 	pc := &paneCamera{state: c, size: pane.GetUntracked, content: content.GetUntracked,
 		room: func() (core.Points, core.Points) { return toolbar.GetUntracked(), e.covered.GetUntracked() }}
-	pc.mount(cx, &e.designCanvas)
+	mount(cx, e, &e.designCanvas, pc)
 	cx.Effect(func() {
 		pane.Get()
 		content.Get()
@@ -564,10 +565,13 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 				return out
 			})}}
 	}
-	// hasTaps says an element of the designs has a tap, in any panel.
+	// hasTaps says an element of the designs has a tap, in any panel, or a
+	// note.
 	hasTaps := func() bool {
-		return len(allTaps(selection{parts: look.Get().parts, fills: play.fill}, e.cur().doc.Get())) > 0
+		f := e.cur().doc.Get()
+		return len(allTaps(selection{parts: look.Get().parts, fills: play.fill}, f)) > 0 || len(f.Notes()) > 0
 	}
+	mount(cx, e, &e.designTaps, &tapMarks{any: hasTaps, flash: flash})
 	// targetAt is the element of the designs at a point of them, the tap
 	// pressing there plays and the index of its design.
 	targetAt := func(at core.Point) (string, *flowfile.Tap, int, string) {
@@ -663,25 +667,28 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 		return core.View{TestID: "design", Style: style, PointerEvents: core.PointerEventsNone,
 			Children: append(append(append(screens, taps(s)), notePins(cx, s, sel, c.Zoom, glow)...), hover, selected)}
 	})
-	tool := func(icon func() *core.SVG, label string, press func(), testID string) core.Node {
-		return ui.IconButton{Icon: icon, Label: label, OnPress: press, TestID: testID}
+	var bar core.Node = core.Group{}
+	if !noToolbar {
+		tool := func(icon func() *core.SVG, label string, press func(), testID string) core.Node {
+			return ui.IconButton{Icon: icon, Label: label, OnPress: press, TestID: testID}
+		}
+		// A design a tap opened goes back to the one that opened it.
+		tools := []core.Node{core.Show{When: e.CanGoBack, Then: func(*core.Scope) core.Node {
+			return tool(lucide.ArrowLeft, tr.Back(), e.Back, "design-back")
+		}}}
+		tools = append(tools, zoomTools(cx, e, pc, "design-", nil)...)
+		tools = append(tools,
+			ui.IconButton{Icon: lucide.Frame, Label: tr.Wireframe(), Tooltip: keyed(cx, tr.Wireframe(), e.opts.Keys.Wireframe), Selected: e.Wireframe, OnPress: e.ToggleWireframe, TestID: "design-wireframe"},
+			designDevice3DTool(cx, e),
+			designLocaleTool(cx, e, "design"),
+			designThemeTool(cx, e, "design"),
+			designExportTool(cx, e),
+			core.Show{When: hasTaps, Then: func(*core.Scope) core.Node {
+				return tool(lucide.MousePointerClick, tr.ShowTaps(), flash, "design-show-taps")
+			}},
+		)
+		bar = canvasToolbar(cx, toolbar, tools...)
 	}
-	// A design a tap opened goes back to the one that opened it.
-	tools := []core.Node{core.Show{When: e.CanGoBack, Then: func(*core.Scope) core.Node {
-		return tool(lucide.ArrowLeft, tr.Back(), e.Back, "design-back")
-	}}}
-	tools = append(tools, zoomTools(cx, e, pc, "design-", nil)...)
-	tools = append(tools,
-		ui.IconButton{Icon: lucide.Frame, Label: tr.Wireframe(), Tooltip: keyed(cx, tr.Wireframe(), e.opts.Keys.Wireframe), Selected: e.Wireframe, OnPress: e.ToggleWireframe, TestID: "design-wireframe"},
-		designDevice3DTool(cx, e),
-		designLocaleTool(cx, e, "design"),
-		designThemeTool(cx, e, "design"),
-		designExportTool(cx, e),
-		core.Show{When: func() bool { return hasTaps() || len(e.cur().doc.Get().Notes()) > 0 }, Then: func(*core.Scope) core.Node {
-			return tool(lucide.MousePointerClick, tr.ShowTaps(), flash, "design-show-taps")
-		}},
-	)
-	bar := canvasToolbar(cx, toolbar, tools...)
 	// The camera hands the pointer on at points of the designs: a press
 	// plays a tap, unless Alt is held, or selects, a double press on a use
 	// opens its component's file, and empty space leaves a double press
@@ -740,7 +747,7 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 				Children: []core.Node{withMenu(canvas, elementMenu(e, hovered.GetUntracked, tappable.GetUntracked, sel.choose))},
 			},
 			core.Show{When: e.Device3D, Then: func(cx *core.Scope) core.Node {
-				return device3DPane(cx, e, look)
+				return device3DPane(cx, e, look, noToolbar)
 			}},
 		}}
 }

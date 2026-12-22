@@ -27,6 +27,8 @@ nsgo.Run(func(cx *core.Scope) core.Node {
 
 `scenraview` 不绑定具体产品：菜单、设置和窗口由你的应用自己管理，快捷键由应用绑定，右键菜单也由应用自己打开。它不带应用语言包，所以从不设置你的应用的语言。
 
+如果要自己绘制画布工具（例如放进标题栏），用 `Workspace{Editor: e, NoToolbar: true}` 隐藏自带的工具栏，再用编辑器的方法搭建，例如 `Zoom`、`ZoomIn` 和 `Fit`；读取它们的视图会跟随当前画布更新。
+
 ## 运行助手
 
 助手运行 [Agio](https://github.com/nsgo-dev/nsgo-agio) 后端的智能体。没有后端时，编辑器没有助手。

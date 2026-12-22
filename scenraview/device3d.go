@@ -298,12 +298,26 @@ func (e *Editor) SetDevice3D(on bool, screenIndex int) {
 	e.ShowDevice3D(screenIndex)
 }
 
-func (e *Editor) setDevice3DCameraPreset(cam flowfile.Camera) {
+// SetDevice3DCamera shows the 3D device from cam, such as
+// DefaultDeviceShellCamera to reset the view, and stops its spinning.
+func (e *Editor) SetDevice3DCamera(cam flowfile.Camera) {
 	e.cx.Batch(func() {
 		e.device3DSpin.Set(false)
 		e.device3DCamera.Set(cam)
 		e.device3DReset.Update(func(n int) int { return n + 1 })
 	})
+}
+
+// Device3DSpin says the 3D device turns on its own, which SetDevice3DSpin
+// starts and stops; it never starts without a GPU or while the user
+// reduces motion.
+func (e *Editor) Device3DSpin() bool { return e.device3DSpin.Get() }
+func (e *Editor) SetDevice3DSpin(on bool) {
+	e.device3DSpin.Set(on && core.Untracked(e.cx, e.canSpinDevice3D))
+}
+
+func (e *Editor) canSpinDevice3D() bool {
+	return e.cx.Env().SupportsGPU() && !e.cx.Env().ReduceMotion()
 }
 
 // ExportDevice3DPNG renders the active 3D device shell at its current orbit angle
@@ -411,13 +425,12 @@ func designDevice3DTool(cx *core.Scope, e *Editor) core.Node {
 			}
 		}
 		open := core.NewSignal(cx, false)
-		pics := e.assets.Get()
-		lang := e.shownLocale(cx)
+		names := e.DesignNames()
 		items := make([]core.Node, 0, len(f.Screens))
 		for i, sc := range f.Screens {
 			i := i
 			items = append(items, ui.MenuItem{
-				Text:     screenDisplayName(f, i, pics, lang),
+				Text:     names[i],
 				Icon:     deviceIconFor(sc.Device),
 				OnSelect: func() { e.ShowDevice3D(i) },
 				TestID:   "design-device-3d-screen-" + strconv.Itoa(i),
@@ -438,13 +451,13 @@ func designDevice3DTool(cx *core.Scope, e *Editor) core.Node {
 }
 
 // device3DPane presents one chosen canvas of the open design file inside an
-// interactive, rotatable 3D hardware shell with floating presentation controls.
-func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf]) core.Node {
+// interactive, rotatable 3D hardware shell with floating presentation controls
+// unless noToolbar.
+func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf], noToolbar bool) core.Node {
 	r := e.deviceShellRenderer()
 	if r == nil {
 		return core.Group{}
 	}
-	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
 
 	// Escape exits 3D presentation back to the 2D canvas.
@@ -543,6 +556,77 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf]) core.Node 
 		})
 	})
 
+	var toolbar core.Node = core.Group{}
+	if !noToolbar {
+		toolbar = device3DToolbar(cx, e)
+	}
+
+	viewport := r.ViewDeviceShell(cx, shellMemo.Get, DeviceShellLook{
+		Camera: e.device3DCamera.Get,
+		OnCamera: func(c flowfile.Camera) {
+			e.device3DCamera.Set(c)
+		},
+		Reset: e.device3DReset.Get,
+		Spin: func() float64 {
+			if e.device3DSpin.Get() {
+				return device3DSpinSpeed
+			}
+			return 0
+		},
+		OnShown: func(ok bool) {
+			shown.Set(ok)
+		},
+	})
+
+	stage := core.View{
+		TestID: "device3d-stage",
+		StyleFunc: func() core.Style {
+			in := e.insets.Get()
+			top := in.Top
+			if !noToolbar {
+				top = max(top, floatGap+40)
+			}
+			return core.Style{
+				Position: core.Absolute,
+				Left:     core.Pt(in.Left),
+				Right:    core.Pt(in.Right),
+				Top:      core.Pt(top),
+				Bottom:   core.Pt(e.covered.Get()),
+			}
+		},
+		Children: []core.Node{
+			viewport,
+			core.Show{When: func() bool { return !shown.Get() }, Then: func(*core.Scope) core.Node {
+				return core.View{
+					PointerEvents: core.PointerEventsNone,
+					Style: core.Style{
+						Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0),
+						AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+					},
+					Children: []core.Node{ui.Spinner{Size: 22, LineWidth: 2, Tint: colors.Muted}},
+				}
+			}},
+		},
+	}
+
+	return core.View{
+		TestID:  "device3d-pane",
+		NoFocus: true,
+		Style:   core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)},
+		Children: []core.Node{
+			backdrop(e, colors.Inset),
+			stage,
+			toolbar,
+		},
+	}
+}
+
+// device3DToolbar is the tools floating over the 3D device: leaving it, the
+// design it shows, its look, the angle it shows from and exporting it.
+func device3DToolbar(cx *core.Scope, e *Editor) core.Node {
+	tr := locales.For(cx)
+	colors := ui.ColorsOf(cx)
+
 	// Screen switcher for multi-screen files.
 	screenPicker := core.Dynamic(func(cx *core.Scope) core.Node {
 		f := e.cur().doc.Get()
@@ -550,13 +634,12 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf]) core.Node 
 			return core.Group{}
 		}
 		open := core.NewSignal(cx, false)
-		pics := e.assets.Get()
-		lang := e.shownLocale(cx)
+		names := e.DesignNames()
 		curIdx := e.device3DScreen.Get()
 		if curIdx < 0 || curIdx >= len(f.Screens) {
 			curIdx = 0
 		}
-		curName := screenDisplayName(f, curIdx, pics, lang)
+		curName := names[curIdx]
 		curIcon := deviceIconFor(f.Screens[curIdx].Device)
 
 		face := core.View{
@@ -582,7 +665,7 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf]) core.Node 
 		for i, sc := range f.Screens {
 			i := i
 			items = append(items, ui.MenuItem{
-				Text:     screenDisplayName(f, i, pics, lang),
+				Text:     names[i],
 				Icon:     deviceIconFor(sc.Device),
 				Checked:  func() bool { return e.device3DScreen.Get() == i },
 				OnSelect: func() { e.SelectDevice3DScreen(i) },
@@ -635,16 +718,15 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf]) core.Node 
 		Placement:    core.PlaceBottom,
 		Align:        core.AlignCenter,
 		Children: []core.Node{
-			ui.MenuItem{Text: tr.AngleHero(), OnSelect: func() { e.setDevice3DCameraPreset(DefaultDeviceShellCamera) }, TestID: "device3d-angle-hero"},
-			ui.MenuItem{Text: tr.AngleFront(), OnSelect: func() { e.setDevice3DCameraPreset(flowfile.Camera{Azimuth: 0, Elevation: 0}) }, TestID: "device3d-angle-front"},
-			ui.MenuItem{Text: tr.AngleLeft(), OnSelect: func() { e.setDevice3DCameraPreset(flowfile.Camera{Azimuth: -28, Elevation: 14}) }, TestID: "device3d-angle-left"},
-			ui.MenuItem{Text: tr.AngleBack(), OnSelect: func() { e.setDevice3DCameraPreset(flowfile.Camera{Azimuth: 180, Elevation: 10}) }, TestID: "device3d-angle-back"},
+			ui.MenuItem{Text: tr.AngleHero(), OnSelect: func() { e.SetDevice3DCamera(DefaultDeviceShellCamera) }, TestID: "device3d-angle-hero"},
+			ui.MenuItem{Text: tr.AngleFront(), OnSelect: func() { e.SetDevice3DCamera(flowfile.Camera{Azimuth: 0, Elevation: 0}) }, TestID: "device3d-angle-front"},
+			ui.MenuItem{Text: tr.AngleLeft(), OnSelect: func() { e.SetDevice3DCamera(flowfile.Camera{Azimuth: -28, Elevation: 14}) }, TestID: "device3d-angle-left"},
+			ui.MenuItem{Text: tr.AngleBack(), OnSelect: func() { e.SetDevice3DCamera(flowfile.Camera{Azimuth: 180, Elevation: 10}) }, TestID: "device3d-angle-back"},
 		},
 		TestID: "device3d-angle",
 	}
 
-	canSpin := func() bool { return cx.Env().SupportsGPU() && !cx.Env().ReduceMotion() }
-	toolbar := canvasToolbar(cx, nil,
+	return canvasToolbar(cx, nil,
 		ui.IconButton{Icon: lucide.ArrowLeft, Label: tr.Exit3DDevice(), Tooltip: keyed(cx, tr.Exit3DDevice(), "escape"), OnPress: e.ExitDevice3D, TestID: "device3d-exit"},
 		screenPicker,
 		styleMenu,
@@ -652,19 +734,15 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf]) core.Node 
 		ui.IconButton{
 			Icon:     lucide.RotateCw,
 			Label:    tr.Spin3D(),
-			Selected: e.device3DSpin.Get,
-			Disabled: func() bool { return !canSpin() },
-			OnPress: func() {
-				if canSpin() {
-					e.device3DSpin.Update(func(on bool) bool { return !on })
-				}
-			},
-			TestID: "device3d-spin",
+			Selected: e.Device3DSpin,
+			Disabled: func() bool { return !e.canSpinDevice3D() },
+			OnPress:  func() { e.SetDevice3DSpin(!e.device3DSpin.GetUntracked()) },
+			TestID:   "device3d-spin",
 		},
 		ui.IconButton{
 			Icon:    lucide.RotateCcw,
 			Label:   tr.ResetView3D(),
-			OnPress: func() { e.setDevice3DCameraPreset(DefaultDeviceShellCamera) },
+			OnPress: func() { e.SetDevice3DCamera(DefaultDeviceShellCamera) },
 			TestID:  "device3d-reset",
 		},
 		designLocaleTool(cx, e, "device3d"),
@@ -676,60 +754,4 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf]) core.Node 
 			TestID:  "device3d-export-png",
 		},
 	)
-
-	viewport := r.ViewDeviceShell(cx, shellMemo.Get, DeviceShellLook{
-		Camera: e.device3DCamera.Get,
-		OnCamera: func(c flowfile.Camera) {
-			e.device3DCamera.Set(c)
-		},
-		Reset: e.device3DReset.Get,
-		Spin: func() float64 {
-			if e.device3DSpin.Get() {
-				return device3DSpinSpeed
-			}
-			return 0
-		},
-		OnShown: func(ok bool) {
-			shown.Set(ok)
-		},
-	})
-
-	stage := core.View{
-		TestID: "device3d-stage",
-		StyleFunc: func() core.Style {
-			in := e.insets.Get()
-			top := max(in.Top, floatGap+40)
-			return core.Style{
-				Position: core.Absolute,
-				Left:     core.Pt(in.Left),
-				Right:    core.Pt(in.Right),
-				Top:      core.Pt(top),
-				Bottom:   core.Pt(e.covered.Get()),
-			}
-		},
-		Children: []core.Node{
-			viewport,
-			core.Show{When: func() bool { return !shown.Get() }, Then: func(*core.Scope) core.Node {
-				return core.View{
-					PointerEvents: core.PointerEventsNone,
-					Style: core.Style{
-						Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0),
-						AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
-					},
-					Children: []core.Node{ui.Spinner{Size: 22, LineWidth: 2, Tint: colors.Muted}},
-				}
-			}},
-		},
-	}
-
-	return core.View{
-		TestID:  "device3d-pane",
-		NoFocus: true,
-		Style:   core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)},
-		Children: []core.Node{
-			backdrop(e, colors.Inset),
-			stage,
-			toolbar,
-		},
-	}
 }

@@ -878,7 +878,7 @@ func TestAnotherAppShowsOneFile(t *testing.T) {
 		if err := e.OpenPath(filepath.Join(dir, "home.scenra")); err != nil {
 			t.Error(err)
 		}
-		return core.View{Style: ui.FillRest.Merge(core.Style{Direction: core.Row}), Children: []core.Node{Sidebar{e}, Workspace{e}}}
+		return core.View{Style: ui.FillRest.Merge(core.Style{Direction: core.Row}), Children: []core.Node{Sidebar{e}, Workspace{Editor: e}}}
 	}, nsgotest.Size(1000, 700))
 	app.Find("design >> text:Welcome")
 	app.WaitFor("id:files >> label:browse", time.Second)
@@ -1181,7 +1181,7 @@ func TestTheHostHearsSecondaryClicksOnElementsAndNodes(t *testing.T) {
 		if err := e.OpenPath(filepath.Join(dir, "home.scenra")); err != nil {
 			t.Error(err)
 		}
-		return core.View{Style: ui.FillRest.Merge(core.Style{Direction: core.Row}), Children: []core.Node{Sidebar{e}, Workspace{e}}}
+		return core.View{Style: ui.FillRest.Merge(core.Style{Direction: core.Row}), Children: []core.Node{Sidebar{e}, Workspace{Editor: e}}}
 	}, nsgotest.Size(1000, 700))
 	app.WaitFor("design >> text:Welcome", time.Second)
 	// center is the middle of the pane, where the fitted design or flow is.

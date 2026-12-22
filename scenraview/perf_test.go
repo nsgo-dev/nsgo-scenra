@@ -106,7 +106,7 @@ func TestReadFolderReusesScanCacheAndPreservesAssetIdentity(t *testing.T) {
 	var e *Editor
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		e = New(cx, Options{Folder: dir})
-		return Workspace{e}
+		return Workspace{Editor: e}
 	})
 	app.WaitUntil(5*time.Second, func() bool {
 		return e.assets.GetUntracked()["assets/hero.png"].present()

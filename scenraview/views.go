@@ -47,11 +47,18 @@ type Inspector struct{ Editor *Editor }
 func (i Inspector) Render(cx *core.Scope) core.Node { return inspector(cx, i.Editor, false) }
 
 // Workspace is the file the Sidebar opened: a design or a flow chart;
-// or, while none is, a way to open a folder or make a file.
-type Workspace struct{ Editor *Editor }
+// or, while none is, a way to open a folder or make a file. NoToolbar
+// leaves out the tools floating over its canvases, for an app drawing
+// them elsewhere, such as in its title bar, from the Editor's methods.
+type Workspace struct {
+	Editor    *Editor
+	NoToolbar bool
+}
 
 // Render implements core.Node.
-func (w Workspace) Render(cx *core.Scope) core.Node { return workspacePane(cx, w.Editor) }
+func (w Workspace) Render(cx *core.Scope) core.Node {
+	return workspacePane(cx, w.Editor, w.NoToolbar)
+}
 
 // Assistant is the conversation about the open folder, which draws in
 // it, over its composer. As the window's TitleBar, its header drags the
@@ -90,7 +97,7 @@ const (
 	composerBottom core.Points = 24
 )
 
-// The bounds of the canvases' zoom, which their tools stop at; camera.State does not expose its own (https://github.com/nsgo-dev/nsgo/issues/3595).
+// The bounds of the canvases' zoom, which their tools stop at.
 const (
 	minZoom = .1
 	maxZoom = 4
@@ -147,12 +154,12 @@ func zoomTools(cx *core.Scope, e *Editor, c *paneCamera, prefix string, enabled 
 	percent := func() string { return tr.ZoomPercent(strconv.Itoa(int(math.Round(c.state.Zoom() * 100)))) }
 	return []core.Node{
 		ui.IconButton{Icon: lucide.ZoomOut, Label: tr.ZoomOut(), Tooltip: keyed(cx, tr.ZoomOut(), keys.ZoomOut), OnPress: c.state.ZoomOut,
-			Disabled: off(func() bool { return c.state.Zoom() <= minZoom }), TestID: prefix + "zoom-out"},
+			Disabled: off(func() bool { return !c.state.CanZoomOut() }), TestID: prefix + "zoom-out"},
 		ui.Tooltip{TextFunc: keyed(cx, tr.ActualSize(), keys.ActualSize), Placement: core.PlaceBottom, Trigger: ui.Button{
 			TextFunc: percent, Label: tr.ActualSize(), Variant: ui.ButtonGhost, OnPress: c.actualSize, Disabled: off(nil), TestID: prefix + "zoom-level",
 			TextStyle: core.Style{FontVariant: core.FontTabularNums}, Style: core.Style{MinWidth: core.Pt(52)}}},
 		ui.IconButton{Icon: lucide.ZoomIn, Label: tr.ZoomIn(), Tooltip: keyed(cx, tr.ZoomIn(), keys.ZoomIn), OnPress: c.state.ZoomIn,
-			Disabled: off(func() bool { return c.state.Zoom() >= maxZoom }), TestID: prefix + "zoom-in"},
+			Disabled: off(func() bool { return !c.state.CanZoomIn() }), TestID: prefix + "zoom-in"},
 		ui.IconButton{Icon: lucide.Scan, Label: tr.Fit(), Tooltip: keyed(cx, tr.Fit(), keys.Fit), OnPress: c.fit, Disabled: off(nil), TestID: prefix + "fit"},
 	}
 }
@@ -190,9 +197,8 @@ func toolbarMenuFace(cx *core.Scope, icon func() *core.SVG, label string, select
 // project has no locale catalogs.
 func designLocaleTool(cx *core.Scope, e *Editor, prefix string) core.Node {
 	tr := locales.For(cx)
-	langs := core.NewMemoFunc(cx, func() []string { return e.assets.Get().languages() }, slices.Equal[[]string])
 	return core.Dynamic(func(cx *core.Scope) core.Node {
-		list := langs.Get()
+		list := e.DesignLocales()
 		if len(list) == 0 {
 			return core.Group{}
 		}
@@ -299,8 +305,7 @@ func designExportTool(cx *core.Scope, e *Editor) core.Node {
 				TestID:   "design-export-png",
 			}
 		}
-		hasSel := !e.empty() && e.cur().element.Get() != ""
-		if !hasSel {
+		if !e.ElementSelected() {
 			return ui.IconButton{
 				Icon:    lucide.ImageDown,
 				Label:   tr.ExportPNG(),
@@ -378,7 +383,7 @@ func (w Window) Render(cx *core.Scope) core.Node {
 	leave := func(core.MouseButtonEvent) { e.a.collapse() }
 	leaveFocus := func() { e.a.collapse() }
 	return core.View{Style: ui.FillRest, StyleFunc: ui.Filled(colors.Inset), Children: []core.Node{
-		core.View{TestID: "workspace", Style: fill, OnMouseDown: leave, OnFocusIn: leaveFocus, Children: []core.Node{Workspace{e}}},
+		core.View{TestID: "workspace", Style: fill, OnMouseDown: leave, OnFocusIn: leaveFocus, Children: []core.Node{Workspace{Editor: e}}},
 		core.View{Style: fill.Merge(through), Children: []core.Node{
 			core.Show{When: func() bool { return !w.NoHeader }, Then: func(*core.Scope) core.Node {
 				return core.View{OnLayout: func(b core.Bounds) { header.Set(b.Size.Height) }, OnMouseDown: leave, OnFocusIn: leaveFocus,

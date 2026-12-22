@@ -27,6 +27,8 @@ nsgo.Run(func(cx *core.Scope) core.Node {
 
 `scenraview` is product-neutral: your app keeps its own menus, settings and window, binds the editor's keys and opens its own menus on right clicks. It ships no app catalog, so it never sets your app's languages.
 
+To draw the canvas's tools yourself, such as in your title bar, show `Workspace{Editor: e, NoToolbar: true}` and build them from the editor's methods, such as `Zoom`, `ZoomIn` and `Fit`; a view reading them follows the canvas shown.
+
 ## Run the assistant
 
 The assistant runs the agents of an [Agio](https://github.com/nsgo-dev/nsgo-agio) backend. Without one, the editor has no assistant.

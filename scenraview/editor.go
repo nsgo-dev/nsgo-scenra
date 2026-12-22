@@ -190,6 +190,11 @@ type Editor struct {
 	// flowCanvas, designCanvas and showcaseCanvas are the cameras of the
 	// panes mounted, which zooming moves on the one on top.
 	flowCanvas, designCanvas, showcaseCanvas *paneCamera
+	// designTaps shows the taps and notes of the design pane mounted, and
+	// panes counts the panes mounting and leaving, for the readers of these
+	// to follow.
+	designTaps *tapMarks
+	panes      *core.Signal[int]
 	// trail is the designs whose taps opened the designs shown since,
 	// which closing one returns through, and focus the design of the file
 	// shown a tap opened, which the canvas moves to.
@@ -273,7 +278,7 @@ func New(cx *core.Scope, opts Options) *Editor {
 		parts: core.NewSignalFunc(cx, components(nil), sameComponents), designs: core.NewSignalFunc(cx, designs(nil), sameDesigns), assets: core.NewSignalFunc(cx, assets(nil), sameAssets),
 		changes: core.NewSignalFunc(cx, changes(nil), sameChanges),
 		active:  core.NewSignal[*document](cx, nil),
-		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), covered: core.NewSignal(cx, core.Points(0)), trailed: core.NewSignal(cx, 0), sidebarWidth: core.NewSignal(cx, core.Points(sidebarWidth)), inspectorWidth: core.NewSignal(cx, core.Points(inspectorWidth)), layersHeight: core.NewSignal(cx, core.Points(layersHeight)), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), designLocale: core.NewSignal(cx, ""), designTheme: core.NewSignal(cx, core.AppearanceSystem),
+		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), covered: core.NewSignal(cx, core.Points(0)), trailed: core.NewSignal(cx, 0), panes: core.NewSignal(cx, 0), sidebarWidth: core.NewSignal(cx, core.Points(sidebarWidth)), inspectorWidth: core.NewSignal(cx, core.Points(inspectorWidth)), layersHeight: core.NewSignal(cx, core.Points(layersHeight)), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), designLocale: core.NewSignal(cx, ""), designTheme: core.NewSignal(cx, core.AppearanceSystem),
 		device3D: core.NewSignal(cx, false), device3DScreen: core.NewSignal(cx, 0), device3DFinish: core.NewSignal(cx, ShellFinishSilver), device3DKind: core.NewSignal(cx, ""), device3DDesktop: core.NewSignal(cx, DeviceShellLaptop), device3DCamera: core.NewSignal(cx, DefaultDeviceShellCamera), device3DSpin: core.NewSignal(cx, false), device3DReset: core.NewSignal(cx, 0), device3DLatest: core.NewSignal(cx, DeviceShell{}), selectedScreen: -1,
 		rescan: make(chan struct{}, 1),
 		focus:  core.NewSignal(cx, focusing{}), page: core.NewSignal(cx, ""), probe: core.NewSignal[*probe](cx, nil), scanned: core.NewSignal(cx, false)}
@@ -1250,6 +1255,62 @@ func (e *Editor) ZoomOut()    { e.canvas().state.ZoomOut() }
 func (e *Editor) Fit()        { e.canvas().fit() }
 func (e *Editor) ActualSize() { e.canvas().actualSize() }
 
+// Zoom is the scale the canvas shown draws at, 1 for its actual size, and
+// 0 while there is nothing to zoom: no canvas shows, as on the variables,
+// or a flow chart without nodes. CanZoomIn and CanZoomOut say it is within
+// the bounds ZoomIn and ZoomOut stop at.
+func (e *Editor) Zoom() float64 {
+	if c := e.zoomed(); c != nil {
+		return c.Zoom()
+	}
+	return 0
+}
+func (e *Editor) CanZoomIn() bool  { c := e.zoomed(); return c != nil && c.CanZoomIn() }
+func (e *Editor) CanZoomOut() bool { c := e.zoomed(); return c != nil && c.CanZoomOut() }
+
+// zoomed is the camera of the canvas shown, nil while there is nothing to
+// zoom, which a caller reading it follows.
+func (e *Editor) zoomed() *camera.State {
+	e.panes.Get()
+	var c *paneCamera
+	switch page := e.page.Get(); {
+	case page == pageComponents:
+		c = e.showcaseCanvas
+	case page != "" || e.Device3D():
+	case !e.FlowOpen():
+		c = e.designCanvas
+	case hasFlowNodes(e.File()):
+		c = e.flowCanvas
+	}
+	if c == nil {
+		return nil
+	}
+	return c.state
+}
+
+// tapMarks are the taps and notes of a design pane: whether there are any,
+// and marking them for a moment.
+type tapMarks struct {
+	any   func() bool
+	flash func()
+}
+
+// HasTaps says the design shown has elements with a tap or a note, which
+// ShowTaps marks for a moment.
+func (e *Editor) HasTaps() bool {
+	e.panes.Get()
+	return e.designTaps != nil && e.page.Get() == "" && !e.Device3D() && e.designTaps.any()
+}
+func (e *Editor) ShowTaps() {
+	if core.Untracked(e.cx, e.HasTaps) {
+		e.designTaps.flash()
+	}
+}
+
+// ElementSelected says an element of the design shown is selected, which
+// ExportSelectedPNG exports alone.
+func (e *Editor) ElementSelected() bool { return e.cur().element.Get() != "" }
+
 // canvas is the camera of the canvas shown, as the components cover the
 // document and a design covers the flow pane.
 func (e *Editor) canvas() *paneCamera {
@@ -1344,12 +1405,17 @@ func (c *paneCamera) refit() {
 	}
 }
 
-// mount keeps c in *at while the pane of cx shows.
-func (c *paneCamera) mount(cx *core.Scope, at **paneCamera) {
-	*at = c
+// mount keeps v, a part of the pane of cx, in *at of e while the pane
+// shows. The readers hear of it once the pane is mounted, as its camera
+// tells of its moves only from then on.
+func mount[T any](cx *core.Scope, e *Editor, at **T, v *T) {
+	*at = v
+	count := func() { e.panes.Update(func(n int) int { return n + 1 }) }
+	cx.Post(count)
 	cx.Cleanup(func() {
-		if *at == c {
+		if *at == v {
 			*at = nil
+			count()
 		}
 	})
 }
@@ -1380,9 +1446,23 @@ func (e *Editor) ToggleWireframe()     { e.SetWireframe(!e.wireframe.GetUntracke
 func (e *Editor) SetWireframe(on bool) { e.wireframe.Set(on) }
 
 // DesignLocale is the language designs show in, "" to follow the app,
-// which SetDesignLocale changes.
+// which SetDesignLocale changes, and DesignLocales are those the project
+// has a catalog for, none without catalogs: designs follow the app while
+// DesignLocale is not among them.
 func (e *Editor) DesignLocale() string        { return e.designLocale.Get() }
 func (e *Editor) SetDesignLocale(lang string) { e.designLocale.Set(lang) }
+func (e *Editor) DesignLocales() []string     { return slices.Clone(e.langs.Get()) }
+
+// DesignNames are the names of the designs of the file shown, in order and
+// in the language they show in, such as to choose one for ShowDevice3D.
+func (e *Editor) DesignNames() []string {
+	f, pics, lang := e.File(), e.assets.Get(), e.shownLocale(e.cx)
+	var out []string
+	for i := range f.Screens {
+		out = append(out, screenDisplayName(f, i, pics, lang))
+	}
+	return out
+}
 
 // DesignTheme is the appearance designs show in, core.AppearanceSystem
 // to follow the app, which SetDesignTheme changes.

@@ -411,8 +411,9 @@ func showcaseBoard(cx *core.Scope, files func() []entry, parts func() components
 }
 
 // showcasePane is every component of the open folder on one canvas, as
-// showcaseBoard draws them, with the pane's tools over them.
-func showcasePane(cx *core.Scope, e *Editor) core.Node {
+// showcaseBoard draws them, with the pane's tools over them unless
+// noToolbar.
+func showcasePane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
 	c := &camera.State{}
@@ -420,7 +421,7 @@ func showcasePane(cx *core.Scope, e *Editor) core.Node {
 	toolbar, content := core.NewSignal(cx, core.Points(0)), core.NewSignal(cx, core.Size{})
 	pc := &paneCamera{state: c, size: pane.GetUntracked, content: content.GetUntracked,
 		room: func() (core.Points, core.Points) { return toolbar.GetUntracked(), e.covered.GetUntracked() }}
-	pc.mount(cx, &e.showcaseCanvas)
+	mount(cx, e, &e.showcaseCanvas, pc)
 	cx.Effect(func() {
 		pane.Get()
 		content.Get()
@@ -435,10 +436,13 @@ func showcasePane(cx *core.Scope, e *Editor) core.Node {
 			StyleFunc: ui.Colored(colors.Muted)}}}
 	picture := showcaseBoard(cx, e.files.Get, e.parts.Get, e.assets.Get, e.OutlinesHidden, c.Zoom,
 		func() string { return e.shownLocale(cx) }, e.DesignTheme, e.opts.Models, true, empty, "showcase")
-	bar := canvasToolbar(cx, toolbar, append(zoomTools(cx, e, pc, "showcase-", nil),
-		designLocaleTool(cx, e, "showcase"),
-		designThemeTool(cx, e, "showcase"),
-	)...)
+	var bar core.Node = core.Group{}
+	if !noToolbar {
+		bar = canvasToolbar(cx, toolbar, append(zoomTools(cx, e, pc, "showcase-", nil),
+			designLocaleTool(cx, e, "showcase"),
+			designThemeTool(cx, e, "showcase"),
+		)...)
+	}
 	sized := core.View{OnLayout: func(b core.Bounds) { content.Set(b.Size) }, Children: []core.Node{picture}}
 	canvas := camera.View{TestID: "showcase-camera", State: c, Content: sized, FitMargin: designFitMargin, MinZoom: minZoom, MaxZoom: maxZoom, Style: overflowing,
 		Children: []core.Node{bar}}

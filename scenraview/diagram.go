@@ -1,7 +1,6 @@
 package scenraview
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 
@@ -240,13 +239,12 @@ func flowBoard(cx *core.Scope, doc func() flowfile.File, pics func() assets, cha
 // camera under its name when there are several, with the pane's tools
 // over them. The camera hands the pointer to the diagram under it. The
 // diagrams at each index follow the files shown instead of remounting
-// per file, as remounting a chart is costly.
-func flowPane(cx *core.Scope, e *Editor) core.Node {
+// per file, as remounting a chart is costly. noToolbar leaves the tools
+// out.
+func flowPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
-	full := func() bool {
-		return slices.ContainsFunc(e.cur().doc.Get().Flows, func(d flowfile.Flow) bool { return len(d.Nodes) > 0 })
-	}
+	full := func() bool { return hasFlowNodes(e.cur().doc.Get()) }
 	tool := func(icon func() *core.SVG, label string, enabled func() bool, press func(), testID string) core.Node {
 		b := ui.IconButton{Icon: icon, Label: label, OnPress: press, TestID: testID}
 		if enabled != nil {
@@ -256,10 +254,13 @@ func flowPane(cx *core.Scope, e *Editor) core.Node {
 	}
 	pane := core.NewSignal(cx, core.Size{})
 	pc := &paneCamera{state: e.camera, size: pane.GetUntracked}
-	pc.mount(cx, &e.flowCanvas)
-	tools := []core.Node{tool(lucide.ArrowRightLeft, tr.LeftToRight(), full, e.ToggleDirection, "direction")}
-	tools = append(tools, zoomTools(cx, e, pc, "", full)...)
-	toolbar := canvasToolbar(cx, nil, append(tools, tool(lucide.ImageDown, tr.ExportPNG(), full, e.ExportPNG, "flow-export-png"))...)
+	mount(cx, e, &e.flowCanvas, pc)
+	var toolbar core.Node = core.Group{}
+	if !noToolbar {
+		tools := []core.Node{tool(lucide.ArrowRightLeft, tr.LeftToRight(), full, e.ToggleDirection, "direction")}
+		tools = append(tools, zoomTools(cx, e, pc, "", full)...)
+		toolbar = canvasToolbar(cx, nil, append(tools, tool(lucide.ImageDown, tr.ExportPNG(), full, e.ExportPNG, "flow-export-png"))...)
+	}
 	doc := func() flowfile.File { return e.cur().doc.Get() }
 	count := core.NewMemo(cx, func() int { return len(doc().Flows) })
 	selectedIn := func(i int) func() string {
