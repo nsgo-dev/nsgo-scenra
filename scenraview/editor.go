@@ -82,7 +82,7 @@ type Options struct {
 
 // Keys are keys a host binds to the editor's methods of the same names, as the platform's key strings, such as "mod+=", "" for none.
 type Keys struct {
-	ZoomIn, ZoomOut, Fit, ActualSize, Wireframe string
+	ZoomIn, ZoomOut, Fit, ActualSize, Wireframe, Device3D string
 }
 
 // ElementMenuEvent is a secondary click on the element at Path of the
@@ -222,7 +222,21 @@ type Editor struct {
 	designLocale *core.Signal[string]
 	// designTheme overrides the appearance designs show in; AppearanceSystem follows the app.
 	designTheme *core.Signal[core.Appearance]
-	a           *assistant
+	// device3D presents one screen of the open design file inside an interactive
+	// 3D device shell. device3DFinish and device3DDesktop persist under Remember.
+	device3D        *core.Signal[bool]
+	device3DScreen  *core.Signal[int]
+	device3DFinish  *core.Signal[string]
+	device3DKind    *core.Signal[string]
+	device3DDesktop *core.Signal[string]
+	device3DCamera  *core.Signal[flowfile.Camera]
+	device3DSpin    *core.Signal[bool]
+	device3DReset   *core.Signal[int]
+	device3DLatest  *core.Signal[DeviceShell]
+	// selectedScreen remembers a screen layer selected in the inspector tree,
+	// -1 when none, so toggling 3D mode picks that screen.
+	selectedScreen int
+	a              *assistant
 	// probe is what the unseen layer of the Workspace lays out, probes
 	// those waiting for it, and probing counts the layers mounted.
 	probe   *core.Signal[*probe]
@@ -259,8 +273,10 @@ func New(cx *core.Scope, opts Options) *Editor {
 		parts: core.NewSignalFunc(cx, components(nil), sameComponents), designs: core.NewSignalFunc(cx, designs(nil), sameDesigns), assets: core.NewSignalFunc(cx, assets(nil), sameAssets),
 		changes: core.NewSignalFunc(cx, changes(nil), sameChanges),
 		active:  core.NewSignal[*document](cx, nil),
-		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), covered: core.NewSignal(cx, core.Points(0)), trailed: core.NewSignal(cx, 0), sidebarWidth: core.NewSignal(cx, core.Points(sidebarWidth)), inspectorWidth: core.NewSignal(cx, core.Points(inspectorWidth)), layersHeight: core.NewSignal(cx, core.Points(layersHeight)), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), designLocale: core.NewSignal(cx, ""), designTheme: core.NewSignal(cx, core.AppearanceSystem), rescan: make(chan struct{}, 1),
-		focus: core.NewSignal(cx, focusing{}), page: core.NewSignal(cx, ""), probe: core.NewSignal[*probe](cx, nil), scanned: core.NewSignal(cx, false)}
+		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), covered: core.NewSignal(cx, core.Points(0)), trailed: core.NewSignal(cx, 0), sidebarWidth: core.NewSignal(cx, core.Points(sidebarWidth)), inspectorWidth: core.NewSignal(cx, core.Points(inspectorWidth)), layersHeight: core.NewSignal(cx, core.Points(layersHeight)), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), designLocale: core.NewSignal(cx, ""), designTheme: core.NewSignal(cx, core.AppearanceSystem),
+		device3D: core.NewSignal(cx, false), device3DScreen: core.NewSignal(cx, 0), device3DFinish: core.NewSignal(cx, ShellFinishSilver), device3DKind: core.NewSignal(cx, ""), device3DDesktop: core.NewSignal(cx, DeviceShellLaptop), device3DCamera: core.NewSignal(cx, DefaultDeviceShellCamera), device3DSpin: core.NewSignal(cx, false), device3DReset: core.NewSignal(cx, 0), device3DLatest: core.NewSignal(cx, DeviceShell{}), selectedScreen: -1,
+		rescan: make(chan struct{}, 1),
+		focus:  core.NewSignal(cx, focusing{}), page: core.NewSignal(cx, ""), probe: core.NewSignal[*probe](cx, nil), scanned: core.NewSignal(cx, false)}
 	e.langs = core.NewMemoFunc(cx, func() []string { return e.assets.Get().languages() }, slices.Equal[[]string])
 	e.blank = e.newDocument(flowfile.File{}, "")
 	if opts.Server != nil {
@@ -272,6 +288,18 @@ func New(cx *core.Scope, opts Options) *Editor {
 	cx.Effect(func() {
 		e.cur()
 		cx.Post(e.camera.Fit)
+		core.Untracked(cx, func() bool {
+			e.selectedScreen = -1
+			if e.device3D.GetUntracked() {
+				e.ExitDevice3D()
+			}
+			return true
+		})
+	})
+	cx.Effect(func() {
+		if e.page.Get() != "" && e.device3D.GetUntracked() {
+			e.ExitDevice3D()
+		}
 	})
 	if opts.Remember != "" {
 		if opts.Folder == "" && opts.Files == nil {
@@ -293,6 +321,8 @@ func New(cx *core.Scope, opts Options) *Editor {
 			}
 			return core.AppearanceSystem
 		})
+		rememberText(cx, opts.Remember+".device3DFinish", e.device3DFinish, func(f string) string { return f }, normalizeShellFinish)
+		rememberText(cx, opts.Remember+".device3DDesktop", e.device3DDesktop, func(k string) string { return k }, normalizeDesktopShellKind)
 		e.restoreSize(opts.Remember+".sidebarWidth", e.sidebarWidth, sidebarMinWidth, sidebarMaxWidth)
 		e.restoreSize(opts.Remember+".inspectorWidth", e.inspectorWidth, inspectorMinWidth, inspectorMaxWidth)
 		e.restoreSize(opts.Remember+".layersHeight", e.layersHeight, layersMinHeight, layersMaxHeight)

@@ -20,6 +20,27 @@ leftToRight: 从左到右
 hidePanels: 隐藏两侧面板
 hideOutlines: 隐藏组件虚线边框
 wireframe: 线框模式
+device3D: 3D 设备外壳
+showIn3DDevice: 在 3D 设备中展示
+exit3DDevice: 返回画布
+deviceFinish: 机身配色
+finishSilver: 银色
+finishBlack: 深空黑
+finishGold: 星光金
+finishBlue: 深海蓝
+deviceShellKind: 设备形态
+shellPhone: 手机
+shellTablet: 平板
+shellLaptop: 笔记本
+shellMonitor: 显示器
+cameraPreset: 视角预设
+angleHero: 展示视角
+angleFront: 正面
+angleLeft: 左侧视角
+angleBack: 背面
+spin3D: 自动旋转
+resetView3D: 重置视角
+selectCanvas3D: 选择画布
 designLanguage: 设计稿语言
 designTheme: 设计稿主题
 followApp: 跟随应用

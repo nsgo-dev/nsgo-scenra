@@ -182,8 +182,9 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 			}
 			d := e.shown()
 			f := d.doc.GetUntracked()
-			if _, ok := parseScreenLayer(key); ok {
+			if idx, ok := parseScreenLayer(key); ok {
 				containerSel.Set(key)
+				e.selectedScreen = idx
 				if d.element.GetUntracked() != "" {
 					d.element.Set("")
 				}
@@ -191,12 +192,14 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 			}
 			if _, ok := parseFlowLayer(key); ok {
 				containerSel.Set(key)
+				e.selectedScreen = -1
 				if d.selected.GetUntracked() != "" {
 					d.selected.Set("")
 				}
 				return true
 			}
 			containerSel.Set("")
+			e.selectedScreen = -1
 			if f.Kind == flowfile.Chart {
 				if d.selected.GetUntracked() != key {
 					d.selected.Set(key)
@@ -448,16 +451,44 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 					},
 				},
 			}
-			return ui.ContextMenu{
-				Trigger: row,
-				Children: []core.Node{
-					ui.MenuItem{
-						Text:     tr.ExportPNG(),
-						Icon:     lucide.ImageDown,
-						OnSelect: func() { e.ExportLayerPNG(key()) },
-						TestID:   "layer-export-png",
-					},
+			menuItems := []core.Node{
+				core.Show{When: func() bool {
+					if !e.CanShowDevice3D() {
+						return false
+					}
+					k := key()
+					if _, ok := parseScreenLayer(k); ok {
+						return true
+					}
+					_, _, ok := splitKey(k)
+					return ok
+				}, Then: func(*core.Scope) core.Node {
+					return ui.MenuItem{
+						Text: tr.ShowIn3DDevice(),
+						Icon: lucide.Rotate3d,
+						OnSelect: func() {
+							k := key()
+							if i, ok := parseScreenLayer(k); ok {
+								e.ShowDevice3D(i)
+								return
+							}
+							if s, _, ok := splitKey(k); ok {
+								e.ShowDevice3D(s)
+							}
+						},
+						TestID: "layer-device-3d",
+					}
+				}},
+				ui.MenuItem{
+					Text:     tr.ExportPNG(),
+					Icon:     lucide.ImageDown,
+					OnSelect: func() { e.ExportLayerPNG(key()) },
+					TestID:   "layer-export-png",
 				},
+			}
+			return ui.ContextMenu{
+				Trigger:  row,
+				Children: menuItems,
 			}
 		},
 	}

@@ -181,6 +181,27 @@ const (
 	textHidePanels
 	textHideOutlines
 	textWireframe
+	textDevice3D
+	textShowIn3DDevice
+	textExit3DDevice
+	textDeviceFinish
+	textFinishSilver
+	textFinishBlack
+	textFinishGold
+	textFinishBlue
+	textDeviceShellKind
+	textShellPhone
+	textShellTablet
+	textShellLaptop
+	textShellMonitor
+	textCameraPreset
+	textAngleHero
+	textAngleFront
+	textAngleLeft
+	textAngleBack
+	textSpin3D
+	textResetView3D
+	textSelectCanvas3D
 	textDesignLanguage
 	textDesignTheme
 	textFollowApp
@@ -356,6 +377,27 @@ var keyOfText = [numTexts]string{
 	"hidePanels",
 	"hideOutlines",
 	"wireframe",
+	"device3D",
+	"showIn3DDevice",
+	"exit3DDevice",
+	"deviceFinish",
+	"finishSilver",
+	"finishBlack",
+	"finishGold",
+	"finishBlue",
+	"deviceShellKind",
+	"shellPhone",
+	"shellTablet",
+	"shellLaptop",
+	"shellMonitor",
+	"cameraPreset",
+	"angleHero",
+	"angleFront",
+	"angleLeft",
+	"angleBack",
+	"spin3D",
+	"resetView3D",
+	"selectCanvas3D",
 	"designLanguage",
 	"designTheme",
 	"followApp",
@@ -508,35 +550,37 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("EditedOpen Folder…SaveExport PNG…Export Selected Layer as PNG…Export Design as PNG…Open a folder to design an app in its Scenra files, a design or a flow chart each.Choose a file in the sidebar, or ask the assistant to design an app or draw a flow.FilesThe designs and flows of this folder appear here.ExpandSettings…Actual SizeZoom InZoom OutFit to WindowLeft to RightHide Side PanelsHide Component OutlinesWireframe ModeDesign LanguageDesign ThemeFollow appLightDarkSavedAssistantNew ChatConversationsDelete ConversationLet's design an app togetherDescribe an app or a process, and the assistant asks what it needs and draws its designs and flows in this folder.To doIn progressDoneBlockedSkippedThis flow has no steps yet. Ask the assistant to draw them.This design is empty. Ask the assistant to draw it.This file could not be openedAsk the Assistant to Fix ItNoteCloses this screenCloses the windowShow What Can Be Tapped and NotesFlowsViewsProjectsScreensNo flows yet.No views yet.No components yet.DesktopPhoneTabletComponentsThe components of this folder's components folder show here together.DefaultVariablesThe variables of this folder's variables.yaml show here.NameLightDarkMessageSendStopJump to latestAttach filesAttachSee the attached files.Reply…Describe an app or a process to design…Interrupt and redirect…Looking for coding agents…No coding agent found. Install a supported one, such as Claude Code, Codex or Grok Build, then look again.Look againThe coding agents are turned off. Turn one on in the agents' settings.Agent SettingsThe assistant replied.The assistant ran into a problem.Show the ConversationDesign a sign-in screen for a mobile appDraw the onboarding flow for new usersDesign a checkout with its payment stepsDelete this conversation?CancelDeletenowStarting the agent…Loading the conversation…ThinkingThinkingMinimalLowMediumHighExtra highMaxUltraStandardFastChoose a modelSearch modelsNo matching results.Looking for models…No models are enabled. Enable them in Settings › Agents.Context windowThinkRunReadEditSearchListToolThoughtWorkedLayersPropertiesNo layersNo selectionKindIDNamePathTextLabelDeviceSizeDirectionStatusClassKeySourceInOutletPanelGlassModeTapBackdropVariantsComponentIconCameraScene cameraSpinLightingShadingSkyGridFloorIsolateHideParamsSeedAnimationAnimation timeSlotTop to BottomResize sidebarResize inspectorResize layersBackRestoreAsk the AssistantReveal in FinderShow in ExplorerShow in File ManagerCopy Path",
+var textsEn = i18n.NewTexts("EditedOpen Folder…SaveExport PNG…Export Selected Layer as PNG…Export Design as PNG…Open a folder to design an app in its Scenra files, a design or a flow chart each.Choose a file in the sidebar, or ask the assistant to design an app or draw a flow.FilesThe designs and flows of this folder appear here.ExpandSettings…Actual SizeZoom InZoom OutFit to WindowLeft to RightHide Side PanelsHide Component OutlinesWireframe Mode3D Device ShellShow in 3D DeviceBack to CanvasDevice FinishSilverSpace BlackStarlightDeep BlueDevice ModelPhoneTabletLaptopDisplayView AngleHero 3/4FrontLeft 3/4BackAuto RotateReset ViewChoose CanvasDesign LanguageDesign ThemeFollow appLightDarkSavedAssistantNew ChatConversationsDelete ConversationLet's design an app togetherDescribe an app or a process, and the assistant asks what it needs and draws its designs and flows in this folder.To doIn progressDoneBlockedSkippedThis flow has no steps yet. Ask the assistant to draw them.This design is empty. Ask the assistant to draw it.This file could not be openedAsk the Assistant to Fix ItNoteCloses this screenCloses the windowShow What Can Be Tapped and NotesFlowsViewsProjectsScreensNo flows yet.No views yet.No components yet.DesktopPhoneTabletComponentsThe components of this folder's components folder show here together.DefaultVariablesThe variables of this folder's variables.yaml show here.NameLightDarkMessageSendStopJump to latestAttach filesAttachSee the attached files.Reply…Describe an app or a process to design…Interrupt and redirect…Looking for coding agents…No coding agent found. Install a supported one, such as Claude Code, Codex or Grok Build, then look again.Look againThe coding agents are turned off. Turn one on in the agents' settings.Agent SettingsThe assistant replied.The assistant ran into a problem.Show the ConversationDesign a sign-in screen for a mobile appDraw the onboarding flow for new usersDesign a checkout with its payment stepsDelete this conversation?CancelDeletenowStarting the agent…Loading the conversation…ThinkingThinkingMinimalLowMediumHighExtra highMaxUltraStandardFastChoose a modelSearch modelsNo matching results.Looking for models…No models are enabled. Enable them in Settings › Agents.Context windowThinkRunReadEditSearchListToolThoughtWorkedLayersPropertiesNo layersNo selectionKindIDNamePathTextLabelDeviceSizeDirectionStatusClassKeySourceInOutletPanelGlassModeTapBackdropVariantsComponentIconCameraScene cameraSpinLightingShadingSkyGridFloorIsolateHideParamsSeedAnimationAnimation timeSlotTop to BottomResize sidebarResize inspectorResize layersBackRestoreAsk the AssistantReveal in FinderShow in ExplorerShow in File ManagerCopy Path",
 	[]uint16{
 		6, 14, 4, 13, 31, 23, 82, 83, 5, 49, 6, 11, 11, 7, 8, 13,
-		13, 16, 23, 14, 15, 12, 10, 5, 4, 5, 9, 8, 13, 19, 28, 114,
-		5, 11, 4, 7, 7, 59, 51, 29, 27, 4, 18, 17, 33, 5, 5, 8,
-		7, 13, 13, 18, 7, 5, 6, 10, 69, 7, 9, 56, 4, 5, 4, 7,
-		4, 4, 14, 12, 6, 23, 8, 41, 25, 28, 106, 10, 70, 14, 22, 33,
-		21, 40, 38, 40, 25, 6, 6, 3, 21, 27, 8, 8, 7, 3, 6, 4,
-		10, 3, 5, 8, 4, 14, 13, 20, 21, 58, 14, 5, 3, 4, 4, 6,
-		4, 4, 7, 6, 6, 10, 9, 12, 4, 2, 4, 4, 4, 5, 6, 4,
-		9, 6, 5, 3, 6, 2, 6, 5, 5, 4, 3, 8, 8, 9, 4, 6,
-		12, 4, 8, 7, 3, 4, 5, 7, 4, 6, 4, 9, 14, 4, 13, 14,
-		16, 13, 4, 7, 17, 16, 16, 20, 9,
+		13, 16, 23, 14, 15, 17, 14, 13, 6, 11, 9, 9, 12, 5, 6, 6,
+		7, 10, 8, 5, 8, 4, 11, 10, 13, 15, 12, 10, 5, 4, 5, 9,
+		8, 13, 19, 28, 114, 5, 11, 4, 7, 7, 59, 51, 29, 27, 4, 18,
+		17, 33, 5, 5, 8, 7, 13, 13, 18, 7, 5, 6, 10, 69, 7, 9,
+		56, 4, 5, 4, 7, 4, 4, 14, 12, 6, 23, 8, 41, 25, 28, 106,
+		10, 70, 14, 22, 33, 21, 40, 38, 40, 25, 6, 6, 3, 21, 27, 8,
+		8, 7, 3, 6, 4, 10, 3, 5, 8, 4, 14, 13, 20, 21, 58, 14,
+		5, 3, 4, 4, 6, 4, 4, 7, 6, 6, 10, 9, 12, 4, 2, 4,
+		4, 4, 5, 6, 4, 9, 6, 5, 3, 6, 2, 6, 5, 5, 4, 3,
+		8, 8, 9, 4, 6, 12, 4, 8, 7, 3, 4, 5, 7, 4, 6, 4,
+		9, 14, 4, 13, 14, 16, 13, 4, 7, 17, 16, 16, 20, 9,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("已编辑打开文件夹…保存导出 PNG…导出选中图层为 PNG…导出设计图为 PNG…打开一个文件夹，在其中的 Scenra 文件里设计应用，每个文件是一张设计图或一张流程图。在侧边栏选择一个文件，或让助手设计应用、绘制流程。文件这个文件夹中的设计和流程会出现在这里。展开设置…实际大小放大缩小适合窗口从左到右隐藏两侧面板隐藏组件虚线边框线框模式设计稿语言设计稿主题跟随应用浅色深色已保存助手新对话对话删除对话一起来设计应用描述一个应用或流程，助手会询问所需的细节，并在这个文件夹中画出它的设计和流程。待办进行中已完成受阻已跳过这个流程还没有步骤，让助手画出来吧。这张设计还是空的，让助手画出来吧。无法打开这个文件让助手修复备注关闭这个界面关闭窗口显示可点击的区域和备注流程子视图项目界面还没有流程。还没有子视图。还没有组件。桌面手机平板组件此文件夹 components 中的组件会在这里一起展示。默认变量此文件夹 variables.yaml 中的变量会在这里展示。名称浅色深色消息发送停止跳到最新添加附件添加请查看附件。回复…描述要设计的应用或流程…中断并重新引导…正在查找编程智能体…没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Grok Build，然后重新查找。重新查找编程智能体都已关闭。请在智能体设置中至少开启一个。智能体设置助手已回复。助手遇到了问题。查看对话为移动应用设计一个登录界面画出新用户的引导流程设计一个结账页面及其支付步骤删除这个对话？取消删除刚刚正在启动智能体…正在加载对话…思考思考中…最低低中高超高最高极致标准快速选择模型搜索模型没有匹配结果。正在查找模型…没有已启用的模型。请在“设置 › 智能体”中启用。上下文窗口思考运行读取编辑搜索列出工具已思考已完成图层属性暂无图层未选中图层类型ID名称路径文本标签设备尺寸方向状态样式键来源嵌入插槽口面板玻璃模式点击背景变体组件图标视角场景视角旋转光照着色天空网格地面仅显示隐藏参数种子动画动画时间插槽从上到下调整侧边栏宽度调整检查器宽度调整图层区域高度返回恢复询问助手在访达中显示在资源管理器中显示在文件管理器中显示复制路径",
+var textsZhHans = i18n.NewTexts("已编辑打开文件夹…保存导出 PNG…导出选中图层为 PNG…导出设计图为 PNG…打开一个文件夹，在其中的 Scenra 文件里设计应用，每个文件是一张设计图或一张流程图。在侧边栏选择一个文件，或让助手设计应用、绘制流程。文件这个文件夹中的设计和流程会出现在这里。展开设置…实际大小放大缩小适合窗口从左到右隐藏两侧面板隐藏组件虚线边框线框模式3D 设备外壳在 3D 设备中展示返回画布机身配色银色深空黑星光金深海蓝设备形态手机平板笔记本显示器视角预设展示视角正面左侧视角背面自动旋转重置视角选择画布设计稿语言设计稿主题跟随应用浅色深色已保存助手新对话对话删除对话一起来设计应用描述一个应用或流程，助手会询问所需的细节，并在这个文件夹中画出它的设计和流程。待办进行中已完成受阻已跳过这个流程还没有步骤，让助手画出来吧。这张设计还是空的，让助手画出来吧。无法打开这个文件让助手修复备注关闭这个界面关闭窗口显示可点击的区域和备注流程子视图项目界面还没有流程。还没有子视图。还没有组件。桌面手机平板组件此文件夹 components 中的组件会在这里一起展示。默认变量此文件夹 variables.yaml 中的变量会在这里展示。名称浅色深色消息发送停止跳到最新添加附件添加请查看附件。回复…描述要设计的应用或流程…中断并重新引导…正在查找编程智能体…没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Grok Build，然后重新查找。重新查找编程智能体都已关闭。请在智能体设置中至少开启一个。智能体设置助手已回复。助手遇到了问题。查看对话为移动应用设计一个登录界面画出新用户的引导流程设计一个结账页面及其支付步骤删除这个对话？取消删除刚刚正在启动智能体…正在加载对话…思考思考中…最低低中高超高最高极致标准快速选择模型搜索模型没有匹配结果。正在查找模型…没有已启用的模型。请在“设置 › 智能体”中启用。上下文窗口思考运行读取编辑搜索列出工具已思考已完成图层属性暂无图层未选中图层类型ID名称路径文本标签设备尺寸方向状态样式键来源嵌入插槽口面板玻璃模式点击背景变体组件图标视角场景视角旋转光照着色天空网格地面仅显示隐藏参数种子动画动画时间插槽从上到下调整侧边栏宽度调整检查器宽度调整图层区域高度返回恢复询问助手在访达中显示在资源管理器中显示在文件管理器中显示复制路径",
 	[]uint16{
 		9, 18, 6, 13, 28, 25, 119, 75, 6, 57, 6, 9, 12, 6, 6, 12,
-		12, 18, 24, 12, 15, 15, 12, 6, 6, 9, 6, 9, 6, 12, 21, 117,
-		6, 9, 9, 6, 9, 54, 51, 24, 15, 6, 18, 12, 33, 6, 9, 6,
-		6, 18, 21, 18, 6, 6, 6, 6, 63, 6, 6, 61, 6, 6, 6, 6,
-		6, 6, 12, 12, 6, 18, 9, 36, 24, 30, 125, 12, 75, 15, 18, 24,
-		12, 39, 30, 42, 21, 6, 6, 6, 24, 21, 6, 12, 6, 3, 3, 3,
-		6, 6, 6, 6, 6, 12, 12, 21, 21, 71, 15, 6, 6, 6, 6, 6,
-		6, 6, 9, 9, 6, 6, 12, 15, 6, 2, 6, 6, 6, 6, 6, 6,
-		6, 6, 6, 3, 6, 6, 9, 6, 6, 6, 6, 6, 6, 6, 6, 6,
-		12, 6, 6, 6, 6, 6, 6, 9, 6, 6, 6, 6, 12, 6, 12, 21,
-		21, 24, 6, 6, 12, 18, 27, 27, 12,
+		12, 18, 24, 12, 15, 22, 12, 12, 6, 9, 9, 9, 12, 6, 6, 9,
+		9, 12, 12, 6, 12, 6, 12, 12, 12, 15, 15, 12, 6, 6, 9, 6,
+		9, 6, 12, 21, 117, 6, 9, 9, 6, 9, 54, 51, 24, 15, 6, 18,
+		12, 33, 6, 9, 6, 6, 18, 21, 18, 6, 6, 6, 6, 63, 6, 6,
+		61, 6, 6, 6, 6, 6, 6, 12, 12, 6, 18, 9, 36, 24, 30, 125,
+		12, 75, 15, 18, 24, 12, 39, 30, 42, 21, 6, 6, 6, 24, 21, 6,
+		12, 6, 3, 3, 3, 6, 6, 6, 6, 6, 12, 12, 21, 21, 71, 15,
+		6, 6, 6, 6, 6, 6, 6, 9, 9, 6, 6, 12, 15, 6, 2, 6,
+		6, 6, 6, 6, 6, 6, 6, 6, 3, 6, 6, 9, 6, 6, 6, 6,
+		6, 6, 6, 6, 6, 12, 6, 6, 6, 6, 6, 6, 9, 6, 6, 6,
+		6, 12, 6, 12, 21, 21, 24, 6, 6, 12, 18, 27, 27, 12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1061,6 +1105,153 @@ func Wireframe(cx *core.Scope) string { return textFor(cx, textWireframe) }
 
 // Wireframe is the package's Wireframe in the language of msgs.
 func (msgs Messages) Wireframe() string { return msgs.text(textWireframe) }
+
+// Device3D says "3D Device Shell"
+// in the language the app shows under cx.
+func Device3D(cx *core.Scope) string { return textFor(cx, textDevice3D) }
+
+// Device3D is the package's Device3D in the language of msgs.
+func (msgs Messages) Device3D() string { return msgs.text(textDevice3D) }
+
+// ShowIn3DDevice says "Show in 3D Device"
+// in the language the app shows under cx.
+func ShowIn3DDevice(cx *core.Scope) string { return textFor(cx, textShowIn3DDevice) }
+
+// ShowIn3DDevice is the package's ShowIn3DDevice in the language of msgs.
+func (msgs Messages) ShowIn3DDevice() string { return msgs.text(textShowIn3DDevice) }
+
+// Exit3DDevice says "Back to Canvas"
+// in the language the app shows under cx.
+func Exit3DDevice(cx *core.Scope) string { return textFor(cx, textExit3DDevice) }
+
+// Exit3DDevice is the package's Exit3DDevice in the language of msgs.
+func (msgs Messages) Exit3DDevice() string { return msgs.text(textExit3DDevice) }
+
+// DeviceFinish says "Device Finish"
+// in the language the app shows under cx.
+func DeviceFinish(cx *core.Scope) string { return textFor(cx, textDeviceFinish) }
+
+// DeviceFinish is the package's DeviceFinish in the language of msgs.
+func (msgs Messages) DeviceFinish() string { return msgs.text(textDeviceFinish) }
+
+// FinishSilver says "Silver"
+// in the language the app shows under cx.
+func FinishSilver(cx *core.Scope) string { return textFor(cx, textFinishSilver) }
+
+// FinishSilver is the package's FinishSilver in the language of msgs.
+func (msgs Messages) FinishSilver() string { return msgs.text(textFinishSilver) }
+
+// FinishBlack says "Space Black"
+// in the language the app shows under cx.
+func FinishBlack(cx *core.Scope) string { return textFor(cx, textFinishBlack) }
+
+// FinishBlack is the package's FinishBlack in the language of msgs.
+func (msgs Messages) FinishBlack() string { return msgs.text(textFinishBlack) }
+
+// FinishGold says "Starlight"
+// in the language the app shows under cx.
+func FinishGold(cx *core.Scope) string { return textFor(cx, textFinishGold) }
+
+// FinishGold is the package's FinishGold in the language of msgs.
+func (msgs Messages) FinishGold() string { return msgs.text(textFinishGold) }
+
+// FinishBlue says "Deep Blue"
+// in the language the app shows under cx.
+func FinishBlue(cx *core.Scope) string { return textFor(cx, textFinishBlue) }
+
+// FinishBlue is the package's FinishBlue in the language of msgs.
+func (msgs Messages) FinishBlue() string { return msgs.text(textFinishBlue) }
+
+// DeviceShellKind says "Device Model"
+// in the language the app shows under cx.
+func DeviceShellKind(cx *core.Scope) string { return textFor(cx, textDeviceShellKind) }
+
+// DeviceShellKind is the package's DeviceShellKind in the language of msgs.
+func (msgs Messages) DeviceShellKind() string { return msgs.text(textDeviceShellKind) }
+
+// ShellPhone says "Phone"
+// in the language the app shows under cx.
+func ShellPhone(cx *core.Scope) string { return textFor(cx, textShellPhone) }
+
+// ShellPhone is the package's ShellPhone in the language of msgs.
+func (msgs Messages) ShellPhone() string { return msgs.text(textShellPhone) }
+
+// ShellTablet says "Tablet"
+// in the language the app shows under cx.
+func ShellTablet(cx *core.Scope) string { return textFor(cx, textShellTablet) }
+
+// ShellTablet is the package's ShellTablet in the language of msgs.
+func (msgs Messages) ShellTablet() string { return msgs.text(textShellTablet) }
+
+// ShellLaptop says "Laptop"
+// in the language the app shows under cx.
+func ShellLaptop(cx *core.Scope) string { return textFor(cx, textShellLaptop) }
+
+// ShellLaptop is the package's ShellLaptop in the language of msgs.
+func (msgs Messages) ShellLaptop() string { return msgs.text(textShellLaptop) }
+
+// ShellMonitor says "Display"
+// in the language the app shows under cx.
+func ShellMonitor(cx *core.Scope) string { return textFor(cx, textShellMonitor) }
+
+// ShellMonitor is the package's ShellMonitor in the language of msgs.
+func (msgs Messages) ShellMonitor() string { return msgs.text(textShellMonitor) }
+
+// CameraPreset says "View Angle"
+// in the language the app shows under cx.
+func CameraPreset(cx *core.Scope) string { return textFor(cx, textCameraPreset) }
+
+// CameraPreset is the package's CameraPreset in the language of msgs.
+func (msgs Messages) CameraPreset() string { return msgs.text(textCameraPreset) }
+
+// AngleHero says "Hero 3/4"
+// in the language the app shows under cx.
+func AngleHero(cx *core.Scope) string { return textFor(cx, textAngleHero) }
+
+// AngleHero is the package's AngleHero in the language of msgs.
+func (msgs Messages) AngleHero() string { return msgs.text(textAngleHero) }
+
+// AngleFront says "Front"
+// in the language the app shows under cx.
+func AngleFront(cx *core.Scope) string { return textFor(cx, textAngleFront) }
+
+// AngleFront is the package's AngleFront in the language of msgs.
+func (msgs Messages) AngleFront() string { return msgs.text(textAngleFront) }
+
+// AngleLeft says "Left 3/4"
+// in the language the app shows under cx.
+func AngleLeft(cx *core.Scope) string { return textFor(cx, textAngleLeft) }
+
+// AngleLeft is the package's AngleLeft in the language of msgs.
+func (msgs Messages) AngleLeft() string { return msgs.text(textAngleLeft) }
+
+// AngleBack says "Back"
+// in the language the app shows under cx.
+func AngleBack(cx *core.Scope) string { return textFor(cx, textAngleBack) }
+
+// AngleBack is the package's AngleBack in the language of msgs.
+func (msgs Messages) AngleBack() string { return msgs.text(textAngleBack) }
+
+// Spin3D says "Auto Rotate"
+// in the language the app shows under cx.
+func Spin3D(cx *core.Scope) string { return textFor(cx, textSpin3D) }
+
+// Spin3D is the package's Spin3D in the language of msgs.
+func (msgs Messages) Spin3D() string { return msgs.text(textSpin3D) }
+
+// ResetView3D says "Reset View"
+// in the language the app shows under cx.
+func ResetView3D(cx *core.Scope) string { return textFor(cx, textResetView3D) }
+
+// ResetView3D is the package's ResetView3D in the language of msgs.
+func (msgs Messages) ResetView3D() string { return msgs.text(textResetView3D) }
+
+// SelectCanvas3D says "Choose Canvas"
+// in the language the app shows under cx.
+func SelectCanvas3D(cx *core.Scope) string { return textFor(cx, textSelectCanvas3D) }
+
+// SelectCanvas3D is the package's SelectCanvas3D in the language of msgs.
+func (msgs Messages) SelectCanvas3D() string { return msgs.text(textSelectCanvas3D) }
 
 // DesignLanguage says "Design Language"
 // in the language the app shows under cx.

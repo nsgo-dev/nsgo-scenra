@@ -20,6 +20,27 @@ leftToRight: Left to Right
 hidePanels: Hide Side Panels
 hideOutlines: Hide Component Outlines
 wireframe: Wireframe Mode
+device3D: 3D Device Shell
+showIn3DDevice: Show in 3D Device
+exit3DDevice: Back to Canvas
+deviceFinish: Device Finish
+finishSilver: Silver
+finishBlack: Space Black
+finishGold: Starlight
+finishBlue: Deep Blue
+deviceShellKind: Device Model
+shellPhone: Phone
+shellTablet: Tablet
+shellLaptop: Laptop
+shellMonitor: Display
+cameraPreset: View Angle
+angleHero: Hero 3/4
+angleFront: Front
+angleLeft: Left 3/4
+angleBack: Back
+spin3D: Auto Rotate
+resetView3D: Reset View
+selectCanvas3D: Choose Canvas
 designLanguage: Design Language
 designTheme: Design Theme
 followApp: Follow app

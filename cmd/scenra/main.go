@@ -119,7 +119,7 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 			OnSend:     stats.sent,
 			Folder:     dir,
 			// The keys the menu and the bindings below give the canvas's tools.
-			Keys: scenraview.Keys{ZoomIn: "mod+=", ZoomOut: "mod+-", Fit: "mod+2", ActualSize: "mod+1", Wireframe: "mod+y"},
+			Keys: scenraview.Keys{ZoomIn: "mod+=", ZoomOut: "mod+-", Fit: "mod+2", ActualSize: "mod+1", Wireframe: "mod+y", Device3D: "mod+3"},
 		})
 		stats.watch(cx, e)
 		return e
@@ -415,6 +415,7 @@ func menu(cx *core.Scope, t *tabs, settings, install func()) []desktop.MenuItem 
 			{Label: w.Variables(), Disabled: !is((*scenraview.Editor).HasVariables), OnSelect: do((*scenraview.Editor).ShowVariables)},
 			{Label: w.HideOutlines(), Checkable: true, Checked: is((*scenraview.Editor).OutlinesHidden), Disabled: home, OnSelect: do((*scenraview.Editor).ToggleOutlines)},
 			{Label: w.Wireframe(), Shortcut: "mod+y", Checkable: true, Checked: is((*scenraview.Editor).Wireframe), Disabled: home, OnSelect: do((*scenraview.Editor).ToggleWireframe)},
+			{Label: w.Device3D(), Shortcut: "mod+3", Checkable: true, Checked: is((*scenraview.Editor).Device3D), Disabled: !is((*scenraview.Editor).CanShowDevice3D), OnSelect: do((*scenraview.Editor).ToggleDevice3D)},
 			{Separator: true},
 			{Label: w.LeftToRight(), Checkable: true, Checked: is((*scenraview.Editor).LeftToRight), Disabled: !is((*scenraview.Editor).FlowOpen), OnSelect: do((*scenraview.Editor).ToggleDirection)},
 		}},

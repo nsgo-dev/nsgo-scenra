@@ -673,6 +673,7 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 	tools = append(tools, zoomTools(cx, e, pc, "design-", nil)...)
 	tools = append(tools,
 		ui.IconButton{Icon: lucide.Frame, Label: tr.Wireframe(), Tooltip: keyed(cx, tr.Wireframe(), e.opts.Keys.Wireframe), Selected: e.Wireframe, OnPress: e.ToggleWireframe, TestID: "design-wireframe"},
+		designDevice3DTool(cx, e),
 		designLocaleTool(cx, e, "design"),
 		designThemeTool(cx, e, "design"),
 		designExportTool(cx, e),
@@ -725,7 +726,23 @@ func designPane(cx *core.Scope, e *Editor) core.Node {
 		},
 		Children: []core.Node{bar}}
 	return core.View{Style: ui.FillRest, NoFocus: true,
-		OnLayout: func(b core.Bounds) { pane.Set(b.Size) }, Children: []core.Node{backdrop(e, colors.Inset), hostsOf(cx, e, look, hosted), withMenu(canvas, elementMenu(e, hovered.GetUntracked, tappable.GetUntracked, sel.choose))}}
+		OnLayout: func(b core.Bounds) { pane.Set(b.Size) }, Children: []core.Node{
+			backdrop(e, colors.Inset),
+			hostsOf(cx, e, look, hosted),
+			core.View{
+				Style: ui.FillRest,
+				StyleFunc: func() core.Style {
+					if e.Device3D() {
+						return core.Style{Visibility: core.VisibilityHidden, PointerEvents: core.PointerEventsNone}
+					}
+					return core.Style{}
+				},
+				Children: []core.Node{withMenu(canvas, elementMenu(e, hovered.GetUntracked, tappable.GetUntracked, sel.choose))},
+			},
+			core.Show{When: e.Device3D, Then: func(cx *core.Scope) core.Node {
+				return device3DPane(cx, e, look)
+			}},
+		}}
 }
 
 // withMenu has a pane's canvas hear secondary clicks with menu, unless

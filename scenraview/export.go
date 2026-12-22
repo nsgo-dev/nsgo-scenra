@@ -101,6 +101,10 @@ func (e *Editor) exportCurrent(preferSelection bool) {
 	if !e.CanExportPNG() {
 		return
 	}
+	if e.Device3D() {
+		e.ExportDevice3DPNG()
+		return
+	}
 	d := e.shown()
 	f := d.doc.GetUntracked()
 	if f.Kind == flowfile.Chart {
@@ -303,6 +307,10 @@ func writeTempPNG(stem string, data []byte) (string, error) {
 // renderTargetPNG lays out target, finds the bounds of element (or the
 // whole target when element is empty), and captures it to PNG.
 func (e *Editor) renderTargetPNG(target layoutTarget, element string, done func(data []byte, size core.Size, err error)) {
+	e.renderTargetPNGWith(target, element, false, done)
+}
+
+func (e *Editor) renderTargetPNGWith(target layoutTarget, element string, shellScreen bool, done func(data []byte, size core.Size, err error)) {
 	e.layOut([]layoutTarget{target}, func(out []laidOut) {
 		if len(out) == 0 {
 			done(nil, core.Size{}, errors.New("Scenra could not lay the file out, as no workspace shows it."))
@@ -337,6 +345,7 @@ func (e *Editor) renderTargetPNG(target layoutTarget, element string, done func(
 			still.origins = []core.Point{{}}
 			still.bare = func() bool { return true }
 			still.wireframe = e.Wireframe()
+			still.shellScreen = shellScreen
 			still.locale = e.DesignLocale
 			still.appearance = e.DesignTheme()
 			shown := target.fills

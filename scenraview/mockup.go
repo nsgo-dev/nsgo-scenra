@@ -44,6 +44,9 @@ type selection struct {
 	// wireframe draws designs as outlines without fills, shadows, glass
 	// or images, with hairline strokes scaled by zoom when set.
 	wireframe bool
+	// shellScreen omits the 2D outer device border and corner rounding when
+	// capturing a design screen texture to map onto a 3D hardware shell.
+	shellScreen bool
 	// live says the drawing is the editor's canvas, where videos play; every other drawing is still and shows their posters, as a native player is not captured offscreen.
 	live bool
 	// models draws the 3D models, placeholders without it. follow says they follow their files though nothing plays, as on the components page, wait that they are drawn before anything shows, as in a thumbnail, and modelDeadline bounds how long those synchronous draws may wait before falling back to a placeholder.
@@ -618,6 +621,10 @@ func screenFrame(cx *core.Scope, f flowfile.File, i int, sel selection) core.Nod
 	case "desktop":
 		frame = "border border-border bg-background text-foreground rounded-[12px]"
 	}
+	if sel.shellScreen {
+		// The 3D hardware bezel provides the frame and display corner rounding.
+		frame = "bg-background text-foreground"
+	}
 	// A design filling an outlet is framed as its outlet is in its host,
 	// so the device's outline does not draw a second one around it.
 	if host, ok := sel.hosted[i]; ok {
@@ -625,6 +632,9 @@ func screenFrame(cx *core.Scope, f flowfile.File, i int, sel selection) core.Nod
 	}
 	if class := sel.classes(f.Screens[i].Class); class != "" {
 		frame += " " + class
+	}
+	if sel.shellScreen {
+		frame += " border-0 rounded-none"
 	}
 	frameID := "frame-" + strconv.Itoa(i)
 	if sel.unseen {
