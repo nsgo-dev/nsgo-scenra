@@ -739,9 +739,21 @@ func exportDropdown[T comparable](cx *core.Scope, value func() T, onChange func(
 	items := make([]core.Node, 0, len(choices))
 	for _, c := range choices {
 		c := c
+		trailing := core.Show{
+			When: func() bool { return value() == c.value },
+			Then: func(*core.Scope) core.Node {
+				return core.Icon{
+					SVG:   lucide.Check(),
+					Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), FlexShrink: core.NoShrink, Color: core.ColorAccent},
+				}
+			},
+			Else: func(*core.Scope) core.Node {
+				return core.View{Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), FlexShrink: core.NoShrink}}
+			},
+		}
 		items = append(items, ui.MenuItem{
 			Text:     c.label,
-			Checked:  func() bool { return value() == c.value },
+			Trailing: trailing,
 			Disabled: disabled,
 			OnSelect: func() { onChange(c.value) },
 			TestID:   c.testID,
