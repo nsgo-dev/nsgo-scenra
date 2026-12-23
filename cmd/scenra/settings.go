@@ -119,7 +119,7 @@ func accountLimits(cx *core.Scope, m *chatview.Model, prefs *prefsStore) core.No
 	})
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		if !some.Get() {
-			empty := ui.Text(locales.For(cx).AccountsEmpty(), 13, ui.Regular, ui.ColorsOf(cx).Muted)
+			empty := core.Text{Content: locales.For(cx).AccountsEmpty(), Style: core.Style{FontSize: 13, FontWeight: ui.Regular, Color: core.ColorTextMuted}}
 			empty.Style.Padding = core.All(12)
 			return empty
 		}

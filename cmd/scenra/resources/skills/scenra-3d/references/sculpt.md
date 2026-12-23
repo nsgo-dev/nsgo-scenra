@@ -42,12 +42,19 @@ Profile: Curves over t 0..1; radius/width as fraction of length. name!:s, radius
 Shape: A morph target. name!:s, frames:{name:FramePose}, primitives:{name:ShapeEdit}
 ShapeEdit: Replaces set keys; move adds to pos/a/b/points. move,pos,rot,a,b,radii,size:v3, radius,radiusB,tubeRadius,round,k:n
 Example:
+# nsgo.dev/kiln/docs/authoring/#sculpt-files
 version: 1
-resolution: 64
-color: '#c8a27a'
+resolution: 128
+smoothness: 0.04
 mirror: x
+color: '#5f8a5a'
+materials: [{name: horn, color: '#ece0c4'}]
+groups: [{name: fin, surface: separate}]
 primitives:
-  - {name: body, shape: ellipsoid, pos: [0, 0.3, 0], radii: [0.25, 0.2, 0.35]}
-  - {name: head, shape: sphere, pos: [0, 0.5, 0.3], radius: 0.14}
-  - {name: eye, shape: sphere, op: paint, color: '#101010', pos: [0.06, 0.55, 0.42], radius: 0.025}
+  - {shape: ellipsoid, pos: [0, 0.3, 0], radii: [0.25, 0.2, 0.35], detail: [{type: voronoi, amplitude: 0.004, scale: 0.04}]}
+  - {shape: sphere, pos: [0, 0.5, 0.3], radius: 0.14}
+  - {shape: sphere, op: paint, color: '#101010', colorBlend: 0, pos: [0.06, 0.55, 0.42], radius: 0.025}
+  - {shape: box, op: subtract, k: 0, sharp: true, pos: [0, 0.45, 0.43], size: [0.14, 0.016, 0.06]}
+  - {shape: tube, material: horn, k: 0.02, colorBlend: 0, from: [0.06, 0.6, 0.27], to: [0.11, 0.74, 0.2], radius: [[0, 0.03], [1, 0.01]]}
+  - {group: fin, shape: tube, from: [0.2, 0.36, 0], to: [0.34, 0.4, -0.1], radius: 0.006, width: 0.025}
 ```

@@ -614,9 +614,8 @@ func designPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 		if !slices.ContainsFunc(s.Screens, func(s flowfile.Screen) bool { return len(s.UI) > 0 }) {
 			return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0),
 				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 10}, Children: []core.Node{
-				ui.Icon(lucide.PanelsTopLeft, 28, colors.Muted),
-				core.Text{Content: tr.DesignEmpty(), Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(320)},
-					StyleFunc: ui.Colored(colors.Muted)}}}
+				core.Icon{SVG: lucide.PanelsTopLeft(), Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), Color: core.ColorTextMuted}},
+				core.Text{Content: tr.DesignEmpty(), Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(320), Color: core.ColorTextMuted}}}}
 		}
 		origins, total := screenLayout(s, sel.hosted)
 		sel.origins = origins

@@ -37,18 +37,16 @@ func (t Thumbnail) Render(cx *core.Scope) core.Node {
 	if err != nil || (f.Kind == flowfile.Chart && !hasFlowNodes(f)) || (f.Kind != flowfile.Chart && len(f.Screens) == 0) {
 		return core.View{TestID: t.TestID}
 	}
-	colors := ui.ColorsOf(cx)
-	bg := colors.Inset
+	bg := ui.ColorInset
 	if f.Kind == flowfile.Chart {
-		bg = colors.Background
+		bg = core.ColorBackground
 	}
 	// A sixteenth of the side keeps small icons from being mostly margin.
 	margin := min(t.Size.Width, t.Size.Height) / 16
 	return core.View{
-		TestID:    t.TestID,
-		Style:     ui.FillRest.Merge(core.Style{Overflow: core.Hidden}),
-		StyleFunc: ui.Filled(bg),
-		NoFocus:   true,
+		TestID:  t.TestID,
+		Style:   ui.FillRest.Merge(core.Style{Overflow: core.Hidden, Background: bg}),
+		NoFocus: true,
 		Children: []core.Node{camera.View{
 			State:     &camera.State{},
 			FitMargin: margin,

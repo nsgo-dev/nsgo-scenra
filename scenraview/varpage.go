@@ -26,9 +26,8 @@ func variablesPane(cx *core.Scope, e *Editor) core.Node {
 	message := func(icon func() *core.SVG, text string) core.Node {
 		return core.View{TestID: "variables-message", Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(32), Gap: 10},
 			Children: []core.Node{
-				ui.Icon(icon, 28, colors.Muted),
-				core.Text{Content: text, Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(360)},
-					StyleFunc: ui.Colored(colors.Muted)},
+				core.Icon{SVG: icon(), Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), Color: core.ColorTextMuted}},
+				core.Text{Content: text, Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(360), Color: core.ColorTextMuted}},
 			}}
 	}
 	file := core.NewMemoFunc(cx, func() asset { return e.assets.Get()[flowfile.VariablesFile] },
@@ -50,7 +49,7 @@ func variablesPane(cx *core.Scope, e *Editor) core.Node {
 				options = append(options, ui.Option[string]{Value: m, Label: m})
 			}
 			tabs = append(tabs, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, Children: []core.Node{
-				core.Text{Content: ax.Name, Style: ui.TypeLabel, StyleFunc: ui.Colored(colors.Muted)},
+				core.Text{Content: ax.Name, Style: ui.TypeLabel.Merge(core.Style{Color: core.ColorTextMuted})},
 				ui.Tabs[string]{Variant: ui.TabsSegmented, Options: options, Label: ax.Name, TestID: "variables-axis-" + ax.Name,
 					Value: func() string {
 						if m, ok := picked.Get()[ax.Name]; ok && slices.Contains(ax.Modes, m) {
@@ -107,9 +106,9 @@ func variablesTable(cx *core.Scope, vars *flowfile.Variables, modes []string) co
 		return core.Style{Borders: core.Edges{Bottom: 1}, BorderColors: core.EdgeColors{Bottom: colors.Line()}}
 	}
 	head := core.View{Style: core.Style{Direction: core.Row, Gap: 16, Padding: core.Symmetric(8, 0)}, StyleFunc: line, Children: []core.Node{
-		core.Text{Content: tr.VariableName(), Style: ui.TypeCaption.Merge(core.Style{Width: core.Pt(variableNameWidth), FlexShrink: core.Shrink(0)}), StyleFunc: ui.Colored(colors.Muted)},
-		core.Text{Content: tr.VariableLight(), Style: ui.TypeCaption.Merge(core.Style{FlexGrow: variableValueGrow, FlexBasis: core.Pt(0)}), StyleFunc: ui.Colored(colors.Muted)},
-		core.Text{Content: tr.VariableDark(), Style: ui.TypeCaption.Merge(core.Style{FlexGrow: variableValueGrow, FlexBasis: core.Pt(0)}), StyleFunc: ui.Colored(colors.Muted)},
+		core.Text{Content: tr.VariableName(), Style: ui.TypeCaption.Merge(core.Style{Width: core.Pt(variableNameWidth), FlexShrink: core.Shrink(0), Color: core.ColorTextMuted})},
+		core.Text{Content: tr.VariableLight(), Style: ui.TypeCaption.Merge(core.Style{FlexGrow: variableValueGrow, FlexBasis: core.Pt(0), Color: core.ColorTextMuted})},
+		core.Text{Content: tr.VariableDark(), Style: ui.TypeCaption.Merge(core.Style{FlexGrow: variableValueGrow, FlexBasis: core.Pt(0), Color: core.ColorTextMuted})},
 	}}
 	rows := []core.Node{head}
 	group := ""
@@ -118,7 +117,7 @@ func variablesTable(cx *core.Scope, vars *flowfile.Variables, modes []string) co
 			group = g
 			if g != "" {
 				rows = append(rows, core.Text{Content: g, TestID: "variables-group-" + g,
-					Style: ui.TypeLabel.Merge(core.Style{Padding: core.Edges{Top: 16, Bottom: 4}}), StyleFunc: ui.Colored(colors.Text)})
+					Style: ui.TypeLabel.Merge(core.Style{Padding: core.Edges{Top: 16, Bottom: 4}, Color: core.ColorText})})
 			}
 		}
 		appearanceModes := func(m string) []string { return append(slices.Clone(modes), m) }
@@ -133,7 +132,7 @@ func variablesTable(cx *core.Scope, vars *flowfile.Variables, modes []string) co
 		rows = append(rows, core.View{TestID: "variable-" + name, Style: core.Style{Direction: core.Row, Gap: 16, AlignItems: core.AlignCenter, Padding: core.Symmetric(10, 0)},
 			StyleFunc: line, Children: []core.Node{
 				core.Text{Content: label, MaxLines: 1, Label: name,
-					Style: ui.TypeCode.Merge(core.Style{Width: core.Pt(variableNameWidth), FlexShrink: core.Shrink(0)}), StyleFunc: ui.Colored(colors.Text)},
+					Style: ui.TypeCode.Merge(core.Style{Width: core.Pt(variableNameWidth), FlexShrink: core.Shrink(0), Color: core.ColorText})},
 				cell(light, "light", "variable-"+name+"-light"),
 				cell(dark, "dark", "variable-"+name+"-dark"),
 			}})
@@ -151,8 +150,8 @@ func variableCell(cx *core.Scope, r flowfile.Resolved, name, src, testID string)
 	v, ok := r.Values[name]
 	if !ok {
 		return core.View{TestID: testID, Style: grow, Children: []core.Node{
-			ui.Icon(lucide.TriangleAlert, 14, colors.Danger),
-			core.Text{Content: r.Problems[name], MaxLines: 2, Style: ui.TypeCaption.Merge(core.Style{FlexShrink: core.Shrink(1)}), StyleFunc: ui.Colored(colors.Danger)},
+			core.Icon{SVG: lucide.TriangleAlert(), Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorDanger}},
+			core.Text{Content: r.Problems[name], MaxLines: 2, Style: ui.TypeCaption.Merge(core.Style{FlexShrink: core.Shrink(1), Color: core.ColorDanger})},
 		}}
 	}
 	var kids []core.Node
@@ -163,17 +162,15 @@ func variableCell(cx *core.Scope, r flowfile.Resolved, name, src, testID string)
 			StyleFunc: func() core.Style { return core.Style{BorderColor: colors.Border()} }})
 	case flowfile.LengthValue:
 		kids = append(kids, core.View{Style: core.Style{Width: core.Pt(24), AlignItems: core.AlignStart, FlexShrink: core.Shrink(0)}, Children: []core.Node{
-			core.View{Style: core.Style{Width: core.Pt(core.Points(min(max(v.Num, 1), 24))), Height: core.Pt(6), CornerRadius: 3},
-				StyleFunc: ui.Filled(colors.Muted)}}})
+			core.View{Style: core.Style{Width: core.Pt(core.Points(min(max(v.Num, 1), 24))), Height: core.Pt(6), CornerRadius: 3, Background: core.ColorTextMuted}}}})
 	case flowfile.StringValue:
 		if strings.HasPrefix(name, "font") {
-			kids = append(kids, core.Text{Content: "Aa", Style: core.Style{FontSize: 16, LineHeight: 24, FontFamily: v.Str, Width: core.Pt(24), FlexShrink: core.Shrink(0)},
-				StyleFunc: ui.Colored(colors.Text)})
+			kids = append(kids, core.Text{Content: "Aa", Style: core.Style{FontSize: 16, LineHeight: 24, FontFamily: v.Str, Width: core.Pt(24), FlexShrink: core.Shrink(0), Color: core.ColorText}})
 		}
 	}
-	text := []core.Node{core.Text{Content: v.String(), MaxLines: 1, Style: ui.TypeCode, StyleFunc: ui.Colored(colors.Text)}}
+	text := []core.Node{core.Text{Content: v.String(), MaxLines: 1, Style: ui.TypeCode.Merge(core.Style{Color: core.ColorText})}}
 	if s := strings.TrimSpace(src); s != "" && s != v.String() {
-		text = append(text, core.Text{Content: s, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{FontFamily: ui.Mono}), StyleFunc: ui.Colored(colors.Muted)})
+		text = append(text, core.Text{Content: s, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{FontFamily: ui.Mono, Color: core.ColorTextMuted})})
 	}
 	kids = append(kids, core.View{Style: core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Children: text})
 	return core.View{TestID: testID, Style: grow, Children: kids}

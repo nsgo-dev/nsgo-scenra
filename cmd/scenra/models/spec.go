@@ -12,7 +12,7 @@ import (
 var SpecFormats = []string{"cad", "sculpt", "assembly", "texture", "scene", "material", "animation", "cutscene"}
 
 // CLISpecFormats are the Kiln formats left to the kiln command line, whose own skill and `kiln spec` teach them, as they serve capabilities outside Scenra's built-in authoring and display.
-var CLISpecFormats = []string{"reference", "batch", "character", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "roadnet", "hairguides", "texlayer", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape"}
+var CLISpecFormats = []string{"reference", "batch", "character", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "roadnet", "hairguides", "texlayer", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape", "achievements", "captions", "statesmap", "portrait", "tilemap3d", "cardface", "palette", "cuekit", "foliagerules", "link", "rigremap", "pattern", "landmarks"}
 
 var (
 	reKilnSpecFix   = regexp.MustCompile(`kiln spec ([a-z0-9-]+) lists the keys`)
@@ -55,7 +55,7 @@ func sanitizeSpec(format, raw string) string {
 			"sculpt only: kiln sculpt flags", "sculpt only: sculpt build options",
 			"kiln sculpt's flags of the same names; unset keeps its defaults.", "Sculpt build options; unset keeps its defaults.",
 			" (added to -seed)", "",
-			"layer shading a -basecolor input", "layer shading a basecolor input",
+			"shading a -basecolor input", "shading a basecolor input",
 			"Convex edges of a -curvature input.", "Convex edges of a curvature map.",
 			"Hollows of -ao and -curvature inputs.", "Hollows of AO and curvature maps.",
 			"-renderer pathtrace shades", "Path tracing shades",

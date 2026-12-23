@@ -168,22 +168,21 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 	row := func(cx *core.Scope, en SidebarEntry) core.Node {
 		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			Children: []core.Node{
-				ui.IconOf(entryIcon(en), 14, colors.Muted),
+				core.Icon{SVGFunc: entryIcon(en), Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorTextMuted}},
 				core.Text{Content: en.Name, MaxLines: 1,
-					Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Text)},
+					Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorText})},
 				core.View{Style: core.Style{FlexGrow: 1}},
-				changeCounts(cx, func() (change, bool) { c, ok := e.changes.Get()[en.Path]; return c, ok }),
+				changeCounts(func() (change, bool) { c, ok := e.changes.Get()[en.Path]; return c, ok }),
 			}}
 	}
 	variables := ui.SidebarItem{ID: variablesItem, Text: tr.Variables(), TestID: "sidebar-variables",
 		Content: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			Children: []core.Node{
-				ui.IconOf(lucide.Palette, 14, colors.Muted),
-				core.Text{Content: tr.Variables(), MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}),
-					StyleFunc: ui.Colored(colors.Text)},
+				core.Icon{SVGFunc: lucide.Palette, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorTextMuted}},
+				core.Text{Content: tr.Variables(), MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorText})},
 				core.View{Style: core.Style{FlexGrow: 1}},
 				core.Text{ContentFunc: func() string { return strconv.Itoa(e.VariableCount()) },
-					Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
+					Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 			}}}
 	sections := func() []ui.SidebarSection {
 		gs := groups.Get()
@@ -212,7 +211,7 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 			case tabComponents:
 				note = tr.ComponentsNone()
 			}
-			out[0].Note = core.Text{Content: note, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)}
+			out[0].Note = core.Text{Content: note, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}
 		}
 		// An empty section would still take the gap between sections.
 		if len(out[0].Items) == 0 && out[0].Note == nil {
@@ -240,7 +239,7 @@ func sidebar(cx *core.Scope, e *Editor, floating bool) core.Node {
 		ui.Sidebar{TestID: "files", SectionsFunc: sections, Selected: selected, OnSelect: choose},
 	}}
 	noFolder := core.View{Style: core.Style{Padding: core.Symmetric(8, 12), Gap: 10}, Children: []core.Node{
-		core.Text{Content: tr.NoFolder(), Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
+		core.Text{Content: tr.NoFolder(), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 		ui.Button{Text: tr.OpenFolder(), Icon: lucide.FolderOpen, Variant: ui.ButtonOutline, OnPress: e.OpenFolder, TestID: "sidebar-open-folder"},
 	}}
 	style := core.Style{FlexShrink: core.Shrink(0), Padding: core.Edges{Top: 8}}
@@ -297,17 +296,16 @@ func fileMenu(cx *core.Scope, e *Editor, rel string) []core.Node {
 
 // changeCounts are the lines a file added and removed since the last
 // commit, as Git tells them, nothing while it tells none.
-func changeCounts(cx *core.Scope, of func() (change, bool)) core.Node {
-	colors := ui.ColorsOf(cx)
-	count := func(sign string, n func(change) int, color func() core.Color, testID string) core.Node {
+func changeCounts(of func() (change, bool)) core.Node {
+	count := func(sign string, n func(change) int, color core.Color, testID string) core.Node {
 		return core.Show{When: func() bool { c, ok := of(); return ok && n(c) > 0 }, Then: func(*core.Scope) core.Node {
 			return core.Text{ContentFunc: func() string { c, _ := of(); return sign + strconv.Itoa(n(c)) }, TestID: testID,
-				Style: ui.TypeCaption.Merge(core.Style{FlexShrink: core.Shrink(0), FontVariant: core.FontTabularNums}), StyleFunc: ui.Colored(color)}
+				Style: ui.TypeCaption.Merge(core.Style{FlexShrink: core.Shrink(0), FontVariant: core.FontTabularNums, Color: color})}
 		}}
 	}
 	return core.View{Style: core.Style{Direction: core.Row, Gap: 4, FlexShrink: core.Shrink(0)}, Children: []core.Node{
-		count("+", func(c change) int { return c.added }, colors.Up, "change-added"),
-		count("−", func(c change) int { return c.removed }, colors.Down, "change-removed"),
+		count("+", func(c change) int { return c.added }, core.ColorSuccess, "change-added"),
+		count("−", func(c change) int { return c.removed }, ui.ColorDown, "change-removed"),
 	}}
 }
 
@@ -321,9 +319,8 @@ func workspacePane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 	message := func(icon func() *core.SVG, text string, actions ...core.Node) core.Node {
 		return core.View{Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(32), Gap: 12},
 			Children: []core.Node{
-				ui.Icon(icon, 32, colors.Muted),
-				core.Text{Content: text, Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(360)},
-					StyleFunc: ui.Colored(colors.Muted)},
+				core.Icon{SVG: icon(), Style: core.Style{Width: core.Pt(32), Height: core.Pt(32), Color: core.ColorTextMuted}},
+				core.Text{Content: text, Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(360), Color: core.ColorTextMuted}},
 				core.View{Style: core.Style{Direction: core.Row, Gap: 8, Margin: core.Edges{Top: 4}}, Children: actions},
 			}}
 	}
@@ -344,7 +341,7 @@ func workspacePane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 	// its flow pane must.
 	// What floats over the workspace covers its backdrop, which the
 	// canvases draw on beyond their frames, laid out clear of it.
-	return core.View{Style: ui.FillRest.Merge(core.Style{Overflow: core.Hidden}), StyleFunc: ui.Filled(colors.Inset), Children: []core.Node{core.View{
+	return core.View{Style: ui.FillRest.Merge(core.Style{Overflow: core.Hidden, Background: ui.ColorInset}), Children: []core.Node{core.View{
 		StyleFunc: func() core.Style { return ui.FillRest.Merge(core.Style{Margin: e.insets.Get()}) }, Children: []core.Node{
 			probeLayer(cx, e),
 			core.Show{When: e.empty,
@@ -404,13 +401,11 @@ func brokenPane(cx *core.Scope, e *Editor, ask func(prompt string)) core.Node {
 // problemPane tells problem, why a file of the folder does not read, and with ask asks the assistant to fix it with the prompt fix gives.
 func problemPane(cx *core.Scope, e *Editor, problem func() string, ask func(prompt string), fix func() string, testID string) core.Node {
 	tr := locales.For(cx)
-	colors := ui.ColorsOf(cx)
 	return core.View{TestID: testID, Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(32), Gap: 12},
 		Children: []core.Node{
-			ui.Icon(lucide.FileExclamationPoint, 32, colors.Danger),
-			ui.Text(tr.FileBroken(), 15, ui.Semibold, colors.Text),
-			core.Text{ContentFunc: problem, TestID: "file-problem", Style: ui.TypeCode.Merge(core.Style{TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(480)}),
-				StyleFunc: ui.Colored(colors.Muted)},
+			core.Icon{SVG: lucide.FileExclamationPoint(), Style: core.Style{Width: core.Pt(32), Height: core.Pt(32), Color: core.ColorDanger}},
+			core.Text{Content: tr.FileBroken(), Style: core.Style{FontSize: 15, FontWeight: ui.Semibold, Color: core.ColorText}},
+			core.Text{ContentFunc: problem, TestID: "file-problem", Style: ui.TypeCode.Merge(core.Style{TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(480), Color: core.ColorTextMuted})},
 			core.Show{When: func() bool { return ask != nil }, Then: func(*core.Scope) core.Node {
 				return ui.Button{Text: tr.FixFile(), Icon: lucide.Sparkles, Variant: ui.ButtonPrimary, TestID: "fix-file",
 					Disabled: e.Working,

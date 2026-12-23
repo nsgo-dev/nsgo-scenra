@@ -118,10 +118,9 @@ func withVariants(cx *core.Scope, f flowfile.File, i int, drawing core.Node, sti
 		return drawing
 	}
 	tr := locales.For(cx)
-	colors := ui.ColorsOf(cx)
 	state := func(name string, d core.Node, testID string) core.Node {
 		return core.View{TestID: testID, Style: core.Style{Gap: 8, AlignItems: core.AlignStart}, Children: []core.Node{d,
-			core.Text{Content: name, MaxLines: 1, Style: core.Style{FontSize: 12, LineHeight: 16, FontWeight: ui.Medium}, StyleFunc: ui.Colored(colors.Muted)}}}
+			core.Text{Content: name, MaxLines: 1, Style: core.Style{FontSize: 12, LineHeight: 16, FontWeight: ui.Medium, Color: core.ColorTextMuted}}}}
 	}
 	states := []core.Node{state(tr.ComponentDefault(), drawing, "variant")}
 	for _, v := range variants {
@@ -364,7 +363,7 @@ func showcaseBoard(cx *core.Scope, files func() []entry, parts func() components
 					Style: core.Style{Width: core.Pt(core.Points(w)), Height: core.Pt(brokenHeight), CornerRadius: 12, BorderWidth: 1,
 						BorderStyle: core.BorderDashed, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
 					StyleFunc: func() core.Style { return core.Style{BorderColor: colors.Danger()} },
-					Children:  []core.Node{ui.Icon(lucide.FileX, 24, colors.Danger)}}
+					Children:  []core.Node{core.Icon{SVG: lucide.FileX(), Style: core.Style{Width: core.Pt(24), Height: core.Pt(24), Color: core.ColorDanger}}}}
 			}
 			nodes = append(nodes,
 				core.Dynamic(func(cx *core.Scope) core.Node {
@@ -431,9 +430,8 @@ func showcasePane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 	})
 	empty := core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0),
 		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 10}, Children: []core.Node{
-		ui.Icon(lucide.Component, 28, colors.Muted),
-		core.Text{Content: tr.ComponentsEmpty(), Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(320)},
-			StyleFunc: ui.Colored(colors.Muted)}}}
+		core.Icon{SVG: lucide.Component(), Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), Color: core.ColorTextMuted}},
+		core.Text{Content: tr.ComponentsEmpty(), Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(320), Color: core.ColorTextMuted}}}}
 	picture := showcaseBoard(cx, e.files.Get, e.parts.Get, e.assets.Get, e.OutlinesHidden, c.Zoom,
 		func() string { return e.shownLocale(cx) }, e.DesignTheme, e.opts.Models, true, empty, "showcase")
 	var bar core.Node = core.Group{}

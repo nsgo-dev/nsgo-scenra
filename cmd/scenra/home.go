@@ -34,9 +34,8 @@ func homePage(cx *core.Scope, t *tabs) core.Node {
 	none := func() bool { return len(t.recent.list.Get()) == 0 }
 	openFolder := ui.Button{Text: w.OpenFolder(), Icon: lucide.FolderOpen, Variant: ui.ButtonOutline, OnPress: t.pick, TestID: "home-open-folder"}
 	empty := core.View{TestID: "recent-empty", Style: core.Style{AlignItems: core.AlignCenter, Gap: 16, Padding: core.Symmetric(64, 0)}, Children: []core.Node{
-		ui.Icon(lucide.FolderOpen, 32, colors.Muted),
-		core.Text{Content: tr.RecentEmpty(), Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(360)},
-			StyleFunc: ui.Colored(colors.Muted)},
+		core.Icon{SVG: lucide.FolderOpen(), Style: core.Style{Width: core.Pt(32), Height: core.Pt(32), Color: core.ColorTextMuted}},
+		core.Text{Content: tr.RecentEmpty(), Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(360), Color: core.ColorTextMuted}},
 		ui.Button{Text: w.OpenFolder(), Icon: lucide.FolderOpen, OnPress: t.pick, TestID: "home-open-folder"},
 	}}
 	cards := core.View{TestID: "recent", Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 20}, Children: []core.Node{
@@ -65,8 +64,8 @@ func homePage(cx *core.Scope, t *tabs) core.Node {
 			return core.Style{Background: ui.Alpha(colors.Accent(), .06), BorderColor: colors.Accent()}
 		},
 		Children: []core.Node{
-			ui.Icon(lucide.FolderDown, 28, colors.Accent),
-			ui.Text(tr.DropToOpen(), 13, ui.Medium, colors.Accent),
+			core.Icon{SVG: lucide.FolderDown(), Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), Color: core.ColorAccent}},
+			core.Text{Content: tr.DropToOpen(), Style: core.Style{FontSize: 13, FontWeight: ui.Medium, Color: core.ColorAccent}},
 		}}
 	return core.View{TestID: "home-drop", Style: ui.FillRest, OnFileDrop: drop,
 		OnFileDragEnter: func() { dragging.Set(true) }, OnFileDragLeave: func() { dragging.Set(false) },
@@ -74,8 +73,8 @@ func homePage(cx *core.Scope, t *tabs) core.Node {
 			ui.ScrollView{TestID: "home", Style: ui.FillRest, Children: []core.Node{
 				core.View{Style: core.Style{Padding: core.All(32), Gap: 20}, Children: []core.Node{
 					core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}, Children: []core.Node{
-						ui.Text(tr.Recent(), 20, ui.Semibold, colors.Text),
-						ui.Spacer{},
+						core.Text{Content: tr.Recent(), Style: core.Style{FontSize: 20, FontWeight: ui.Semibold, Color: core.ColorText}},
+						core.Spacer(),
 						core.Show{When: func() bool { return !none() }, Then: func(*core.Scope) core.Node { return openFolder }},
 					}},
 					core.Show{When: none,
@@ -123,13 +122,13 @@ func recentCard(cx *core.Scope, t *tabs, item func() recentFolder) core.Node {
 		return scenraview.Cover{Folder: dir, File: file.Get(), Models: t.models, TestID: "recent-cover",
 			Style: core.Style{Height: core.Pt(coverHeight)},
 			Empty: core.View{TestID: id, Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0),
-				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}, Children: []core.Node{ui.Icon(icon, 28, colors.Muted)}}}
+				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}, Children: []core.Node{core.Icon{SVG: icon(), Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), Color: core.ColorTextMuted}}}}}
 	})
-	name := core.Text{Content: filepath.Base(dir), MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FontWeight: ui.Medium}), StyleFunc: ui.Colored(colors.Text)}
+	name := core.Text{Content: filepath.Base(dir), MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{FontWeight: ui.Medium, Color: core.ColorText})}
 	where := core.Text{Content: homeRelative(filepath.Dir(dir)), MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle,
-		Style: ui.TypeCaption.Merge(ui.FillRest), StyleFunc: ui.Colored(colors.Muted)}
+		Style: ui.TypeCaption.Merge(ui.FillRest).Merge(core.Style{Color: core.ColorTextMuted})}
 	opened := core.Text{TestID: "recent-opened", ContentFunc: func() string { return openedDate(cx, item().Opened) }, MaxLines: 1,
-		Style: ui.TypeCaption.Merge(core.Style{FlexShrink: core.NoShrink}), StyleFunc: ui.Colored(colors.Muted)}
+		Style: ui.TypeCaption.Merge(core.Style{FlexShrink: core.NoShrink, Color: core.ColorTextMuted})}
 	open := func() {
 		if t.openFolder(dir) == nil {
 			missing.Set(!isDir(dir))

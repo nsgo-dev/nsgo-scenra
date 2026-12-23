@@ -3,9 +3,9 @@ module github.com/nsgo-dev/nsgo-scenra
 go 1.27.5
 
 require (
-	github.com/nsgo-dev/headless-kiln/apps/kiln v0.0.0-20261219080652-63ee1de1d435
-	github.com/nsgo-dev/nsgo v0.7.1-nightly.20261218
-	github.com/nsgo-dev/nsgo-agio v0.5.2-0.20261218154857-fcb5555f3306
+	github.com/nsgo-dev/headless-kiln/apps/kiln v0.0.0-20261223071937-08e5fe7f2140
+	github.com/nsgo-dev/nsgo v0.7.1-nightly.20261222.0.20261223032243-0d43b84ea3bb
+	github.com/nsgo-dev/nsgo-agio v0.5.2-0.20261223075204-fdb5a25ac9f0
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/text v0.45.0
 )
@@ -30,7 +30,7 @@ require (
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/makiuchi-d/gozxing v0.1.1 // indirect
 	github.com/modelcontextprotocol/go-sdk v1.9.1 // indirect
-	github.com/nsgo-dev/nsgo-game v0.7.0 // indirect
+	github.com/nsgo-dev/nsgo-game v0.7.1-0.20261222232328-e0652a7b444a // indirect
 	github.com/qmuntal/opc v0.7.10 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
@@ -39,7 +39,7 @@ require (
 	github.com/yldm-tech/ai-logo/nsgo v1.22.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
-	github.com/zalando/go-keyring v0.2.8 // indirect
+	github.com/zalando/go-keyring v0.2.9 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/mod v0.44.0 // indirect

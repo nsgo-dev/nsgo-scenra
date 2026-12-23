@@ -699,9 +699,9 @@ func device3DToolbar(cx *core.Scope, e *Editor) core.Node {
 				}
 			},
 			Children: []core.Node{
-				ui.Icon(curIcon, 15, colors.Text),
-				core.Text{Content: curName, MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{MaxWidth: core.Pt(150)}), StyleFunc: ui.Colored(colors.Text)},
-				ui.Icon(lucide.ChevronDown, 13, colors.Muted),
+				core.Icon{SVG: curIcon(), Style: core.Style{Width: core.Pt(15), Height: core.Pt(15), Color: core.ColorText}},
+				core.Text{Content: curName, MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{MaxWidth: core.Pt(150), Color: core.ColorText})},
+				core.Icon{SVG: lucide.ChevronDown(), Style: core.Style{Width: core.Pt(13), Height: core.Pt(13), Color: core.ColorTextMuted}},
 			},
 		}
 

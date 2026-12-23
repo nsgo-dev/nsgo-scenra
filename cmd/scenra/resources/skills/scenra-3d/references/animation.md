@@ -13,8 +13,8 @@ ColorKey: color:s, interp:s, time:n
 Event: args:{name:any}, name:s, time:n
 FrameKey: frame:s, time:n
 Key: in:[n], interp:s, out:[n], time:n, value:n
-SoundKey: sound:s, time:n
-Track: colors:[ColorKey], extrapolate:constant|linear|cycle|cycleOffset|pingPong, frames:[FrameKey], keys:[Key], noise:any, property:s, target:s
+SoundKey: offset:n, pitch:n, sound:s, time:n, volume:n
+Track: capture:b, colors:[ColorKey], extrapolate:constant|linear|cycle|cycleOffset|pingPong, frames:[FrameKey], keys:[Key], noise:any, property:s, target:s
 TrackNoise: amplitude:n, frequency:n, octaves:i, seed:i
 Example:
 type: animation

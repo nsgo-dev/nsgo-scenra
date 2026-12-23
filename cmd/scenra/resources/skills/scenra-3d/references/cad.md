@@ -2,17 +2,18 @@
 
 # CAD format
 
-*.cad.yaml, exact watertight polyhedral solids.
+*.cad.yaml, watertight polyhedral solids.
 
 ```text
-+Y up (up:z +Z), +Z front, +X right; RH rot. revolve/loft/sweep/mesh keep coords, others centre at origin. 1 mesh/root part.
-Types: s str, b bool, i int, n num, e expr over params ('w/2+1'; + - * / % ^, pi tau e, sin cos tan asin acos atan atan2 sqrt abs floor ceil round deg(x)=x*pi/180 rad(x)=x*180/pi pow hypot clamp min max), v2 [e,e], v3 [e,e,e]; variant keys e unless typed. rad/*Deg. ! req, =def, a|b alias/choice.
-Order: local ops, scale, mirror, rot, move, on, align, world ops, pattern. on/align use earlier siblings. Booleans union tools.
++Y up (up:z +Z), +Z front, +X right; RH rot. revolve/loft/sweep/mesh keep coords; others centre. 1 mesh/root.
+Types: s str, b bool, i int, n num, e expr over params ('w/2+1'; + - * / % ^, pi tau e, sin cos tan asin acos atan atan2 sqrt abs floor ceil round deg(x)=x*pi/180 rad(x)=x*180/pi pow hypot clamp min max), v2 [e,e], v3 [e,e,e]; variant keys: e. rad/*Deg. ! req, =def, a|b choice.
+Order: local ops, scale, mirror, rot, move, on, align, world ops, pattern. on/align: earlier siblings; booleans union tools.
 Selectors: name, list(OR), map(AND). top/bottom ±up, sides vertical, *_rim borders, cut walls inner.
 File: version!:i (1), name:s, units:m|mm|cm|in=m, up:y|z=y, palette:s (.hex), params:{name:e}, materials:{name:Material}|[Material], templates:{name:Template}|[Template], parts!:[Part]
-Material: name:s, color:s='#d3d7dd' (#rrggbb[aa]), roughness:n=0.45, metallic:n=0, emissive:s, emissiveIntensity,alpha:n=1, transmission,clearcoat,clearcoatRoughness:n=0, sheen:Sheen, subsurface:Subsurface
+Material: name:s, color:s='#d3d7dd' (#rrggbb[aa]), roughness:n=0.45, metallic:n=0, emissive:s, emissiveIntensity,alpha:n=1, transmission,clearcoat,clearcoatRoughness:n=0, sheen:Sheen, subsurface:Subsurface, texture:s|Texture
 Sheen: color:s, strength,roughness:n
 Subsurface: color:s, amount,radius:n
+Texture: preset!:s, wearColor,grimeColor:s, scale:n=1, size:i=512, seed:i=0, bump,edgeWear,creviceGrime:n
 Template: name:s, params:{name:e}, parts!:[Part]
 Part: name:s, material:s (inherited), primitive|shape:variant, use:s, with:{name:e}, parts|children:[Part] (group), move|pos:v3, rot:v3 (Rz·Ry·Rx), rotDeg:v3, scale:e|v3, mirror:x|y|z|[axes]|[b,b,b] (about origin), on:s|On, align:Align, pattern:Pattern, ops|modifiers:[Op]
  box|cube: size:v3 (or:), width=1, height=1, depth=1

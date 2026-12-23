@@ -187,7 +187,7 @@ func toolbarMenuFace(cx *core.Scope, icon func() *core.SVG, label string, select
 				Active:     &core.Style{Background: ui.Alpha(colors.Text(), press)},
 			}
 		},
-		Children: []core.Node{ui.IconOf(icon, 16.8, colors.Text)},
+		Children: []core.Node{core.Icon{SVGFunc: icon, Style: core.Style{Width: core.Pt(16.8), Height: core.Pt(16.8), Color: core.ColorText}}},
 	}
 	return ui.Tooltip{Text: label, Placement: core.PlaceBottom, Trigger: face}
 }
@@ -382,7 +382,7 @@ func (w Window) Render(cx *core.Scope) core.Node {
 	// the focus in its composer on a press away.
 	leave := func(core.MouseButtonEvent) { e.a.collapse() }
 	leaveFocus := func() { e.a.collapse() }
-	return core.View{Style: ui.FillRest, StyleFunc: ui.Filled(colors.Inset), Children: []core.Node{
+	return core.View{Style: ui.FillRest.Merge(core.Style{Background: ui.ColorInset}), Children: []core.Node{
 		core.View{TestID: "workspace", Style: fill, OnMouseDown: leave, OnFocusIn: leaveFocus, Children: []core.Node{Workspace{Editor: e}}},
 		core.View{Style: fill.Merge(through), Children: []core.Node{
 			core.Show{When: func() bool { return !w.NoHeader }, Then: func(*core.Scope) core.Node {

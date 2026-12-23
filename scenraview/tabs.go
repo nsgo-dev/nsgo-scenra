@@ -310,7 +310,7 @@ func sideTabs(cx *core.Scope, e *Editor) core.Node {
 				options := make([]ui.Option[string], 0, len(tabs))
 				for _, t := range tabs {
 					options = append(options, ui.Option[string]{Value: t.Key, Label: t.Label, TestID: "tab-" + strings.TrimSuffix(strings.ReplaceAll(t.Key, ":", "-"), "-"),
-						Content: ui.Tooltip{Text: t.Label, Placement: core.PlaceBottom, Trigger: ui.Icon(icon(t), 16, ui.Inherited)}})
+						Content: ui.Tooltip{Text: t.Label, Placement: core.PlaceBottom, Trigger: core.Icon{SVG: icon(t)(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16)}}}})
 				}
 				return options
 			},

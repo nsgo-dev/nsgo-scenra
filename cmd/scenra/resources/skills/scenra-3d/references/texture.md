@@ -7,7 +7,7 @@
 ```text
 Types: s string, b bool, i integer, n number, v2 [n,n], colours '#rrggbb'. ! required, =default, a|b choice.
 Layers apply in order. of, mask and warp name earlier layers, or height, slope, curvature and cavity: maps of the height the layers above left. period counts cells per tile; warp shifts by (field-0.5)*warpAmount.
-File: version!:i (1), name:s, size:i|v2=512 (N or [w,h], powers of two 64..4096), seed:i, palette:s (.hex file every colour must be from), color:s='#808080', roughness:n=0.5, metallic:n=0, emissive:s, bump:n=1 (normal strength), occlusion:n=0 (AO from cavity), tone:s (layer shading a basecolor input), wear:Wear, grime:Grime, layers:[Layer] (! unless strips), strips:[Strip] (trim sheet bands, top first, in place of layers)
+File: version!:i (1), name:s, size:i|v2=512 (N or [w,h], powers of two 64..4096), seed:i, palette:s (.hex file every colour must be from), color:s='#808080', roughness:n=0.5, metallic:n=0, emissive:s, bump:n=1 (normal strength), occlusion:n=0 (AO from cavity), tone:s (layer or node shading a basecolor input), wear:Wear, grime:Grime, layers:[Layer] (! unless strips or graph), strips:[Strip] (trim sheet bands, top first, in place of layers), graph:Graph (in place of layers)
 Wear: Convex edges of a curvature map. color:s, roughness:n=0.3, metallic:n (file's), amount:n, chip:b (recessed chips)
 Grime: Hollows of AO and curvature maps. color:s, amount:n
 Layer: Its field (0..1 from pattern, then levels, mapRange, math, pow, steps, invert) paints the channels it sets with coverage opacity*mask. name:s (for of, mask, warp, mathWith and tone), pattern!:variant, seed:i=0 (added to the file's), warp:s, warpAmount:n=1 (cells), levels:v2, mapRange:v4 ([fromMin,fromMax,toMin,toMax]), mapClamp:b=true, mapInterp:linear|stepped|smoothstep|smootherstep=linear, math:abs|sin|cos|fract|snap|min|max|pingpong, mathValue:n=0.5, mathWith:s (layer or derived field for binary math), pow:n, steps:i, invert:b, mask:s, opacity:n=1, blend:mix|multiply|add|screen|overlay|darken|lighten|soft_light|color_dodge|color_burn|difference|exclusion=mix (color, emissive), rampInterp:linear|constant|ease|bspline=linear, color:s|[s|ColorStop] (one paints where high, list is a ramp), hsv:v3 ([hueShift,satMul,valMul]), brightnessContrast:v2 ([brightness,contrast]), roughness,metallic:n|[n], height:n (adds height*field), emissive:s|[s|ColorStop]
@@ -34,6 +34,18 @@ Layer: Its field (0..1 from pattern, then levels, mapRange, math, pow, steps, in
  product: of!:[s]
 ColorStop: pos:n, color!:s
 Strip: name!:s, height!:i px (power of two >= 64; heights add up to the sheet's), preset:s (or texture), texture:s (*.texture.yaml path), seed:i, scale:n
+Graph: Nodes read each other by name in any order; paint steps paint fields as layers do, in order; height names the field the normal map and occlusion derive from. nodes!:[Node], paint:[Paint], height:s
+Node: A field, shaped as a layer's is, or a vector. name!:s, node!:variant, period:i|v2, octaves:i, lacunarity,gain:n, seed:i, metric:s, smoothness,offset,gap,bevel,jitter:n, count:i, length,width,angle:n, wave:s, distortion:n, detail,scale,scaleY:i, weights:[n], bias:n, warp:s, warpAmount:n, levels:v2, mapRange:v4, mapClamp:b, mapInterp,math:s, mathValue:n, mathWith:s, pow:n, steps:i, invert:b
+ noise|fbm|voronoi|bricks|tiles|planks|stripes|gradient|scratches|weave|sum|product|perlin|musgrave|ridged|hetero_terrain|wave|checker|linear_gradient|spherical_gradient|diagonal_gradient|cells: a layer pattern and its keys; vector replaces its UV
+ height|slope|curvature|cavity: of!:[s]; map of one field over the flat tile
+ uv: texture UV
+ position|normal: space:object|world=object
+ vector: value!:v3
+ combine: of!:[s]; three fields
+ separate: of!:[s], output:x|y|z=x
+ vmath: op!:add|subtract|multiply|divide|cross|scale|normalize|abs|dot|length|distance, of!:[s], factor=1; dot, length, distance give a field
+ noise3d|fbm3d|voronoi3d: vector:s=position, frequency=1, output:f1|edge|cell=f1 (voronoi3d); fbm3d takes octaves, lacunarity, gain
+Paint: A layer's channel keys, painting field. field!:s, mask:s, opacity:n, blend,rampInterp:s, color:s|[s|ColorStop], hsv:v3, brightnessContrast:v2, roughness,metallic:n|[n], emissive:s|[s|ColorStop]
 Example:
 version: 1
 color: '#8a3b2a'

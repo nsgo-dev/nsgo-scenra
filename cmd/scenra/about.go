@@ -45,8 +45,8 @@ func appVersion(tr locales.Messages) string {
 func aboutSettings(cx *core.Scope) ui.SettingsCategory {
 	tr := locales.For(cx)
 	link := func(id, title string, icon func() *core.SVG, text, href string, keywords ...string) ui.SettingsItem {
-		return ui.SettingsItem{ID: id, Title: title, Keywords: keywords, Leading: aboutIconTile(cx, icon),
-			Control: aboutLink(cx, "about-"+id, text, href)}
+		return ui.SettingsItem{ID: id, Title: title, Keywords: keywords, Leading: aboutIconTile(icon),
+			Control: aboutLink("about-"+id, text, href)}
 	}
 	updates := searchWords(tr.UpdateKeywords(), "version", "update", tr.CheckForUpdates())
 	groups := []ui.SettingsGroup{{
@@ -118,15 +118,13 @@ func updatesKey(cx *core.Scope) string {
 // aboutHeader is the app's icon, name and tagline over its version and the check for updates.
 func aboutHeader(cx *core.Scope) core.Node {
 	tr := locales.For(cx)
-	colors := ui.ColorsOf(cx)
 	return core.View{TestID: "about-header", Style: core.Style{AlignItems: core.AlignCenter, Padding: core.Edges{Top: 28, Bottom: 24}}, Children: []core.Node{
 		core.Image{Source: core.ImageSource{Data: aboutIcon}, Label: tr.AppName(), Style: core.Style{Width: core.Pt(88), Height: core.Pt(88)}},
 		core.Text{Content: tr.AppName(), Style: core.Style{FontSize: 24, LineHeight: 30, FontWeight: ui.Semibold, Margin: core.Edges{Top: 14}}},
-		core.Text{Content: tr.Tagline(), Style: ui.TypeBody.Merge(core.Style{Margin: core.Edges{Top: 4}}), StyleFunc: ui.Colored(colors.Muted)},
-		core.View{TestID: "about-version", Style: core.Style{Margin: core.Edges{Top: 14}, Padding: core.Symmetric(3, 10), CornerRadius: 999},
-			StyleFunc: ui.Filled(colors.Inset), Children: []core.Node{
-				core.Text{Content: appVersion(tr), Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
-			}},
+		core.Text{Content: tr.Tagline(), Style: ui.TypeBody.Merge(core.Style{Margin: core.Edges{Top: 4}, Color: core.ColorTextMuted})},
+		core.View{TestID: "about-version", Style: core.Style{Margin: core.Edges{Top: 14}, Padding: core.Symmetric(3, 10), CornerRadius: 999, Background: ui.ColorInset}, Children: []core.Node{
+			core.Text{Content: appVersion(tr), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
+		}},
 		core.View{Style: core.Style{Margin: core.Edges{Top: 16}}, Children: []core.Node{
 			ui.Button{Text: tr.CheckForUpdates(), Icon: lucide.RefreshCw, Variant: ui.ButtonSecondary,
 				OnPress: func() { updater.Check(cx) }, TestID: "about-check-updates"},
@@ -135,28 +133,25 @@ func aboutHeader(cx *core.Scope) core.Node {
 }
 
 // aboutIconTile is a link row's icon on a quiet square.
-func aboutIconTile(cx *core.Scope, icon func() *core.SVG) core.Node {
-	colors := ui.ColorsOf(cx)
+func aboutIconTile(icon func() *core.SVG) core.Node {
 	return core.View{Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), CornerRadius: 7, AlignItems: core.AlignCenter,
-		JustifyContent: core.JustifyCenter, FlexShrink: core.Shrink(0)}, StyleFunc: ui.Filled(colors.Inset),
-		Children: []core.Node{ui.Icon(icon, 16, colors.Accent)}}
+		JustifyContent: core.JustifyCenter, FlexShrink: core.Shrink(0), Background: ui.ColorInset},
+		Children: []core.Node{core.Icon{SVG: icon(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: core.ColorAccent}}}}
 }
 
 // aboutLink is a link row's destination with an arrow saying it leaves the app.
-func aboutLink(cx *core.Scope, testID, text, href string) core.Node {
-	colors := ui.ColorsOf(cx)
+func aboutLink(testID, text, href string) core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4}, Children: []core.Node{
 		ui.Link{Text: text, Href: href, TestID: testID},
-		ui.Icon(lucide.ArrowUpRight, 14, colors.Muted),
+		core.Icon{SVG: lucide.ArrowUpRight(), Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorTextMuted}},
 	}}
 }
 
 // aboutFooter is the license and what Scenra is built on, in small print.
 func aboutFooter(cx *core.Scope) core.Node {
 	tr := locales.For(cx)
-	colors := ui.ColorsOf(cx)
 	text := func(s string) core.Node {
-		return core.Text{Content: s, Style: ui.TypeBody, StyleFunc: ui.Colored(colors.Muted)}
+		return core.Text{Content: s, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})}
 	}
 	link := func(id, s, href string) core.Node { return ui.Link{Text: s, Href: href, TestID: "about-" + id} }
 	return core.View{Style: core.Style{AlignItems: core.AlignCenter, Gap: 4, Padding: core.Symmetric(16, 0)}, Children: []core.Node{

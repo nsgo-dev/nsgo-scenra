@@ -30,7 +30,6 @@ type Preview struct {
 
 // Render implements core.Node.
 func (p Preview) Render(cx *core.Scope) core.Node {
-	colors := ui.ColorsOf(cx)
 	tr := locales.For(cx)
 
 	source := p.Source
@@ -53,14 +52,14 @@ func (p Preview) Render(cx *core.Scope) core.Node {
 		return previewBroken(cx, p.TestID, p.Style, err.Error())
 	}
 
-	bg := colors.Inset
+	bg := ui.ColorInset
 	if f.Kind == flowfile.Chart {
-		bg = colors.Background
+		bg = core.ColorBackground
 		if !hasFlowNodes(f) {
-			return previewEmpty(cx, p.TestID, p.Style, bg, tr.FlowEmpty())
+			return previewEmpty(p.TestID, p.Style, bg, tr.FlowEmpty())
 		}
 	} else if len(f.Screens) == 0 {
-		return previewEmpty(cx, p.TestID, p.Style, bg, tr.DesignEmpty())
+		return previewEmpty(p.TestID, p.Style, bg, tr.DesignEmpty())
 	}
 
 	c := &camera.State{}
@@ -81,11 +80,10 @@ func (p Preview) Render(cx *core.Scope) core.Node {
 		Children:  []core.Node{toolbar},
 	}
 	return core.View{
-		TestID:    p.TestID,
-		Style:     ui.FillRest.Merge(core.Style{Overflow: core.Hidden}).Merge(p.Style),
-		StyleFunc: ui.Filled(bg),
-		NoFocus:   true,
-		Children:  []core.Node{canvas},
+		TestID:   p.TestID,
+		Style:    ui.FillRest.Merge(core.Style{Overflow: core.Hidden}).Merge(p.Style).Merge(core.Style{Background: bg}),
+		NoFocus:  true,
+		Children: []core.Node{canvas},
 	}
 }
 
@@ -99,24 +97,21 @@ func hasFlowNodes(f flowfile.File) bool {
 }
 
 func previewBroken(cx *core.Scope, testID string, style core.Style, problem string) core.Node {
-	colors := ui.ColorsOf(cx)
 	tr := locales.For(cx)
 	return core.View{
-		TestID:    testID,
-		Style:     ui.FillRest.Merge(core.Style{AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(32), Gap: 12}).Merge(style),
-		StyleFunc: ui.Filled(colors.Background),
+		TestID: testID,
+		Style:  ui.FillRest.Merge(core.Style{AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(32), Gap: 12}).Merge(style).Merge(core.Style{Background: core.ColorBackground}),
 		Children: []core.Node{
 			core.View{
 				TestID: "file-broken",
 				Style:  core.Style{AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 12},
 				Children: []core.Node{
-					ui.Icon(lucide.FileExclamationPoint, 32, colors.Danger),
-					ui.Text(tr.FileBroken(), 15, ui.Semibold, colors.Text),
+					core.Icon{SVG: lucide.FileExclamationPoint(), Style: core.Style{Width: core.Pt(32), Height: core.Pt(32), Color: core.ColorDanger}},
+					core.Text{Content: tr.FileBroken(), Style: core.Style{FontSize: 15, FontWeight: ui.Semibold, Color: core.ColorText}},
 					core.Text{
-						Content:   problem,
-						TestID:    "file-problem",
-						Style:     ui.TypeCode.Merge(core.Style{TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(480)}),
-						StyleFunc: ui.Colored(colors.Muted),
+						Content: problem,
+						TestID:  "file-problem",
+						Style:   ui.TypeCode.Merge(core.Style{TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(480), Color: core.ColorTextMuted}),
 					},
 				},
 			},
@@ -124,14 +119,12 @@ func previewBroken(cx *core.Scope, testID string, style core.Style, problem stri
 	}
 }
 
-func previewEmpty(cx *core.Scope, testID string, style core.Style, bg func() core.Color, message string) core.Node {
-	colors := ui.ColorsOf(cx)
+func previewEmpty(testID string, style core.Style, bg core.Color, message string) core.Node {
 	return core.View{
-		TestID:    testID,
-		Style:     ui.FillRest.Merge(core.Style{AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(24)}).Merge(style),
-		StyleFunc: ui.Filled(bg),
+		TestID: testID,
+		Style:  ui.FillRest.Merge(core.Style{AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(24)}).Merge(style).Merge(core.Style{Background: bg}),
 		Children: []core.Node{
-			core.Text{Content: message, Style: ui.TypeBody, StyleFunc: ui.Colored(colors.Muted)},
+			core.Text{Content: message, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})},
 		},
 	}
 }

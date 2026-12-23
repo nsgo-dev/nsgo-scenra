@@ -292,23 +292,23 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		return layerLabel(e.cur().doc.Get(), e.assets.Get(), i18n.Language(cx), key, tr)
 	}
 
-	iconOf := func(key string) (func() *core.SVG, func() core.Color) {
+	iconOf := func(key string) (func() *core.SVG, core.Color) {
 		if !hasDoc() {
-			return lucide.Square, colors.Muted
+			return lucide.Square, core.ColorTextMuted
 		}
-		return layerIcon(e.cur().doc.Get(), key, colors)
+		return layerIcon(e.cur().doc.Get(), key)
 	}
 
 	sectionHeader := func(title string) core.Node {
 		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Padding: core.Edges{Left: 12, Right: 12, Top: 10, Bottom: 4}, FlexShrink: core.Shrink(0)},
 			Children: []core.Node{
-				core.Text{Content: title, Style: ui.TypeCaption.Merge(core.Style{FontWeight: ui.Semibold}), StyleFunc: ui.Colored(colors.Muted)},
+				core.Text{Content: title, Style: ui.TypeCaption.Merge(core.Style{FontWeight: ui.Semibold, Color: core.ColorTextMuted})},
 			}}
 	}
 
 	emptyNote := func(text, testID string) core.Node {
 		return core.View{TestID: testID, Style: core.Style{Padding: core.Symmetric(8, 12)}, Children: []core.Node{
-			core.Text{Content: text, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
+			core.Text{Content: text, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 		}}
 	}
 
@@ -373,10 +373,10 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 		OnCollapse:       func(id string) { setExpanded(id, false) },
 		Empty:            emptyNote(tr.LayersEmpty(), "layers-empty"),
 		Style:            core.Style{MinHeight: core.Pt(0), CornerRadius: ui.RadiusControl}.Merge(ui.FillRest),
-		StyleFunc:        func() core.Style { return core.Style{FocusVisible: ui.FocusRing(cx, 2)} },
+		StyleFunc:        func() core.Style { return core.Style{FocusVisible: ui.FocusRing(2)} },
 		ListStyle:        core.Style{Padding: core.All(4)},
 		ItemStyle:        core.Style{CornerRadius: ui.RadiusControl, MinWidth: core.Pt(0)},
-		ItemStyleFunc:    func() core.Style { return core.Style{FocusVisible: ui.FocusRing(cx, -2)} },
+		ItemStyleFunc:    func() core.Style { return core.Style{FocusVisible: ui.FocusRing(-2)} },
 		Row: func(cx *core.Scope, r base.TreeRow) core.Node {
 			key := func() string { return r.Entry().ID }
 			chevron := base.Button{
@@ -400,7 +400,7 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 					}
 					return s
 				},
-				Children: []core.Node{ui.Icon(lucide.ChevronRight, 11, ui.Inherited)},
+				Children: []core.Node{core.Icon{SVG: lucide.ChevronRight(), Style: core.Style{Width: core.Pt(11), Height: core.Pt(11)}}},
 			}
 			if !ui.ReduceMotion(cx) {
 				chevron.Style.Transition = core.Transition{Duration: 120 * time.Millisecond, Easing: core.EaseOut, Properties: core.TransitionTransform}
@@ -433,15 +433,14 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 							chevron,
 							core.Dynamic(func(cx *core.Scope) core.Node {
 								svg, tint := iconOf(key())
-								return ui.Icon(svg, 13, tint)
+								return core.Icon{SVG: svg(), Style: core.Style{Width: core.Pt(13), Height: core.Pt(13), Color: tint}}
 							}),
 							core.Text{
 								ContentFunc: func() string { return labelOf(key()) },
 								MaxLines:    1,
-								Style:       ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}),
-								StyleFunc:   ui.Colored(colors.Text),
+								Style:       ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorText}),
 							},
-							layerBadges(cx, func() layerMarks {
+							layerBadges(func() layerMarks {
 								if !hasDoc() {
 									return layerMarks{}
 								}
@@ -692,109 +691,105 @@ func heldName(els []flowfile.Element, pics assets, lang string) string {
 }
 
 // layerIcon is the icon and tint of a layer row in the tree.
-func layerIcon(f flowfile.File, key string, colors ui.Colors) (func() *core.SVG, func() core.Color) {
+func layerIcon(f flowfile.File, key string) (func() *core.SVG, core.Color) {
 	if f.Kind == flowfile.Chart {
 		if _, ok := parseFlowLayer(key); ok {
-			return lucide.Workflow, colors.Muted
+			return lucide.Workflow, core.ColorTextMuted
 		}
 		if n, ok := nodeOf(f, key); ok {
 			switch n.Kind {
 			case "start":
-				return lucide.Play, colors.Up
+				return lucide.Play, core.ColorSuccess
 			case "end":
-				return lucide.Flag, colors.Danger
+				return lucide.Flag, core.ColorDanger
 			case "decision":
-				return lucide.Split, colors.Warn
+				return lucide.Split, core.ColorWarning
 			case "data":
-				return lucide.Database, colors.Info
+				return lucide.Database, ui.ColorInfo
 			case "note":
-				return lucide.StickyNote, colors.Muted
+				return lucide.StickyNote, core.ColorTextMuted
 			}
-			return lucide.ListChecks, colors.Accent
+			return lucide.ListChecks, core.ColorAccent
 		}
-		return lucide.ListChecks, colors.Muted
+		return lucide.ListChecks, core.ColorTextMuted
 	}
 	if i, ok := parseScreenLayer(key); ok && i < len(f.Screens) {
 		if f.Kind == flowfile.Component {
-			return lucide.Component, colors.Muted
+			return lucide.Component, core.ColorTextMuted
 		}
 		if f.Screens[i].In != "" {
-			return lucide.PanelsTopLeft, colors.Muted
+			return lucide.PanelsTopLeft, core.ColorTextMuted
 		}
-		return deviceIcon(f.Screens[i].Device), colors.Muted
+		return deviceIcon(f.Screens[i].Device), core.ColorTextMuted
 	}
 	el, ok := elementOf(f, key)
 	if !ok {
-		return lucide.Square, colors.Muted
+		return lucide.Square, core.ColorTextMuted
 	}
 	switch el.Kind {
 	case "box":
 		if el.Attr("outlet") != "" {
-			return lucide.Frame, colors.Muted
+			return lucide.Frame, core.ColorTextMuted
 		}
-		return lucide.Square, colors.Muted
+		return lucide.Square, core.ColorTextMuted
 	case "text":
-		return lucide.Type, colors.Muted
+		return lucide.Type, core.ColorTextMuted
 	case "icon":
-		return lucide.Shapes, colors.Muted
+		return lucide.Shapes, core.ColorTextMuted
 	case "image":
-		return lucide.Image, colors.Muted
+		return lucide.Image, core.ColorTextMuted
 	case "video":
-		return lucide.Video, colors.Muted
+		return lucide.Video, core.ColorTextMuted
 	case "model":
-		return lucide.Box, colors.Muted
+		return lucide.Box, core.ColorTextMuted
 	case "svg":
-		return lucide.PenTool, colors.Muted
+		return lucide.PenTool, core.ColorTextMuted
 	case "use":
-		return lucide.Component, ui.Fixed(componentColor)
+		return lucide.Component, componentColor
 	case "slot":
-		return lucide.SquareDashed, colors.Muted
+		return lucide.SquareDashed, core.ColorTextMuted
 	case "fill":
-		return lucide.SquarePlus, colors.Muted
+		return lucide.SquarePlus, core.ColorTextMuted
 	}
-	return lucide.Square, colors.Muted
+	return lucide.Square, core.ColorTextMuted
 }
 
 // propField shows a read-only Sketch-style inspector cell with a muted label
 // over a subtle inset value box.
 func propField(cx *core.Scope, label, value string, code bool, testID string) core.Node {
-	colors := ui.ColorsOf(cx)
 	valStyle := ui.TypeBody
 	if code {
 		valStyle = ui.TypeCode
 	}
 	return propCell(cx, label, testID, core.Text{
-		Content:   value,
-		Style:     valStyle.Merge(core.Style{MinWidth: core.Pt(0)}),
-		StyleFunc: ui.Colored(colors.Text),
+		Content: value,
+		Style:   valStyle.Merge(core.Style{MinWidth: core.Pt(0), Color: core.ColorText}),
 	})
 }
 
 // propIconField shows a read-only Sketch-style inspector cell with a leading
 // icon beside the value.
-func propIconField(cx *core.Scope, label, value string, icon func() *core.SVG, tint func() core.Color, testID string) core.Node {
-	colors := ui.ColorsOf(cx)
+func propIconField(cx *core.Scope, label, value string, icon func() *core.SVG, tint core.Color, testID string) core.Node {
 	return propCell(cx, label, testID, core.View{
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinWidth: core.Pt(0)},
 		Children: []core.Node{
-			core.View{Style: core.Style{FlexShrink: core.Shrink(0)}, Children: []core.Node{ui.Icon(icon, 14, tint)}},
-			core.Text{Content: value, Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Text)},
+			core.View{Style: core.Style{FlexShrink: core.Shrink(0)}, Children: []core.Node{core.Icon{SVG: icon(), Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: tint}}}},
+			core.Text{Content: value, Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorText})},
 		},
 	})
 }
 
 // propTapField shows an element's tap as what it does, in words, with the attribute as written in its tooltip; a tap that does not parse shows as written.
 func propTapField(cx *core.Scope, tr locales.Messages, tap string) core.Node {
-	colors := ui.ColorsOf(cx)
 	t, err := flowfile.ParseTap(tap)
 	if err != nil {
-		return propIconField(cx, tr.PropTap(), tap, lucide.MousePointerClick, colors.Muted, "prop-tap")
+		return propIconField(cx, tr.PropTap(), tap, lucide.MousePointerClick, core.ColorTextMuted, "prop-tap")
 	}
 	return propCell(cx, tr.PropTap(), "prop-tap", ui.Tooltip{Text: tap, Placement: core.PlaceBottom, Trigger: core.View{
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, MinWidth: core.Pt(0)},
 		Children: []core.Node{
-			core.View{Style: core.Style{FlexShrink: core.Shrink(0)}, Children: []core.Node{ui.Icon(lucide.MousePointerClick, 14, colors.Muted)}},
-			core.Text{Content: tapLabel(tr, t), TestID: "prop-tap-text", Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), StyleFunc: ui.Colored(colors.Text)},
+			core.View{Style: core.Style{FlexShrink: core.Shrink(0)}, Children: []core.Node{core.Icon{SVG: lucide.MousePointerClick(), Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorTextMuted}}}},
+			core.Text{Content: tapLabel(tr, t), TestID: "prop-tap-text", Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorText})},
 		},
 	}})
 }
@@ -833,7 +828,7 @@ func deviceName(tr locales.Messages, device string) string {
 func propCell(cx *core.Scope, label, testID string, content core.Node) core.Node {
 	colors := ui.ColorsOf(cx)
 	return core.View{TestID: testID, Style: core.Style{Gap: 3, MinWidth: core.Pt(0)}, Children: []core.Node{
-		core.Text{Content: label, MaxLines: 1, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
+		core.Text{Content: label, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 		core.View{
 			Style: core.Style{
 				Padding:        core.Symmetric(5, 8),
@@ -854,7 +849,7 @@ func propCell(cx *core.Scope, label, testID string, content core.Node) core.Node
 func propSVGPreview(cx *core.Scope, label string, doc *core.SVG, caption, testID string) core.Node {
 	colors := ui.ColorsOf(cx)
 	children := []core.Node{
-		core.Text{Content: label, MaxLines: 1, Style: ui.TypeCaption, StyleFunc: ui.Colored(colors.Muted)},
+		core.Text{Content: label, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 		core.View{
 			Style: core.Style{
 				Padding:        core.All(10),
@@ -869,20 +864,18 @@ func propSVGPreview(cx *core.Scope, label string, doc *core.SVG, caption, testID
 			},
 			Children: []core.Node{
 				core.SVGView{
-					SVG:       doc,
-					TestID:    testID + "-preview",
-					Style:     core.Style{Width: core.Pct(100), Height: core.Pt(svgPreviewHeight)},
-					StyleFunc: ui.Colored(colors.Text),
+					SVG:    doc,
+					TestID: testID + "-preview",
+					Style:  core.Style{Width: core.Pct(100), Height: core.Pt(svgPreviewHeight), Color: core.ColorText},
 				},
 			},
 		},
 	}
 	if caption != "" {
 		children = append(children, core.Text{
-			Content:   caption,
-			MaxLines:  1,
-			Style:     ui.TypeCode.Merge(core.Style{FontSize: 11, MinWidth: core.Pt(0)}),
-			StyleFunc: ui.Colored(colors.Muted),
+			Content:  caption,
+			MaxLines: 1,
+			Style:    ui.TypeCode.Merge(core.Style{FontSize: 11, MinWidth: core.Pt(0), Color: core.ColorTextMuted}),
 		})
 	}
 	return core.View{TestID: testID, Style: core.Style{Gap: 4, MinWidth: core.Pt(0)}, Children: children}
@@ -999,7 +992,6 @@ func svgCaption(src string) string {
 // elementProperties renders the read-only Sketch-style properties of a selected
 // design or component element.
 func elementProperties(cx *core.Scope, f flowfile.File, pics assets, key string, el flowfile.Element, tr locales.Messages) core.Node {
-	colors := ui.ColorsOf(cx)
 	identity := []core.Node{
 		propField(cx, tr.PropKind(), el.Kind, true, "prop-kind"),
 		propField(cx, tr.PropPath(), keyLabel(f, key), true, "prop-path"),
@@ -1035,9 +1027,9 @@ func elementProperties(cx *core.Scope, f flowfile.File, pics assets, key string,
 	if el.Text != "" {
 		switch el.Kind {
 		case "use":
-			content = append(content, propIconField(cx, tr.PropComponent(), el.Text, lucide.Component, ui.Fixed(componentColor), "prop-text"))
+			content = append(content, propIconField(cx, tr.PropComponent(), el.Text, lucide.Component, componentColor, "prop-text"))
 		case "icon":
-			content = append(content, propIconField(cx, tr.PropIcon(), el.Text, iconNamed(el.Text), colors.Text, "prop-text"))
+			content = append(content, propIconField(cx, tr.PropIcon(), el.Text, iconNamed(el.Text), core.ColorText, "prop-text"))
 		case "slot", "fill":
 			content = append(content, propField(cx, tr.PropSlot(), el.Text, true, "prop-text"))
 		case "svg":
@@ -1242,18 +1234,17 @@ func marksOf(f flowfile.File, key string) layerMarks {
 	}
 }
 
-func layerBadges(cx *core.Scope, marks func() layerMarks) core.Node {
-	colors := ui.ColorsOf(cx)
-	badge := func(show func() bool, icon func() *core.SVG, color func() core.Color, testID string) core.Node {
+func layerBadges(marks func() layerMarks) core.Node {
+	badge := func(show func() bool, icon func() *core.SVG, color core.Color, testID string) core.Node {
 		return core.Show{When: show, Then: func(*core.Scope) core.Node {
 			return core.View{TestID: testID, Style: core.Style{FlexShrink: core.Shrink(0)}, Children: []core.Node{
-				ui.Icon(icon, 12, color),
+				core.Icon{SVG: icon(), Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), Color: color}},
 			}}
 		}}
 	}
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, FlexShrink: core.Shrink(0)}, Children: []core.Node{
-		badge(func() bool { return marks().tap }, lucide.MousePointerClick, colors.Muted, "layer-badge-tap"),
-		badge(func() bool { return marks().note }, lucide.StickyNote, colors.Warn, "layer-badge-note"),
+		badge(func() bool { return marks().tap }, lucide.MousePointerClick, core.ColorTextMuted, "layer-badge-tap"),
+		badge(func() bool { return marks().note }, lucide.StickyNote, core.ColorWarning, "layer-badge-note"),
 	}}
 }
 

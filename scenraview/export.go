@@ -407,7 +407,6 @@ func (e *Editor) renderFlowPNG(f flowfile.File, flowIndex int, done func(data []
 	}
 	pics := e.assets.GetUntracked()
 	e.captureUnseen(winSize, func(wcx *core.Scope, ref *core.Ref, onReady func(), _ *imageLoads) core.Node {
-		colors := ui.ColorsOf(wcx)
 		var charts []*uiflow.State
 		chart := func(i int) *uiflow.State {
 			for len(charts) <= i {
@@ -417,12 +416,11 @@ func (e *Editor) renderFlowPNG(f flowfile.File, flowIndex int, done func(data []
 		}
 		board, _ := flowBoard(wcx, func() flowfile.File { return f }, func() assets { return pics }, chart, func() float64 { return 1 }, nil, "export-flows")
 		return core.View{
-			Ref:       ref,
-			TestID:    "export-target",
-			OnLayout:  func(core.Bounds) { onReady() },
-			Style:     core.Style{Width: core.Pt(winSize.Width), Height: core.Pt(winSize.Height), Padding: core.All(exportFlowPadding), AlignItems: core.AlignStart, Overflow: core.Hidden},
-			StyleFunc: ui.Filled(colors.Background),
-			Children:  []core.Node{board},
+			Ref:      ref,
+			TestID:   "export-target",
+			OnLayout: func(core.Bounds) { onReady() },
+			Style:    core.Style{Width: core.Pt(winSize.Width), Height: core.Pt(winSize.Height), Padding: core.All(exportFlowPadding), AlignItems: core.AlignStart, Overflow: core.Hidden, Background: core.ColorBackground},
+			Children: []core.Node{board},
 		}
 	}, func(data []byte, err error) {
 		done(data, winSize, err)

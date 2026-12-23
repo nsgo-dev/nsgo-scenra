@@ -229,10 +229,9 @@ func namingSettings(cx *core.Scope, n *namer) ui.SettingsCategory {
 			Style:       core.Style{Width: core.Pt(160), MaxWidth: core.Pct(100)},
 		}
 	})
-	colors := ui.ColorsOf(cx)
-	caption := func(id string, color func() core.Color, text func() string) core.Node {
+	caption := func(id string, color core.Color, text func() string) core.Node {
 		return core.Show{When: func() bool { return text() != "" }, Then: func(cx *core.Scope) core.Node {
-			return core.Text{TestID: id, Style: ui.TypeCaption.Merge(core.Style{TextAlign: core.TextAlignEnd}), StyleFunc: ui.Colored(color), ContentFunc: text}
+			return core.Text{TestID: id, Style: ui.TypeCaption.Merge(core.Style{TextAlign: core.TextAlignEnd, Color: color}), ContentFunc: text}
 		}}
 	}
 	test := ui.Button{Text: tr.NamingTest(), Variant: ui.ButtonSecondary, TestID: "naming-test", OnPress: n.test,
@@ -242,13 +241,13 @@ func namingSettings(cx *core.Scope, n *namer) ui.SettingsCategory {
 			return !n.prefs.legacyKeyLoaded.Get() || !p.Configured()
 		}, Busy: n.testing.Get, BusyLabel: tr.NamingTesting()}
 	outcome := core.View{Style: core.Style{Gap: 4, AlignItems: core.AlignEnd, MaxWidth: core.Pt(320)}, Children: []core.Node{
-		caption("naming-tested", colors.Up, func() string {
+		caption("naming-tested", core.ColorSuccess, func() string {
 			if title := n.tested.Get(); title != "" {
 				return tr.NamingTested(title)
 			}
 			return ""
 		}),
-		caption("naming-failure", colors.Danger, func() string {
+		caption("naming-failure", core.ColorDanger, func() string {
 			if failure := n.failure.Get(); failure != "" {
 				return tr.NamingFailed(failure)
 			}

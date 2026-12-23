@@ -224,8 +224,7 @@ func root(cx *core.Scope, agents host.Options) core.Node {
 		i18n.Language(cx)
 		// What it builds mounts untracked, outside this function.
 		return core.Func(func(cx *core.Scope) core.Node {
-			colors := ui.ColorsOf(cx)
-			return core.View{Style: ui.FillRest, StyleFunc: ui.Filled(colors.Background), Children: []core.Node{
+			return core.View{Style: ui.FillRest.Merge(core.Style{Background: core.ColorBackground}), Children: []core.Node{
 				tabBar(cx, t, titleBar, settings),
 				core.View{Style: ui.FillRest, Children: []core.Node{
 					layer(func() bool { return t.shown.Get() == nil }, homePage(cx, t)),
@@ -304,7 +303,7 @@ func tabBar(cx *core.Scope, t *tabs, titleBar bool, settings func()) core.Node {
 	home := func() bool { return t.shown.Get() == nil }
 	homeTab := own(ui.Press{OnPress: func() { t.shown.Set(nil) }, Label: tr.Home(), TestID: "tab-home", Selected: home, Scale: 1,
 		Style: face.Merge(core.Style{Padding: core.Symmetric(0, 16)}), StyleFunc: look(home),
-		Children: []core.Node{ui.Icon(lucide.House, 15, colors.Muted), label(tr.Home, home)}})
+		Children: []core.Node{core.Icon{SVG: lucide.House(), Style: core.Style{Width: core.Pt(15), Height: core.Pt(15), Color: core.ColorTextMuted}}, label(tr.Home, home)}})
 	folders := core.Each(t.open.Get, func(tb *tab) *tab { return tb }, func(cx *core.Scope, item func() *tab, _ func() int) core.Node {
 		tb := item()
 		shown := func() bool { return t.shown.Get() == tb }
@@ -313,16 +312,15 @@ func tabBar(cx *core.Scope, t *tabs, titleBar bool, settings func()) core.Node {
 			TestID: "tab", Selected: shown, Scale: 1,
 			Style: face.Merge(core.Style{MaxWidth: core.Pt(220), MinWidth: core.Pt(0), Padding: core.Edges{Left: 14, Right: 8}}), StyleFunc: look(shown),
 			Children: []core.Node{
-				ui.Icon(lucide.Folder, 14, colors.Muted),
+				core.Icon{SVG: lucide.Folder(), Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorTextMuted}},
 				name,
 				core.Show{When: tb.e.AgentsWorking, Then: func(*core.Scope) core.Node {
 					return ui.Spinner{Size: 12, LineWidth: 1.5, Tint: colors.Muted, Label: tr.AgentWorking(), TestID: "tab-working", Style: core.Style{FlexShrink: core.Shrink(0)}}
 				}},
 				core.Show{When: tb.e.Edited, Then: func(*core.Scope) core.Node {
-					return core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 3.5, FlexShrink: core.Shrink(0)},
-						StyleFunc: ui.Filled(colors.Muted), Label: words.For(cx).Edited(), TestID: "tab-edited"}
+					return core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 3.5, FlexShrink: core.Shrink(0), Background: core.ColorTextMuted}, Label: words.For(cx).Edited(), TestID: "tab-edited"}
 				}},
-				ui.Spacer{},
+				core.Spacer(),
 				ui.IconButton{Icon: lucide.X, Label: tr.CloseTab(), Size: 20, Tint: colors.Muted, OnPress: func() { t.close(tb) }, TestID: "close-tab"},
 			}}))
 	})
@@ -333,7 +331,7 @@ func tabBar(cx *core.Scope, t *tabs, titleBar bool, settings func()) core.Node {
 				Height: core.Pt(max(scenraview.HeaderHeight, b.Top)), Padding: core.Edges{Left: b.Left, Right: b.Right + 8},
 				Background: ui.Chrome(cx), Borders: core.Edges{Bottom: 1}, BorderColors: core.EdgeColors{Bottom: colors.Line()}}
 		},
-		Children: []core.Node{homeTab, folders, ui.Spacer{},
+		Children: []core.Node{homeTab, folders, core.Spacer(),
 			core.View{Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOff}, Style: core.Style{FlexShrink: core.Shrink(0), JustifyContent: core.JustifyCenter}, Children: []core.Node{
 				ui.IconButton{Icon: lucide.Settings, Label: tr.SettingsTitle(), Size: 28, Tint: colors.Muted, OnPress: settings, TestID: "open-settings"},
 			}}}}

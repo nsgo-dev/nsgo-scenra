@@ -3,7 +3,6 @@ package scenraview
 import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
-	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
 )
@@ -36,7 +35,7 @@ func notePins(cx *core.Scope, s flowfile.File, sel selection, zoom func() float6
 					Width: core.Pt(noteSize), Height: core.Pt(noteSize), CornerRadius: noteSize / 2, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
 					Background: noteColor, Transform: core.Transform{Scale: float32(1 / zoom())}, Animated: &core.AnimatedStyle{Opacity: glow}}
 			},
-			Children: []core.Node{ui.Icon(lucide.StickyNote, 9, func() core.Color { return noteInk })}})
+			Children: []core.Node{core.Icon{SVG: lucide.StickyNote(), Style: core.Style{Width: core.Pt(9), Height: core.Pt(9), Color: noteInk}}}})
 	}
 	return out
 }

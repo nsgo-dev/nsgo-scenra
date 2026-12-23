@@ -64,7 +64,6 @@ func transcriptView(cx *core.Scope, a *assistant, id string, state *chat.Convers
 func chatTurn(cx *core.Scope, a *assistant, id string, state *chat.ConversationState, tid string) core.Node {
 	m := a.m
 	tr := locales.For(cx)
-	colors := ui.ColorsOf(cx)
 	current := func() *transcript.Turn {
 		for _, t := range m.Conversation(id).Turns {
 			if t.ID == tid {
@@ -94,7 +93,7 @@ func chatTurn(cx *core.Scope, a *assistant, id string, state *chat.ConversationS
 		},
 		Prompt: func(cx *core.Scope) core.Node {
 			t := core.Untracked(cx, current)
-			text := wrapped(t.Prompt, 13.5, colors.Text)
+			text := wrapped(t.Prompt, 13.5, core.ColorText)
 			if len(t.Files) == 0 {
 				return text
 			}
@@ -119,9 +118,9 @@ func chatTurn(cx *core.Scope, a *assistant, id string, state *chat.ConversationS
 				t := current()
 				switch {
 				case t.Err != "":
-					return row(8, ui.Icon(lucide.CircleAlert, 14, colors.Danger), wrapped(t.Err, 13, colors.Danger))
+					return row(8, core.Icon{SVG: lucide.CircleAlert(), Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorDanger}}, wrapped(t.Err, 13, core.ColorDanger))
 				case t.Status == transcript.Cancelled && !t.Started.IsZero():
-					return ui.Text(tr.StoppedAfter(duration(tr, t.Ended.Sub(t.Started))), 13, ui.Regular, colors.Muted)
+					return core.Text{Content: tr.StoppedAfter(duration(tr, t.Ended.Sub(t.Started))), Style: core.Style{FontSize: 13, FontWeight: ui.Regular, Color: core.ColorTextMuted}}
 				case t.Status == transcript.Completed || t.Status == transcript.Running:
 					var now time.Time
 					if t.Status == transcript.Running && !t.Stream.Since.IsZero() {
@@ -129,7 +128,7 @@ func chatTurn(cx *core.Scope, a *assistant, id string, state *chat.ConversationS
 					}
 					// What the turn's model calls read and wrote, and how fast, live while it runs.
 					if stats := turnStats(tr, t, now); len(stats) > 0 {
-						return ui.Text(strings.Join(stats, " · "), 11.5, ui.Regular, colors.Muted)
+						return core.Text{Content: strings.Join(stats, " · "), Style: core.Style{FontSize: 11.5, FontWeight: ui.Regular, Color: core.ColorTextMuted}}
 					}
 				}
 				return core.Group(nil)
@@ -417,11 +416,11 @@ func ended(cx *core.Scope, a *assistant) core.Node {
 	}
 	failed := func() bool { return last().Status == transcript.Failed }
 	return region(cx, func() string { return fmt.Sprint(failed()) }, func(cx *core.Scope) core.Node {
-		icon, tint := lucide.CircleCheck, colors.Accent
+		icon, tint := lucide.CircleCheck, core.ColorAccent
 		if failed() {
-			icon, tint = lucide.CircleAlert, colors.Danger
+			icon, tint = lucide.CircleAlert, core.ColorDanger
 		}
-		text := ui.Textf(func() string {
+		text := core.Text{ContentFunc: func() string {
 			t := last()
 			switch {
 			case t.Status == transcript.Failed && t.Err != "":
@@ -432,15 +431,15 @@ func ended(cx *core.Scope, a *assistant) core.Node {
 				return agent.FirstLine(t.Final().Text)
 			}
 			return tr.RunDone()
-		}, 13, ui.Regular, colors.Muted)
+		}, Style: core.Style{FontSize: 13, FontWeight: ui.Regular, Color: core.ColorTextMuted}}
 		text.MaxLines = 1
 		text.Style = text.Style.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})
 		return core.View{Role: core.RoleButton, Label: tr.ShowReply(), TestID: "assistant-unseen", OnPress: func(core.PressEvent) { a.focus() },
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, MinWidth: core.Pt(0), Padding: core.Symmetric(4, 6), Margin: core.Edges{Left: -6, Right: -6}, CornerRadius: 8},
 			StyleFunc: func() core.Style {
-				return core.Style{Hover: &core.Style{Background: ui.Alpha(colors.Text(), .05)}, Focus: ui.FocusRing(cx, -2)}
+				return core.Style{Hover: &core.Style{Background: ui.Alpha(colors.Text(), .05)}, Focus: ui.FocusRing(-2)}
 			},
-			Children: []core.Node{ui.Icon(icon, 14, tint), text}}
+			Children: []core.Node{core.Icon{SVG: icon(), Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: tint}}, text}}
 	})
 }
 
@@ -449,21 +448,20 @@ func ended(cx *core.Scope, a *assistant) core.Node {
 func banner(cx *core.Scope, a *assistant) core.Node {
 	m := a.m
 	tr := locales.For(cx)
-	colors := ui.ColorsOf(cx)
 	settings := a.openAgents()
 	rows := func() []notice { return notices(tr, m.State(), a.agent.Get(), m.Notice()) }
 	key := func() string { return fmt.Sprint(rows()) }
 	return region(cx, key, func(cx *core.Scope) core.Node {
 		var nodes []core.Node
 		for _, n := range rows() {
-			tint := colors.Danger
+			tint := core.ColorDanger
 			if n.muted {
-				tint = colors.Muted
+				tint = core.ColorTextMuted
 			}
 			// The text takes the row's room so every notice's button sits at its end.
 			text := wrapped(n.text, 13, tint)
 			text.Style = text.Style.Merge(core.Style{FlexGrow: 1})
-			children := []core.Node{ui.Icon(lucide.CircleAlert, 14, tint), text}
+			children := []core.Node{core.Icon{SVG: lucide.CircleAlert(), Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: tint}}, text}
 			if n.look {
 				children = append(children, ui.Button{Text: tr.LookAgain(), Size: ui.SizeSmall, Icon: lucide.RefreshCw, TestID: "look-again",
 					OnPress: func() { m.Do(func(b agio.Backend) error { b.Discover(); return nil }, nil) }})
@@ -670,7 +668,6 @@ func locked(c *agio.Conversation) bool {
 func modelRows(cx *core.Scope, a *assistant, id, query, selected string, choose func(key string), close func()) core.Node {
 	m := a.m
 	tr := locales.For(cx)
-	colors := ui.ColorsOf(cx)
 	s := m.State()
 	c := m.Conversation(id)
 	tool, _ := agent.ParseKey(c.Model)
@@ -686,13 +683,13 @@ func modelRows(cx *core.Scope, a *assistant, id, query, selected string, choose 
 		key := mo.Key()
 		if heading := modelGroup(mo); count == 0 || heading != group {
 			rows = append(rows, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, MinWidth: core.Pt(0),
-				Padding: core.Edges{Top: 8, Right: 8, Bottom: 4, Left: 8}}, Children: []core.Node{fillLine(heading, 12, colors.Muted)}})
+				Padding: core.Edges{Top: 8, Right: 8, Bottom: 4, Left: 8}}, Children: []core.Node{fillLine(heading, 12, core.ColorTextMuted)}})
 			group = heading
 		}
 		count++
-		content := []core.Node{mark(cx, modelIcon(mo), 14), fillLine(mo.Name, 13, colors.Text)}
+		content := []core.Node{mark(modelIcon(mo), 14), fillLine(mo.Name, 13, core.ColorText)}
 		if mo.ContextWindow > 0 {
-			content = append(content, ui.Text(formatTokens(mo.ContextWindow), 12, ui.Regular, colors.Muted))
+			content = append(content, core.Text{Content: formatTokens(mo.ContextWindow), Style: core.Style{FontSize: 12, FontWeight: ui.Regular, Color: core.ColorTextMuted}})
 		}
 		rows = append(rows, optionRow(cx, mo.Name, "model-"+key, key == selected, func() { choose(key) }, content...))
 	}
@@ -707,7 +704,7 @@ func modelRows(cx *core.Scope, a *assistant, id, query, selected string, choose 
 		default:
 			empty = tr.NoEnabledModels()
 		}
-		t := ui.Text(empty, 13, ui.Regular, colors.Muted)
+		t := core.Text{Content: empty, Style: core.Style{FontSize: 13, FontWeight: ui.Regular, Color: core.ColorTextMuted}}
 		if settings == nil {
 			t.Style.Padding = core.All(8)
 			return t
@@ -738,13 +735,13 @@ func optionRow(cx *core.Scope, label, testID string, selected bool, press func()
 	colors := ui.ColorsOf(cx)
 	check := core.Node(core.View{Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), FlexShrink: core.NoShrink}})
 	if selected {
-		check = ui.Icon(lucide.Check, 12, colors.Accent)
+		check = core.Icon{SVG: lucide.Check(), Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), Color: core.ColorAccent}}
 	}
 	return core.View{Role: core.RoleButton, Label: label, Selected: func() bool { return selected }, TestID: testID,
 		OnPress: func(core.PressEvent) { press() },
 		Style:   core.Style{Direction: core.Row, MinWidth: core.Pt(0), Padding: core.Symmetric(8, 8), CornerRadius: 8, AlignItems: core.AlignCenter, Gap: 8, FlexShrink: core.NoShrink},
 		StyleFunc: func() core.Style {
-			return core.Style{Hover: &core.Style{Background: ui.Alpha(colors.Text(), .05)}, Focus: ui.FocusRing(cx, -2)}
+			return core.Style{Hover: &core.Style{Background: ui.Alpha(colors.Text(), .05)}, Focus: ui.FocusRing(-2)}
 		}, Children: append(content, check)}
 }
 
@@ -941,7 +938,7 @@ func activity(tr locales.Messages, s *transcript.Segment) chat.Activity {
 	switch kind {
 	case "think":
 		act.Icon, act.Detail = lucide.Brain, agent.FirstLine(s.Text)
-		act.Content = func(cx *core.Scope) core.Node { return segmentBody(cx, body, false) }
+		act.Content = func(*core.Scope) core.Node { return segmentBody(body, false) }
 		return act
 	case "run":
 		act.Icon, act.Detail = lucide.Terminal, s.Preview
@@ -958,7 +955,7 @@ func activity(tr locales.Messages, s *transcript.Segment) chat.Activity {
 	}
 	if strings.TrimSpace(s.Text) != "" {
 		act.Mono, act.MaxHeight = true, 320
-		act.Content = func(cx *core.Scope) core.Node { return segmentBody(cx, body, true) }
+		act.Content = func(*core.Scope) core.Node { return segmentBody(body, true) }
 	}
 	return act
 }
@@ -1087,8 +1084,8 @@ func markdownView(cx *core.Scope, text func() string) core.Node {
 }
 
 // segmentBody is the thinking or tool body: plain, selectable and bounded.
-func segmentBody(cx *core.Scope, text string, mono bool) core.Node {
-	t := wrapped(strings.TrimRight(text, "\n"), 12, ui.ColorsOf(cx).Muted)
+func segmentBody(text string, mono bool) core.Node {
+	t := wrapped(strings.TrimRight(text, "\n"), 12, core.ColorTextMuted)
 	if mono {
 		t.Style.FontFamily = core.FontMonospace
 	}
@@ -1097,8 +1094,8 @@ func segmentBody(cx *core.Scope, text string, mono bool) core.Node {
 
 // wrapped is selectable text that wraps and gives way to what is beside
 // it.
-func wrapped(text string, size core.Points, color func() core.Color) core.Text {
-	t := ui.Text(text, size, ui.Regular, color)
+func wrapped(text string, size core.Points, color core.Color) core.Text {
+	t := core.Text{Content: text, Style: core.Style{FontSize: size, FontWeight: ui.Regular, Color: color}}
 	t.Style = t.Style.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})
 	t.Selectable = core.SelectableOn
 	return t
@@ -1106,8 +1103,8 @@ func wrapped(text string, size core.Points, color func() core.Color) core.Text {
 
 // fillLine is one line of text that takes the room left and ends in an
 // ellipsis.
-func fillLine(text string, size core.Points, color func() core.Color) core.Node {
-	t := ui.Text(text, size, ui.Regular, color)
+func fillLine(text string, size core.Points, color core.Color) core.Node {
+	t := core.Text{Content: text, Style: core.Style{FontSize: size, FontWeight: ui.Regular, Color: color}}
 	t.MaxLines = 1
 	t.Style = t.Style.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})
 	return t
@@ -1198,14 +1195,13 @@ func modelIcon(m agent.Model) func() *core.SVG {
 }
 
 // mark draws a mark at size, its currentColor the text's.
-func mark(cx *core.Scope, icon func() *core.SVG, size core.Points) core.Node {
-	return core.Icon{SVGFunc: icon, Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: core.NoShrink},
-		StyleFunc: ui.Colored(ui.ColorsOf(cx).Text)}
+func mark(icon func() *core.SVG, size core.Points) core.Node {
+	return core.Icon{SVGFunc: icon, Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), FlexShrink: core.NoShrink, Color: core.ColorText}}
 }
 
 // leading is a mark as a chip's leading content.
 func leading(icon func() *core.SVG) func(cx *core.Scope, size core.Points) core.Node {
-	return func(cx *core.Scope, size core.Points) core.Node { return mark(cx, icon, size-1) }
+	return func(_ *core.Scope, size core.Points) core.Node { return mark(icon, size-1) }
 }
 
 // lazySVG parses once on first use, outside package initialization.

@@ -121,48 +121,46 @@ func (c nodeCard) Render(cx *core.Scope) core.Node {
 }
 
 func card(cx *core.Scope, n flowfile.Node) core.Node {
-	colors := ui.ColorsOf(cx)
-	tile, icon := colors.Accent, lucide.ListChecks
+	tile, icon := core.ColorAccent, lucide.ListChecks
 	switch n.Kind {
 	case "start":
-		tile, icon = colors.Up, lucide.Play
+		tile, icon = core.ColorSuccess, lucide.Play
 	case "end":
-		tile, icon = colors.Danger, lucide.Flag
+		tile, icon = core.ColorDanger, lucide.Flag
 	case "decision":
-		tile, icon = colors.Warn, lucide.Split
+		tile, icon = core.ColorWarning, lucide.Split
 	case "data":
-		tile, icon = colors.Info, lucide.Database
+		tile, icon = ui.ColorInfo, lucide.Database
 	case "note":
-		tile, icon = colors.Muted, lucide.StickyNote
+		tile, icon = core.ColorTextMuted, lucide.StickyNote
 	}
 	card := uiflow.Card{Title: n.Label, Description: n.Note,
 		Leading: core.View{Style: core.Style{Width: core.Pt(30), Height: core.Pt(30), CornerRadius: 8, FlexShrink: core.Shrink(0),
-			AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
-			StyleFunc: func() core.Style { return core.Style{Background: tile().Faded(.16)} },
-			Children:  []core.Node{ui.Icon(icon, 16, tile)}}}
+			AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Background: tile.Faded(.16)},
+			Children: []core.Node{core.Icon{SVG: icon(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: tile}}}}}
 	if n.Note != "" {
 		// A note may be long: let it wrap to a few lines.
 		card.Body = core.Group{
-			core.Text{Content: n.Label, MaxLines: 2, Style: ui.TypeBody.Merge(core.Style{FontWeight: ui.Semibold}), StyleFunc: ui.Colored(colors.Text)},
-			core.Text{Content: n.Note, MaxLines: 3, Style: core.Style{FontSize: 11, LineHeight: 15}, StyleFunc: ui.Colored(colors.Muted)},
+			core.Text{Content: n.Label, MaxLines: 2, Style: ui.TypeBody.Merge(core.Style{FontWeight: ui.Semibold, Color: core.ColorText})},
+			core.Text{Content: n.Note, MaxLines: 3, Style: core.Style{FontSize: 11, LineHeight: 15, Color: core.ColorTextMuted}},
 		}
 	}
 	if n.Status != "" {
 		tr := locales.For(cx)
-		color, icon, label := colors.Muted, lucide.CircleDashed, tr.StatusTodo()
+		color, icon, label := core.ColorTextMuted, lucide.CircleDashed, tr.StatusTodo()
 		switch n.Status {
 		case "doing":
-			color, icon, label = colors.Accent, lucide.LoaderCircle, tr.StatusDoing()
+			color, icon, label = core.ColorAccent, lucide.LoaderCircle, tr.StatusDoing()
 			card.Variant = uiflow.CardAccent
 		case "done":
-			color, icon, label = colors.Up, lucide.CircleCheck, tr.StatusDone()
+			color, icon, label = core.ColorSuccess, lucide.CircleCheck, tr.StatusDone()
 		case "blocked":
-			color, icon, label = colors.Danger, lucide.CircleAlert, tr.StatusBlocked()
+			color, icon, label = core.ColorDanger, lucide.CircleAlert, tr.StatusBlocked()
 		case "skipped":
 			icon, label = lucide.CircleSlash, tr.StatusSkipped()
 		}
 		card.Header = core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4}, Children: []core.Node{
-			ui.Icon(icon, 12, color), ui.Text(label, 11, ui.Medium, color)}}
+			core.Icon{SVG: icon(), Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), Color: color}}, core.Text{Content: label, Style: core.Style{FontSize: 11, FontWeight: ui.Medium, Color: color}}}}
 	}
 	return card
 }
@@ -329,7 +327,7 @@ func flowPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 		Children: []core.Node{toolbar}}
 	empty := core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0),
 		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(24)}, PointerEvents: core.PointerEventsNone,
-		Children: []core.Node{core.Text{Content: tr.FlowEmpty(), Style: ui.TypeBody, StyleFunc: ui.Colored(colors.Muted)}}}
+		Children: []core.Node{core.Text{Content: tr.FlowEmpty(), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})}}}
 	var menu func(core.ContextMenuEvent)
 	if e.opts.OnNodeMenu != nil {
 		menu = func(ev core.ContextMenuEvent) {

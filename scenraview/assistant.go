@@ -653,7 +653,7 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar, docked bool) core.Nod
 	colors := ui.ColorsOf(cx)
 	e := a.e
 	_, drag := chrome(cx, titleBar && !docked)
-	actions := []core.Node{ui.Spacer{},
+	actions := []core.Node{core.Spacer(),
 		ui.IconButton{Icon: lucide.MessageSquarePlus, Label: tr.NewChat(), OnPress: a.newChat, TestID: "new-chat"}}
 	if open := e.opts.OpenSettings; open != nil {
 		actions = append(actions, ui.IconButton{Icon: lucide.Settings, Label: tr.Settings(), OnPress: open, TestID: "open-settings"})
@@ -670,16 +670,15 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar, docked bool) core.Nod
 			return st
 		},
 		Children: append([]core.Node{
-			ui.Icon(lucide.Sparkles, 16, colors.Muted),
+			core.Icon{SVG: lucide.Sparkles(), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: core.ColorTextMuted}},
 			chatPicker(cx, a),
 		}, actions...)}
 	placeholder := func(detail string, actions ...core.Node) core.Node {
 		return core.View{Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(32), Gap: 12},
 			Children: []core.Node{
-				ui.Icon(lucide.Workflow, 32, colors.Muted),
-				ui.Text(tr.EmptyTitle(), 16, ui.Semibold, colors.Text),
-				core.Text{Content: detail, Style: core.Style{FontSize: 13, LineHeight: 20, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(320)},
-					StyleFunc: ui.Colored(colors.Muted)},
+				core.Icon{SVG: lucide.Workflow(), Style: core.Style{Width: core.Pt(32), Height: core.Pt(32), Color: core.ColorTextMuted}},
+				core.Text{Content: tr.EmptyTitle(), Style: core.Style{FontSize: 16, FontWeight: ui.Semibold, Color: core.ColorText}},
+				core.Text{Content: detail, Style: core.Style{FontSize: 13, LineHeight: 20, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(320), Color: core.ColorTextMuted}},
 				core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, JustifyContent: core.JustifyCenter, Gap: 8, Margin: core.Edges{Top: 4}}, Children: actions},
 			}}
 	}
@@ -708,7 +707,7 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar, docked bool) core.Nod
 			suggestion(tr.SuggestSignIn()), suggestion(tr.SuggestOnboarding()), suggestion(tr.SuggestCheckout())))
 	})
 	if a.m == nil {
-		return core.View{Style: ui.FillRest, StyleFunc: ui.Filled(colors.Background), Children: []core.Node{header, body}}
+		return core.View{Style: ui.FillRest.Merge(core.Style{Background: core.ColorBackground}), Children: []core.Node{header, body}}
 	}
 	if !docked {
 		editor := composer(cx, a, a.composer, nil, func() bool { return true })
@@ -722,7 +721,7 @@ func assistantPane(cx *core.Scope, a *assistant, titleBar, docked bool) core.Nod
 			a.droppable(&card)
 			return card
 		}}
-		return core.View{Style: ui.FillRest, StyleFunc: ui.Filled(colors.Background), Children: []core.Node{header, body, bottom}}
+		return core.View{Style: ui.FillRest.Merge(core.Style{Background: core.ColorBackground}), Children: []core.Node{header, body, bottom}}
 	}
 	// Escape leaves the composer alone.
 	cx.OnKey("escape", a.collapse)
@@ -801,14 +800,14 @@ func chatPicker(cx *core.Scope, a *assistant) core.Node {
 		}}
 	picker := core.Dynamic(func(cx *core.Scope) core.Node {
 		if key.Get() == "" || a.agent.Get() == "" {
-			return ui.Text(tr.Assistant(), 13, ui.Semibold, colors.Text)
+			return core.Text{Content: tr.Assistant(), Style: core.Style{FontSize: 13, FontWeight: ui.Semibold, Color: core.ColorText}}
 		}
 		open := a.popup(cx)
 		var items []core.Node
 		for _, c := range core.Untracked(cx, func() []*agio.Conversation { return folderChats(a.m.State(), a.e.folder.GetUntracked()) }) {
 			id, title := c.ID, label(c)
 			// The times are read again each time the menu opens.
-			when := ui.Textf(func() string { open.Get(); return ago(tr, lastActive(a.m.Conversation(id))) }, 12, ui.Regular, colors.Faint)
+			when := core.Text{ContentFunc: func() string { open.Get(); return ago(tr, lastActive(a.m.Conversation(id))) }, Style: core.Style{FontSize: 12, FontWeight: ui.Regular, Color: ui.ColorFaint}}
 			when.Style.FlexShrink = core.NoShrink
 			items = append(items, ui.MenuItem{Text: title, TestID: "chat-" + id,
 				Checked: func() bool { return a.agent.Get() == id }, OnSelect: func() { a.show(id) },
@@ -821,14 +820,14 @@ func chatPicker(cx *core.Scope, a *assistant) core.Node {
 		}
 		items = append(items, ui.MenuSeparator{},
 			ui.MenuItem{Text: tr.NewChat(), Icon: lucide.MessageSquarePlus, OnSelect: a.newChat, TestID: "chats-new"})
-		name := ui.Textf(func() string { return label(a.m.Conversation(a.agent.Get())) }, 13, ui.Semibold, colors.Text)
+		name := core.Text{ContentFunc: func() string { return label(a.m.Conversation(a.agent.Get())) }, Style: core.Style{FontSize: 13, FontWeight: ui.Semibold, Color: core.ColorText}}
 		name.MaxLines = 1
 		name.TestID = "chat-title"
 		name.Style = name.Style.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})
 		face := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1),
 			Padding: core.Symmetric(3, 6), CornerRadius: ui.RadiusControl},
 			StyleFunc: func() core.Style { return core.Style{Hover: &core.Style{Background: ui.Alpha(colors.Text(), .08)}} },
-			Children:  []core.Node{name, ui.Icon(lucide.ChevronDown, 14, colors.Muted)}}
+			Children:  []core.Node{name, core.Icon{SVG: lucide.ChevronDown(), Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorTextMuted}}}}
 		return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Face: face, Label: tr.Chats(), Placement: core.PlaceBottom, Align: core.AlignStart, MaxHeight: 360,
 			Children: items, TestID: "chats"}
 	})
