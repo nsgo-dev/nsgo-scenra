@@ -224,9 +224,10 @@ func TestEncodeExportImage(t *testing.T) {
 	white := color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 	dark := color.RGBA{R: 0x1c, G: 0x1c, B: 0x1e, A: 0xff}
 	var cache exportScaleCache
+	current := func() bool { return false }
 
 	// 1. PNG at original size passes sourcePNG through unchanged.
-	got, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatPNG, width: 120, height: 80}, white, &cache)
+	got, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatPNG, width: 120, height: 80}, white, &cache, current)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +236,7 @@ func TestEncodeExportImage(t *testing.T) {
 	}
 
 	// 2. PNG scaled 50% produces 60x40 PNG.
-	scaledPNG, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatPNG, width: 60, height: 40}, white, &cache)
+	scaledPNG, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatPNG, width: 60, height: 40}, white, &cache, current)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,11 +246,11 @@ func TestEncodeExportImage(t *testing.T) {
 	}
 
 	// 3. JPEG at high vs low quality compresses smaller at lower quality and composites transparency onto matte.
-	hiJPEG, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatJPEG, quality: 95, width: 60, height: 40}, white, &cache)
+	hiJPEG, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatJPEG, quality: 95, width: 60, height: 40}, white, &cache, current)
 	if err != nil {
 		t.Fatal(err)
 	}
-	loJPEG, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatJPEG, quality: 20, width: 60, height: 40}, white, &cache)
+	loJPEG, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatJPEG, quality: 20, width: 60, height: 40}, white, &cache, current)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +269,7 @@ func TestEncodeExportImage(t *testing.T) {
 		t.Fatalf("transparent corner over white matte = (%d,%d,%d), want near white", r>>8, g>>8, b>>8)
 	}
 
-	darkJPEG, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatJPEG, quality: 95, width: 60, height: 40}, dark, &cache)
+	darkJPEG, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatJPEG, quality: 95, width: 60, height: 40}, dark, &cache, current)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,6 +442,78 @@ func TestUserExportDialog(t *testing.T) {
 	if app.Saves[3].Name != "pay.png" || app.Saves[3].MIME != "image/png" || !bytes.Equal(app.Saves[3].Data, wantPNG) {
 		t.Fatalf("flow export save = %+v", app.Saves[3])
 	}
+}
+
+// TestExportSizesKeepTheAspectRatio holds enlarged exports to the limits without distorting them, and lets a capture beyond the limits keep its size.
+func TestExportSizesKeepTheAspectRatio(t *testing.T) {
+	for _, tc := range []struct{ w, h, pct, wantW, wantH int }{
+		{200, 100, 50, 100, 50},
+		{2880, 1800, 400, 11520, 7200},
+		{2880, 9000, 400, 5243, 16384},
+		{8000, 8000, 400, 10000, 10000},
+		{2880, 20000, 100, 2880, 20000},
+		{2880, 20000, 400, 2880, 20000},
+		{12000, 12000, 100, 12000, 12000},
+	} {
+		if w, h := scaledDimensions(tc.w, tc.h, tc.pct); w != tc.wantW || h != tc.wantH {
+			t.Errorf("%d×%d at %d%% = %d×%d, want %d×%d", tc.w, tc.h, tc.pct, w, h, tc.wantW, tc.wantH)
+		}
+	}
+}
+
+// TestTheExportDialogFollowsItsOptions types sizes beyond the limits, and changes the options while an encoding runs, whose size must not show in place of the one wanted.
+func TestTheExportDialogFollowsItsOptions(t *testing.T) {
+	if nsgotest.Target() != "" {
+		t.Skip("reads the dialog's state off the UI goroutine")
+	}
+	var e *Editor
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		e = New(cx, Options{})
+		return Window{Editor: e}
+	}, nsgotest.Environment(core.Environment{OS: core.OSMacOS}), nsgotest.Size(1280, 800))
+	img := image.NewNRGBA(image.Rect(0, 0, 1000, 2000))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(i * i >> 7)
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	source := buf.Bytes()
+	app.Post(func() {
+		sid := e.export.beginSession("x", color.RGBA{A: 0xff})
+		e.export.finishCapture(sid, source, nil)
+	})
+	shown := func() int64 { return core.Untracked(e.cx, e.export.previewBytes.Get) }
+	app.WaitUntil(5*time.Second, func() bool { return shown() == int64(len(source)) })
+
+	app.Post(func() {
+		e.export.format.Set(exportFormatJPEG)
+		e.export.syncEncode()
+		e.export.format.Set(exportFormatPNG)
+	})
+	app.WaitUntil(10*time.Second, func() bool {
+		e.export.mu.Lock()
+		defer e.export.mu.Unlock()
+		return e.export.workerSession == 0
+	})
+	// What the worker posted runs before this.
+	drained := false
+	app.Post(func() { drained = true })
+	app.WaitUntil(5*time.Second, func() bool { return drained })
+	if got := shown(); got != int64(len(source)) || core.Untracked(e.cx, e.export.encoding.Get) {
+		t.Fatalf("back at PNG the dialog shows %d bytes, want %d", got, len(source))
+	}
+
+	app.Post(func() {
+		e.export.setSizeMode(exportSizeCustom)
+		e.export.setCustomWidth(60000)
+	})
+	app.WaitUntil(5*time.Second, func() bool {
+		return strings.Contains(app.Find("id:export-file-size").Text, "7071 × 14142 px")
+	})
+	app.Press("id:export-cancel")
+	app.WaitUntil(5*time.Second, func() bool { return !core.Untracked(e.cx, e.export.open.Get) })
 }
 
 // TestACaptureWaitsForItsImages holds a capture until every image counted has loaded or failed, each once, or until the wait's limit when one never ends.

@@ -61,8 +61,15 @@ const (
 	exportMinScale       = 10
 	exportMaxScale       = 400
 	exportMinDimension   = 1
-	exportMaxDimension   = 16384
+	// exportMaxDimension and exportMaxPixels bound what an export is enlarged to, so that its pixels fit in memory. A capture already beyond them still exports at its own size.
+	exportMaxDimension = 16384
+	exportMaxPixels    = 100_000_000
+	// exportMaxTyped is the most the size fields take, the largest side a JPEG can have.
+	exportMaxTyped = 65535
 )
+
+// errExportSuperseded stops an encoding whose options have changed since.
+var errExportSuperseded = errors.New("export superseded")
 
 type exportSpec struct {
 	format  exportFormat
@@ -71,46 +78,63 @@ type exportSpec struct {
 	height  int
 }
 
-// exportScaleCache retains the last resampled and matte-composited images so
-// dragging JPEG quality re-encodes without repeating resampling or compositing.
+// exportScaleCache retains the last image resampled or flattened, so that
+// dragging JPEG quality re-encodes without repeating either.
 type exportScaleCache struct {
 	width  int
 	height int
-	scaled image.Image
+	format exportFormat
 	matte  color.RGBA
-	opaque *image.RGBA
+	img    image.Image
 }
 
-func scaledDimensions(origW, origH, pct int) (int, int) {
+// exportLimits is the longest side and the most pixels an image captured at
+// origW × origH exports with.
+func exportLimits(origW, origH int) (side, pixels int) {
+	return max(exportMaxDimension, origW, origH), max(exportMaxPixels, origW*origH)
+}
+
+// fitDimensions scales origW × origH by factor, or by the most the limits
+// allow, keeping its aspect ratio.
+func fitDimensions(origW, origH int, factor float64) (int, int) {
 	if origW <= 0 || origH <= 0 {
 		return 0, 0
 	}
-	pct = min(max(pct, exportMinScale), exportMaxScale)
-	w := max(exportMinDimension, int(math.Round(float64(origW)*float64(pct)/100)))
-	h := max(exportMinDimension, int(math.Round(float64(origH)*float64(pct)/100)))
-	return min(w, exportMaxDimension), min(h, exportMaxDimension)
+	w, h := float64(origW), float64(origH)
+	side, pixels := exportLimits(origW, origH)
+	factor = min(factor, float64(side)/max(w, h), math.Sqrt(float64(pixels)/(w*h)))
+	return max(exportMinDimension, int(math.Round(w*factor))), max(exportMinDimension, int(math.Round(h*factor)))
 }
 
-func proportionalDimension(value, from, to int) int {
-	if from <= 0 || to <= 0 {
-		return min(max(value, exportMinDimension), exportMaxDimension)
+func scaledDimensions(origW, origH, pct int) (int, int) {
+	return fitDimensions(origW, origH, float64(min(max(pct, exportMinScale), exportMaxScale))/100)
+}
+
+// boundedDimension holds one side of an image captured at origW × origH to
+// the limits, given the other side.
+func boundedDimension(value, other, origW, origH int) int {
+	side, pixels := exportLimits(origW, origH)
+	return max(exportMinDimension, min(value, side, pixels/max(other, 1)))
+}
+
+// supersedableWriter collects an encoding until superseded says it is no
+// longer wanted, which ends it with errExportSuperseded.
+type supersedableWriter struct {
+	bytes.Buffer
+	superseded func() bool
+}
+
+func (w *supersedableWriter) Write(p []byte) (int, error) {
+	if w.superseded() {
+		return 0, errExportSuperseded
 	}
-	v := int(math.Round(float64(value) * float64(to) / float64(from)))
-	return min(max(v, exportMinDimension), exportMaxDimension)
+	return w.Buffer.Write(p)
 }
 
-func compositeOverMatte(img image.Image, matte color.RGBA) *image.RGBA {
-	b := img.Bounds()
-	dst := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
-	matte.A = 0xff
-	draw.Draw(dst, dst.Bounds(), image.NewUniform(matte), image.Point{}, draw.Src)
-	draw.Draw(dst, dst.Bounds(), img, b.Min, draw.Over)
-	return dst
-}
-
-// encodeExportImage scales and encodes sourceImg according to spec.
+// encodeExportImage scales and encodes sourceImg according to spec, ending
+// early with errExportSuperseded once superseded reports true.
 // When spec is PNG at the original pixel dimensions, sourcePNG is returned directly.
-func encodeExportImage(sourcePNG []byte, sourceImg image.Image, spec exportSpec, matte color.RGBA, cache *exportScaleCache) ([]byte, error) {
+func encodeExportImage(sourcePNG []byte, sourceImg image.Image, spec exportSpec, matte color.RGBA, cache *exportScaleCache, superseded func() bool) ([]byte, error) {
 	if sourceImg == nil {
 		return nil, errors.New("no image to export")
 	}
@@ -118,51 +142,49 @@ func encodeExportImage(sourcePNG []byte, sourceImg image.Image, spec exportSpec,
 		return nil, errors.New("invalid export dimensions")
 	}
 	origB := sourceImg.Bounds()
-	origW, origH := origB.Dx(), origB.Dy()
-	if spec.format == exportFormatPNG && spec.width == origW && spec.height == origH && len(sourcePNG) > 0 {
+	original := spec.width == origB.Dx() && spec.height == origB.Dy()
+	if spec.format == exportFormatPNG && original && len(sourcePNG) > 0 {
 		return sourcePNG, nil
 	}
 
+	matte.A = 0xff
 	var img image.Image
 	switch {
-	case spec.width == origW && spec.height == origH:
+	case spec.format == exportFormatPNG && original:
 		img = sourceImg
-	case cache != nil && cache.scaled != nil && cache.width == spec.width && cache.height == spec.height:
-		img = cache.scaled
+	case cache.img != nil && cache.width == spec.width && cache.height == spec.height && cache.format == spec.format && (spec.format == exportFormatPNG || cache.matte == matte):
+		img = cache.img
 	default:
-		dst := image.NewNRGBA(image.Rect(0, 0, spec.width, spec.height))
-		xdraw.CatmullRom.Scale(dst, dst.Bounds(), sourceImg, origB, xdraw.Src, nil)
-		img = dst
-		if cache != nil {
-			cache.width, cache.height = spec.width, spec.height
-			cache.scaled = dst
-			cache.opaque = nil
+		// The one kept goes first, so that both are never in memory.
+		*cache = exportScaleCache{}
+		// The scaler draws fast only into an image.RGBA.
+		dst := image.NewRGBA(image.Rect(0, 0, spec.width, spec.height))
+		op := draw.Src
+		if spec.format == exportFormatJPEG {
+			draw.Draw(dst, dst.Bounds(), image.NewUniform(matte), image.Point{}, draw.Src)
+			op = draw.Over
 		}
+		if original {
+			draw.Draw(dst, dst.Bounds(), sourceImg, origB.Min, op)
+		} else {
+			xdraw.CatmullRom.Scale(dst, dst.Bounds(), sourceImg, origB, op, nil)
+		}
+		img = dst
+		*cache = exportScaleCache{width: spec.width, height: spec.height, format: spec.format, matte: matte, img: dst}
+	}
+	if superseded() {
+		return nil, errExportSuperseded
 	}
 
-	var buf bytes.Buffer
-	switch spec.format {
-	case exportFormatJPEG:
-		q := min(max(spec.quality, exportMinQuality), exportMaxQuality)
-		var opaque *image.RGBA
-		if cache != nil && cache.opaque != nil && cache.width == spec.width && cache.height == spec.height && cache.matte == matte {
-			opaque = cache.opaque
-		} else {
-			opaque = compositeOverMatte(img, matte)
-			if cache != nil {
-				cache.width, cache.height = spec.width, spec.height
-				cache.matte = matte
-				cache.opaque = opaque
-			}
-		}
-		if err := jpeg.Encode(&buf, opaque, &jpeg.Options{Quality: q}); err != nil {
-			return nil, err
-		}
-	default:
-		enc := png.Encoder{CompressionLevel: png.DefaultCompression}
-		if err := enc.Encode(&buf, img); err != nil {
-			return nil, err
-		}
+	buf := supersedableWriter{superseded: superseded}
+	var err error
+	if spec.format == exportFormatJPEG {
+		err = jpeg.Encode(&buf, img, &jpeg.Options{Quality: min(max(spec.quality, exportMinQuality), exportMaxQuality)})
+	} else {
+		err = png.Encode(&buf, img)
+	}
+	if err != nil {
+		return nil, err
 	}
 	return buf.Bytes(), nil
 }
@@ -203,8 +225,10 @@ type exportState struct {
 	cache         exportScaleCache
 	encodedSpec   exportSpec
 	encodedData   []byte
-	pendingSpec   *exportSpec
-	pendingSave   bool
+	// wanted is what the options ask for now: an encoding of anything else is stale.
+	wanted      exportSpec
+	pendingSpec *exportSpec
+	pendingSave bool
 }
 
 func newExportState(cx *core.Scope, e *Editor, rememberPrefix string) *exportState {
@@ -305,24 +329,16 @@ func (s *exportState) targetDims() (int, int) {
 		return 0, 0
 	}
 	if s.sizeMode.Get() == exportSizeCustom {
-		w := min(max(s.customW.Get(), exportMinDimension), exportMaxDimension)
-		h := min(max(s.customH.Get(), exportMinDimension), exportMaxDimension)
-		return w, h
+		return max(s.customW.Get(), exportMinDimension), max(s.customH.Get(), exportMinDimension)
 	}
 	return scaledDimensions(ow, oh, s.scalePct.Get())
 }
 
 func (s *exportState) currentSpecUntracked() (exportSpec, bool) {
-	ow, oh := s.origW.GetUntracked(), s.origH.GetUntracked()
-	if ow <= 0 || oh <= 0 {
-		return exportSpec{}, false
-	}
 	var w, h int
-	if s.sizeMode.GetUntracked() == exportSizeCustom {
-		w = min(max(s.customW.GetUntracked(), exportMinDimension), exportMaxDimension)
-		h = min(max(s.customH.GetUntracked(), exportMinDimension), exportMaxDimension)
-	} else {
-		w, h = scaledDimensions(ow, oh, s.scalePct.GetUntracked())
+	s.cx.Untrack(func() { w, h = s.targetDims() })
+	if w <= 0 || h <= 0 {
+		return exportSpec{}, false
 	}
 	f := s.format.GetUntracked()
 	q := 0
@@ -342,6 +358,7 @@ func (s *exportState) beginSession(stem string, matte color.RGBA) uint64 {
 	s.cache = exportScaleCache{}
 	s.encodedSpec = exportSpec{}
 	s.encodedData = nil
+	s.wanted = exportSpec{}
 	s.pendingSpec = nil
 	s.pendingSave = false
 	s.mu.Unlock()
@@ -418,6 +435,7 @@ func (s *exportState) close() {
 	s.cache = exportScaleCache{}
 	s.encodedSpec = exportSpec{}
 	s.encodedData = nil
+	s.wanted = exportSpec{}
 	s.pendingSpec = nil
 	s.pendingSave = false
 	s.mu.Unlock()
@@ -444,35 +462,39 @@ func (s *exportState) setSizeMode(mode exportSizeMode) {
 }
 
 func (s *exportState) setCustomWidth(w int) {
-	w = min(max(w, exportMinDimension), exportMaxDimension)
-	s.customW.Set(w)
-	if s.lockAspect.GetUntracked() {
-		ow, oh := s.origW.GetUntracked(), s.origH.GetUntracked()
-		if ow > 0 && oh > 0 {
-			s.customH.Set(proportionalDimension(w, ow, oh))
-		}
+	ow, oh := s.origW.GetUntracked(), s.origH.GetUntracked()
+	if ow <= 0 || oh <= 0 {
+		return
 	}
+	if s.lockAspect.GetUntracked() {
+		s.setCustomSize(fitDimensions(ow, oh, float64(max(w, exportMinDimension))/float64(ow)))
+		return
+	}
+	s.customW.Set(boundedDimension(w, s.customH.GetUntracked(), ow, oh))
 }
 
 func (s *exportState) setCustomHeight(h int) {
-	h = min(max(h, exportMinDimension), exportMaxDimension)
-	s.customH.Set(h)
-	if s.lockAspect.GetUntracked() {
-		ow, oh := s.origW.GetUntracked(), s.origH.GetUntracked()
-		if ow > 0 && oh > 0 {
-			s.customW.Set(proportionalDimension(h, oh, ow))
-		}
+	ow, oh := s.origW.GetUntracked(), s.origH.GetUntracked()
+	if ow <= 0 || oh <= 0 {
+		return
 	}
+	if s.lockAspect.GetUntracked() {
+		s.setCustomSize(fitDimensions(ow, oh, float64(max(h, exportMinDimension))/float64(oh)))
+		return
+	}
+	s.customH.Set(boundedDimension(h, s.customW.GetUntracked(), ow, oh))
+}
+
+func (s *exportState) setCustomSize(w, h int) {
+	s.customW.Set(w)
+	s.customH.Set(h)
 }
 
 func (s *exportState) toggleLockAspect() {
 	next := !s.lockAspect.GetUntracked()
 	s.lockAspect.Set(next)
 	if next {
-		ow, oh := s.origW.GetUntracked(), s.origH.GetUntracked()
-		if ow > 0 && oh > 0 {
-			s.customH.Set(proportionalDimension(s.customW.GetUntracked(), ow, oh))
-		}
+		s.setCustomWidth(s.customW.GetUntracked())
 	}
 }
 
@@ -486,7 +508,9 @@ func (s *exportState) syncEncode() {
 		s.mu.Unlock()
 		return
 	}
+	s.wanted = spec
 	if s.encodedSpec == spec && len(s.encodedData) > 0 {
+		s.pendingSpec = nil
 		n := int64(len(s.encodedData))
 		data := s.encodedData
 		save := s.pendingSave
@@ -502,6 +526,7 @@ func (s *exportState) syncEncode() {
 	}
 	origB := s.sourceImg.Bounds()
 	if spec.format == exportFormatPNG && spec.width == origB.Dx() && spec.height == origB.Dy() && len(s.sourcePNG) > 0 {
+		s.pendingSpec = nil
 		s.encodedSpec = spec
 		s.encodedData = s.sourcePNG
 		n := int64(len(s.sourcePNG))
@@ -549,66 +574,49 @@ func (s *exportState) encodeLoop(sid uint64) {
 		srcImg := s.sourceImg
 		matte := s.matte
 		cache := s.cache
+		// The encoding holds the only reference, to drop it before it makes another.
+		s.cache = exportScaleCache{}
 		s.mu.Unlock()
 
-		data, err := encodeExportImage(srcPNG, srcImg, spec, matte, &cache)
+		data, err := encodeExportImage(srcPNG, srcImg, spec, matte, &cache, func() bool {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			return s.session != sid || s.wanted != spec
+		})
 
 		s.mu.Lock()
 		if s.session != sid {
-			if s.workerSession == sid {
-				s.workerSession = 0
-			}
 			s.mu.Unlock()
 			return
 		}
 		s.cache = cache
+		if s.wanted != spec || errors.Is(err, errExportSuperseded) {
+			// What is wanted now is pending, or was encoded already.
+			s.mu.Unlock()
+			continue
+		}
 		if err == nil {
 			s.encodedSpec = spec
 			s.encodedData = data
 		}
-		more := s.pendingSpec != nil
-		if !more && s.workerSession == sid {
-			s.workerSession = 0
-		}
+		s.pendingSpec = nil
+		s.workerSession = 0
 		s.mu.Unlock()
-
-		if !more {
-			s.cx.Post(func() {
-				s.finishEncode(sid, spec, data, err)
-			})
-			return
-		}
-		if err == nil {
-			n := int64(len(data))
-			s.cx.Post(func() {
-				s.mu.Lock()
-				same := s.session == sid
-				s.mu.Unlock()
-				if same {
-					s.previewBytes.Set(n)
-				}
-			})
-		}
+		s.cx.Post(func() { s.finishEncode(sid, spec, data, err) })
+		return
 	}
 }
 
 func (s *exportState) finishEncode(sid uint64, spec exportSpec, data []byte, err error) {
 	s.mu.Lock()
-	if s.session != sid {
+	if s.session != sid || s.wanted != spec {
 		s.mu.Unlock()
 		return
 	}
-	hasMore := s.pendingSpec != nil
 	save := s.pendingSave
-	if !hasMore {
-		s.pendingSave = false
-	}
+	s.pendingSave = false
 	s.mu.Unlock()
 
-	if hasMore {
-		s.syncEncode()
-		return
-	}
 	if err != nil {
 		s.encoding.Set(false)
 		s.previewErr.Set(err.Error())
@@ -649,9 +657,18 @@ func (s *exportState) confirm() {
 
 func (s *exportState) saveEncoded(spec exportSpec, data []byte) {
 	s.saving.Set(true)
+	s.mu.Lock()
+	sid := s.session
+	s.mu.Unlock()
 	name := sanitizeExportName(s.stem.GetUntracked()) + spec.format.ext()
 	s.cx.SaveFile(core.SaveOptions{Name: name, MIME: spec.format.mime(), Data: data}, func(saved bool, path string, err error) {
-		s.saving.Set(false)
+		// The folder may have changed meanwhile, and another export begun.
+		s.mu.Lock()
+		same := s.session == sid
+		s.mu.Unlock()
+		if same {
+			s.saving.Set(false)
+		}
 		if err != nil {
 			s.e.showExportError(err)
 			return
@@ -659,7 +676,9 @@ func (s *exportState) saveEncoded(spec exportSpec, data []byte) {
 		if !saved {
 			return
 		}
-		s.close()
+		if same {
+			s.close()
+		}
 		shown := name
 		if path != "" {
 			shown = filepath.Base(path)
@@ -903,12 +922,13 @@ func exportDialog(cx *core.Scope, e *Editor) core.Node {
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6},
 		Children: []core.Node{
 			ui.NumberInput{
-				LeadingText: "W",
-				Min:         exportMinDimension,
-				Max:         exportMaxDimension,
-				Step:        1,
-				NoSnap:      true,
-				Value:       func() float64 { return float64(s.customW.Get()) },
+				LeadingText:  tr.ExportWidthMark(),
+				Min:          exportMinDimension,
+				Max:          exportMaxTyped,
+				Step:         1,
+				NoSnap:       true,
+				HideSteppers: true,
+				Value:        func() float64 { return float64(s.customW.Get()) },
 				OnChange: func(v float64) {
 					s.setCustomWidth(int(math.Round(v)))
 				},
@@ -927,12 +947,13 @@ func exportDialog(cx *core.Scope, e *Editor) core.Node {
 				TestID:   "export-lock-aspect",
 			},
 			ui.NumberInput{
-				LeadingText: "H",
-				Min:         exportMinDimension,
-				Max:         exportMaxDimension,
-				Step:        1,
-				NoSnap:      true,
-				Value:       func() float64 { return float64(s.customH.Get()) },
+				LeadingText:  tr.ExportHeightMark(),
+				Min:          exportMinDimension,
+				Max:          exportMaxTyped,
+				Step:         1,
+				NoSnap:       true,
+				HideSteppers: true,
+				Value:        func() float64 { return float64(s.customH.Get()) },
 				OnChange: func(v float64) {
 					s.setCustomHeight(int(math.Round(v)))
 				},
@@ -942,7 +963,7 @@ func exportDialog(cx *core.Scope, e *Editor) core.Node {
 				Style:    core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), Width: core.Pt(0), FontVariant: core.FontTabularNums},
 			},
 			core.Text{
-				Content:  "px",
+				Content:  tr.ExportPixels(),
 				MaxLines: 1,
 				Style:    ui.TypeCaption.Merge(core.Style{FlexShrink: core.NoShrink, Color: core.ColorTextMuted}),
 			},
@@ -995,7 +1016,7 @@ func exportDialog(cx *core.Scope, e *Editor) core.Node {
 				if n := s.previewBytes.Get(); n >= 0 {
 					sizeText = fileSize(n)
 				}
-				text := fmt.Sprintf("%s %s – %d × %d px", tr.ExportFileSize(), sizeText, w, h)
+				text := fmt.Sprintf("%s %s – %d × %d %s", tr.ExportFileSize(), sizeText, w, h, tr.ExportPixels())
 				children := []core.Node{
 					core.Text{
 						Content: text,

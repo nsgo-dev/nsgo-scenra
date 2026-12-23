@@ -14,6 +14,9 @@ exportSizeCustom: Custom
 exportScale: Scale
 exportWidth: Width
 exportHeight: Height
+exportWidthMark: W
+exportHeightMark: H
+exportPixels: px
 exportLockAspect: Keep aspect ratio
 exportFileSize: "File size:"
 exportRendering: Rendering…
