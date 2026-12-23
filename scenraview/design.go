@@ -478,6 +478,7 @@ func designPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 		frames:  map[string]frame{},
 		laidOut: core.NewSignal(cx, 0),
 		play:    play,
+		paused:  e.Device3D,
 	}
 	laidOutPending := false
 	sel.onLaidOut = func() {
@@ -646,7 +647,7 @@ func designPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 			still.bare = sel.bare
 			still.wireframe = sel.wireframe
 			still.zoom = sel.zoom
-			still.live, still.models = sel.live, sel.models
+			still.live, still.paused, still.models = sel.live, sel.paused, sel.models
 			still.locale = sel.locale
 			still.appearance = sel.appearance
 			screens = []core.Node{withVariants(cx, s, 0, framed(0, screenView(cx, s, 0, sel)), still)}

@@ -18,6 +18,7 @@ import (
 type fakeDeviceShellModels struct {
 	mu          sync.Mutex
 	seen        []DeviceShell
+	camEffects  int
 	lastCam     flowfile.Camera
 	renderCalls int
 	renderShell DeviceShell
@@ -37,17 +38,22 @@ func (f *fakeDeviceShellModels) ViewDeviceShell(cx *core.Scope, shell func() Dev
 	f.mu.Unlock()
 	cx.Effect(func() {
 		sh := shell()
+		f.mu.Lock()
+		f.seen = append(f.seen, sh)
+		f.mu.Unlock()
+		if look.OnShown != nil {
+			look.OnShown(true)
+		}
+	})
+	cx.Effect(func() {
 		cam := look.Camera()
 		if look.Reset != nil {
 			_ = look.Reset()
 		}
 		f.mu.Lock()
-		f.seen = append(f.seen, sh)
+		f.camEffects++
 		f.lastCam = cam
 		f.mu.Unlock()
-		if look.OnShown != nil {
-			look.OnShown(true)
-		}
 	})
 	return core.View{TestID: "fake-device3d-viewport", Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)}}
 }
@@ -263,5 +269,53 @@ func TestDevice3DPersistsFinishAndDesktopKind(t *testing.T) {
 	}
 	if e2.Device3DKind() != DeviceShellMonitor {
 		t.Fatalf("restored desktop kind = %q, want %q (kept=%v)", e2.Device3DKind(), DeviceShellMonitor, kept)
+	}
+}
+
+func TestDevice3DNoThrowawayBuildOrCameraChurn(t *testing.T) {
+	dir := folderOfFiles(t, map[string]string{
+		"home.scenra": "design name=\"Home\" device=phone\nbox class=\"p-4\"\n  text \"Welcome\"\nend\n",
+	})
+	models := &fakeDeviceShellModels{}
+	var e *Editor
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		e = New(cx, Options{Models: models})
+		return Window{Editor: e}
+	}, nsgotest.Environment(core.Environment{OS: core.OSMacOS}), nsgotest.Size(1280, 800))
+	wantPNG := testPNG(t, 120, 240)
+	e.captureFn = func(_ *core.Scope, _ *core.Ref, _ core.Size, done func([]byte, error)) {
+		done(wantPNG, nil)
+	}
+	openPath(t, app, e, filepath.Join(dir, "home.scenra"))
+
+	app.Post(func() { e.ShowDevice3D(0) })
+	app.WaitUntil(3*time.Second, func() bool {
+		return e.Device3D() && models.latest().Screen != nil
+	})
+	app.Settle()
+
+	models.mu.Lock()
+	seen := append([]DeviceShell(nil), models.seen...)
+	camRunsBefore := models.camEffects
+	onCam := models.onCamera
+	models.mu.Unlock()
+
+	if len(seen) != 1 || seen[0].Screen == nil {
+		t.Fatalf("expected exactly 1 initial shell build with non-nil screen, got %d (nil=%v)", len(seen), len(seen) > 0 && seen[0].Screen == nil)
+	}
+
+	// Orbiting via OnCamera must not re-fire reactive camera effects.
+	app.Post(func() {
+		for i := 0; i < 10; i++ {
+			onCam(flowfile.Camera{Azimuth: float64(i * 5), Elevation: 12})
+		}
+	})
+	app.Settle()
+
+	models.mu.Lock()
+	camRunsAfter := models.camEffects
+	models.mu.Unlock()
+	if camRunsAfter != camRunsBefore {
+		t.Fatalf("OnCamera caused %d reactive camera effect re-runs, want 0", camRunsAfter-camRunsBefore)
 	}
 }

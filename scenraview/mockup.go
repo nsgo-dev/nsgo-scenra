@@ -48,7 +48,9 @@ type selection struct {
 	// capturing a design screen texture to map onto a 3D hardware shell.
 	shellScreen bool
 	// live says the drawing is the editor's canvas, where videos play; every other drawing is still and shows their posters, as a native player is not captured offscreen.
-	live bool
+	// paused, when set and returning true (such as while 3D device mode covers the 2D canvas), suspends live 3D model animation/GPU playback underneath.
+	live   bool
+	paused func() bool
 	// models draws the 3D models, placeholders without it. follow says they follow their files though nothing plays, as on the components page, wait that they are drawn before anything shows, as in a thumbnail, and modelDeadline bounds how long those synchronous draws may wait before falling back to a placeholder.
 	models        Models
 	follow, wait  bool

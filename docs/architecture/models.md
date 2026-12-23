@@ -33,7 +33,7 @@ A design holds a 3D object as a `model` element naming a source or mesh file of 
 - A model selected rests, so the user turns it from its camera rather than from wherever its spin or cutscene got to.
 - Turning a model takes the drag on a layer of the canvas's content over that model alone, so the camera around it still hears the wheel, pinches and presses. The design follows the camera without drawing again, and the file takes it once, as the drag ends.
 - A use's model is turned in its component, or by the use's `camera`, not by dragging the use.
-- Presenting a design screen in a 3D device shell captures that screen offscreen without its 2D frame border and maps it onto a procedural Kiln hardware shell through `DeviceShellRenderer`, keeping `scenraview` free of 3D engines while allowing live orbiting, finish/form-factor switching, and transparent PNG export.
+- Presenting a design screen in a 3D device shell captures that screen offscreen without its 2D frame border and maps it onto bundled 3D hardware shells lit by a studio HDRI through `DeviceShellRenderer`, keeping `scenraview` free of 3D engines while keeping a live GPU viewport for smooth orbiting, finish/form-factor switching, and transparent PNG export.
 
 ## Authoring and syncing with Kiln
 

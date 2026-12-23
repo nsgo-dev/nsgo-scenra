@@ -241,6 +241,7 @@ func (e *Editor) ShowDevice3D(screenIndex int) {
 	e.cx.Batch(func() {
 		e.device3DScreen.Set(screenIndex)
 		e.device3DKind.Set("")
+		e.device3DOrbit = DefaultDeviceShellCamera
 		e.device3DCamera.Set(DefaultDeviceShellCamera)
 		e.device3DSpin.Set(false)
 		e.device3DReset.Update(func(n int) int { return n + 1 })
@@ -261,6 +262,7 @@ func (e *Editor) SelectDevice3DScreen(screenIndex int) {
 		}
 		e.device3DScreen.Set(screenIndex)
 		if !e.device3D.GetUntracked() {
+			e.device3DOrbit = DefaultDeviceShellCamera
 			e.device3DCamera.Set(DefaultDeviceShellCamera)
 			e.device3DSpin.Set(false)
 			e.device3DReset.Update(func(n int) int { return n + 1 })
@@ -303,6 +305,7 @@ func (e *Editor) SetDevice3D(on bool, screenIndex int) {
 func (e *Editor) SetDevice3DCamera(cam flowfile.Camera) {
 	e.cx.Batch(func() {
 		e.device3DSpin.Set(false)
+		e.device3DOrbit = cam
 		e.device3DCamera.Set(cam)
 		e.device3DReset.Update(func(n int) int { return n + 1 })
 	})
@@ -334,7 +337,7 @@ func (e *Editor) ExportDevice3DPNG() {
 		idx = 0
 	}
 	stem := exportFileStem(d.path, f, idx, "") + "-3d"
-	cam := e.device3DCamera.GetUntracked()
+	cam := e.device3DOrbit
 
 	renderShell := func(sh DeviceShell) {
 		go func() {
@@ -469,6 +472,8 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf], noToolbar 
 
 	captured := core.NewSignal[*image.RGBA](cx, nil)
 	capturedSize := core.NewSignal(cx, core.Size{})
+	capturedScreen := core.NewSignal(cx, -1)
+	captureReady := core.NewSignal(cx, false)
 	shown := core.NewSignal(cx, false)
 	var capGen atomic.Uint64
 
@@ -478,7 +483,9 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf], noToolbar 
 	})
 
 	// Capture the selected design screen whenever the document, assets, theme,
-	// language, wireframe mode or chosen screen changes.
+	// language, wireframe mode or chosen screen changes. Wait for the first
+	// capture before mounting the 3D viewport so we never build and upload a
+	// throwaway nil-screen 3D scene while the initial capture is in flight.
 	cx.Effect(func() {
 		_ = look.Get()
 		_ = e.Wireframe()
@@ -497,16 +504,39 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf], noToolbar 
 		}
 		target, ok := e.currentTarget(d, idx)
 		if !ok {
+			cx.Batch(func() {
+				capturedScreen.Set(idx)
+				captured.Set(nil)
+				captureReady.Set(true)
+			})
 			return
 		}
 		gen := capGen.Add(1)
+		failCapture := func() {
+			if cx.Disposed() || capGen.Load() != gen {
+				return
+			}
+			cx.Batch(func() {
+				capturedScreen.Set(idx)
+				captured.Set(nil)
+				captureReady.Set(true)
+			})
+		}
 		e.renderTargetPNGWith(target, "", true, func(data []byte, size core.Size, err error) {
-			if err != nil || cx.Disposed() || capGen.Load() != gen {
+			if err != nil {
+				failCapture()
+				return
+			}
+			if cx.Disposed() || capGen.Load() != gen {
 				return
 			}
 			go func() {
 				rgba, derr := decodeRGBA(data)
-				if derr != nil || capGen.Load() != gen {
+				if derr != nil {
+					cx.Post(failCapture)
+					return
+				}
+				if capGen.Load() != gen {
 					return
 				}
 				cx.Post(func() {
@@ -516,6 +546,8 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf], noToolbar 
 					cx.Batch(func() {
 						capturedSize.Set(size)
 						captured.Set(rgba)
+						capturedScreen.Set(idx)
+						captureReady.Set(true)
 					})
 				})
 			}()
@@ -524,7 +556,10 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf], noToolbar 
 
 	shellMemo := core.NewMemo(cx, func() DeviceShell {
 		f := e.cur().doc.Get()
-		idx := e.device3DScreen.Get()
+		idx := capturedScreen.Get()
+		if idx < 0 || idx >= len(f.Screens) {
+			idx = e.device3DScreen.GetUntracked()
+		}
 		if idx < 0 || idx >= len(f.Screens) {
 			idx = 0
 		}
@@ -538,8 +573,12 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf], noToolbar 
 		if sz := capturedSize.Get(); sz.Width > 0 && sz.Height > 0 {
 			w, h = float64(sz.Width), float64(sz.Height)
 		}
+		kind := e.device3DKind.Get()
+		if kind == "" {
+			kind = defaultShellKindForDevice(device, e.device3DDesktop.Get())
+		}
 		return DeviceShell{
-			Kind:         e.Device3DKind(),
+			Kind:         kind,
 			Finish:       e.Device3DFinish(),
 			ScreenWidth:  w,
 			ScreenHeight: h,
@@ -561,22 +600,27 @@ func device3DPane(cx *core.Scope, e *Editor, look *core.Memo[lookOf], noToolbar 
 		toolbar = device3DToolbar(cx, e)
 	}
 
-	viewport := r.ViewDeviceShell(cx, shellMemo.Get, DeviceShellLook{
-		Camera: e.device3DCamera.Get,
-		OnCamera: func(c flowfile.Camera) {
-			e.device3DCamera.Set(c)
+	viewport := core.Show{
+		When: captureReady.Get,
+		Then: func(cx *core.Scope) core.Node {
+			return r.ViewDeviceShell(cx, shellMemo.Get, DeviceShellLook{
+				Camera: e.device3DCamera.Get,
+				OnCamera: func(c flowfile.Camera) {
+					e.device3DOrbit = c
+				},
+				Reset: e.device3DReset.Get,
+				Spin: func() float64 {
+					if e.device3DSpin.Get() {
+						return device3DSpinSpeed
+					}
+					return 0
+				},
+				OnShown: func(ok bool) {
+					shown.Set(ok)
+				},
+			})
 		},
-		Reset: e.device3DReset.Get,
-		Spin: func() float64 {
-			if e.device3DSpin.Get() {
-				return device3DSpinSpeed
-			}
-			return 0
-		},
-		OnShown: func(ok bool) {
-			shown.Set(ok)
-		},
-	})
+	}
 
 	stage := core.View{
 		TestID: "device3d-stage",

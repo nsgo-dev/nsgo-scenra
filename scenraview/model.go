@@ -217,7 +217,7 @@ func modelDrawing(cx *core.Scope, el flowfile.Element, key string, pic asset, se
 			zoom = func() float64 { return 1 }
 		}
 		play := func() bool {
-			return sel.live && !cx.Env().ReduceMotion() && sel.selected() != key
+			return sel.live && !cx.Env().ReduceMotion() && sel.selected() != key && (sel.paused == nil || !sel.paused())
 		}
 		drawing = sel.models.View(cx, m, ModelLook{
 			Camera: camera,

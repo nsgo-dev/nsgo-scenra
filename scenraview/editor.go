@@ -235,6 +235,7 @@ type Editor struct {
 	device3DKind    *core.Signal[string]
 	device3DDesktop *core.Signal[string]
 	device3DCamera  *core.Signal[flowfile.Camera]
+	device3DOrbit   flowfile.Camera
 	device3DSpin    *core.Signal[bool]
 	device3DReset   *core.Signal[int]
 	device3DLatest  *core.Signal[DeviceShell]
@@ -279,7 +280,7 @@ func New(cx *core.Scope, opts Options) *Editor {
 		changes: core.NewSignalFunc(cx, changes(nil), sameChanges),
 		active:  core.NewSignal[*document](cx, nil),
 		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), covered: core.NewSignal(cx, core.Points(0)), trailed: core.NewSignal(cx, 0), panes: core.NewSignal(cx, 0), sidebarWidth: core.NewSignal(cx, core.Points(sidebarWidth)), inspectorWidth: core.NewSignal(cx, core.Points(inspectorWidth)), layersHeight: core.NewSignal(cx, core.Points(layersHeight)), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), designLocale: core.NewSignal(cx, ""), designTheme: core.NewSignal(cx, core.AppearanceSystem),
-		device3D: core.NewSignal(cx, false), device3DScreen: core.NewSignal(cx, 0), device3DFinish: core.NewSignal(cx, ShellFinishSilver), device3DKind: core.NewSignal(cx, ""), device3DDesktop: core.NewSignal(cx, DeviceShellLaptop), device3DCamera: core.NewSignal(cx, DefaultDeviceShellCamera), device3DSpin: core.NewSignal(cx, false), device3DReset: core.NewSignal(cx, 0), device3DLatest: core.NewSignal(cx, DeviceShell{}), selectedScreen: -1,
+		device3D: core.NewSignal(cx, false), device3DScreen: core.NewSignal(cx, 0), device3DFinish: core.NewSignal(cx, ShellFinishSilver), device3DKind: core.NewSignal(cx, ""), device3DDesktop: core.NewSignal(cx, DeviceShellLaptop), device3DCamera: core.NewSignal(cx, DefaultDeviceShellCamera), device3DOrbit: DefaultDeviceShellCamera, device3DSpin: core.NewSignal(cx, false), device3DReset: core.NewSignal(cx, 0), device3DLatest: core.NewSignal(cx, DeviceShell{}), selectedScreen: -1,
 		rescan: make(chan struct{}, 1),
 		focus:  core.NewSignal(cx, focusing{}), page: core.NewSignal(cx, ""), probe: core.NewSignal[*probe](cx, nil), scanned: core.NewSignal(cx, false)}
 	e.langs = core.NewMemoFunc(cx, func() []string { return e.assets.Get().languages() }, slices.Equal[[]string])

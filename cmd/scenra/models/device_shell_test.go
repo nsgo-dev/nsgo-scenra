@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -112,6 +113,28 @@ func TestRenderDeviceShellAllForms(t *testing.T) {
 			},
 			camera: flowfile.Camera{Azimuth: -26, Elevation: 12},
 		},
+		{
+			name: "phone-landscape-silver-hero",
+			shell: scenraview.DeviceShell{
+				Kind:         scenraview.DeviceShellPhone,
+				Finish:       scenraview.ShellFinishSilver,
+				ScreenWidth:  800,
+				ScreenHeight: 390,
+				Screen:       makeMockScreen(800, 390),
+			},
+			camera: scenraview.DefaultDeviceShellCamera,
+		},
+		{
+			name: "tablet-landscape-blue-hero",
+			shell: scenraview.DeviceShell{
+				Kind:         scenraview.DeviceShellTablet,
+				Finish:       scenraview.ShellFinishBlue,
+				ScreenWidth:  1080,
+				ScreenHeight: 820,
+				Screen:       makeMockScreen(540, 410),
+			},
+			camera: scenraview.DefaultDeviceShellCamera,
+		},
 	}
 
 	outDir := os.Getenv("SCENRA_TEST_SHELL_OUT")
@@ -165,5 +188,80 @@ func TestBuildDeviceShellEdgeCases(t *testing.T) {
 		if b, ok, err := sc.Bounds(""); err != nil || !ok || b.Max.X <= b.Min.X || b.Max.Y <= b.Min.Y {
 			t.Fatalf("case %d (%s/%s): invalid bounds %v (ok=%v, err=%v)", i, sh.Kind, sh.Finish, b, ok, err)
 		}
+		if sh.Kind == scenraview.DeviceShellPhone && sh.ScreenWidth > sh.ScreenHeight {
+			b, _, _ := sc.Bounds("")
+			// Landscape phone must be wider than tall and grounded near Y=0.
+			if (b.Max.X - b.Min.X) <= (b.Max.Y - b.Min.Y) {
+				t.Fatalf("landscape phone bounds should be wider than tall: %v", b)
+			}
+			if math.Abs(float64(b.Min.Y)) > 0.02 {
+				t.Fatalf("landscape phone should be grounded at Y=0, got minY=%.4f", b.Min.Y)
+			}
+		}
+	}
+}
+
+func TestFitScreenImage(t *testing.T) {
+	// Near-matching phone aspect (390x800 vs 0.4600) skips letterboxing and avoids copying.
+	portrait := makeMockScreen(390, 800)
+	if got := fitScreenImage(portrait, 0.4600, false); got != portrait {
+		t.Fatalf("expected near-matching portrait image to be reused directly without letterboxing")
+	}
+
+	// Mismatched aspect (portrait on 16:9 monitor) letterboxes to match target aspect.
+	pillarboxed := fitScreenImage(portrait, 1.7801, false)
+	gotAspect := float64(pillarboxed.Bounds().Dx()) / float64(pillarboxed.Bounds().Dy())
+	if math.Abs(gotAspect-1.7801) > 0.01 {
+		t.Fatalf("pillarboxed aspect = %.4f, want ~1.7801", gotAspect)
+	}
+
+	// Landscape 90° CCW rotation maps top-left (0,0) -> (0, W-1) so it reads upright when rotZ=-pi/2.
+	land := image.NewRGBA(image.Rect(0, 0, 4, 2))
+	tl := color.RGBA{R: 255, G: 0, B: 0, A: 255}
+	tr := color.RGBA{R: 0, G: 255, B: 0, A: 255}
+	bl := color.RGBA{R: 0, G: 0, B: 255, A: 255}
+	br := color.RGBA{R: 255, G: 255, B: 0, A: 255}
+	land.SetRGBA(0, 0, tl)
+	land.SetRGBA(3, 0, tr)
+	land.SetRGBA(0, 1, bl)
+	land.SetRGBA(3, 1, br)
+	rot := rotateRGBA90CCW(land)
+	if rot.Bounds().Dx() != 2 || rot.Bounds().Dy() != 4 {
+		t.Fatalf("rotated bounds = %v, want 2x4", rot.Bounds())
+	}
+	if got := rot.RGBAAt(0, 3); got != tl {
+		t.Fatalf("rot(0,3) = %v, want TL %v", got, tl)
+	}
+	if got := rot.RGBAAt(0, 0); got != tr {
+		t.Fatalf("rot(0,0) = %v, want TR %v", got, tr)
+	}
+	if got := rot.RGBAAt(1, 3); got != bl {
+		t.Fatalf("rot(1,3) = %v, want BL %v", got, bl)
+	}
+	if got := rot.RGBAAt(1, 0); got != br {
+		t.Fatalf("rot(1,0) = %v, want BR %v", got, br)
+	}
+}
+
+func BenchmarkBuildDeviceShellScene(b *testing.B) {
+	cases := []struct {
+		name  string
+		shell scenraview.DeviceShell
+	}{
+		{"phone", scenraview.DeviceShell{Kind: scenraview.DeviceShellPhone, Finish: scenraview.ShellFinishSilver, ScreenWidth: 390, ScreenHeight: 800, Screen: makeMockScreen(390, 800)}},
+		{"tablet", scenraview.DeviceShell{Kind: scenraview.DeviceShellTablet, Finish: scenraview.ShellFinishBlue, ScreenWidth: 820, ScreenHeight: 1080, Screen: makeMockScreen(820, 1080)}},
+		{"laptop", scenraview.DeviceShell{Kind: scenraview.DeviceShellLaptop, Finish: scenraview.ShellFinishSilver, ScreenWidth: 1200, ScreenHeight: 760, Screen: makeMockScreen(1200, 760)}},
+		{"monitor", scenraview.DeviceShell{Kind: scenraview.DeviceShellMonitor, Finish: scenraview.ShellFinishGold, ScreenWidth: 1200, ScreenHeight: 760, Screen: makeMockScreen(1200, 760)}},
+	}
+	for _, tc := range cases {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				sc, err := buildDeviceShellScene(tc.shell)
+				if err != nil || sc == nil {
+					b.Fatalf("buildDeviceShellScene(%s): %v", tc.name, err)
+				}
+			}
+		})
 	}
 }
