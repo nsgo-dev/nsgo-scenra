@@ -253,6 +253,7 @@ type Editor struct {
 	capturing bool
 	captures  []func(release func())
 	captureFn func(wcx *core.Scope, ref *core.Ref, size core.Size, done func([]byte, error))
+	export    *exportState
 	// scanning is the folder the scan reads and sub the project in it
 	// shown, shared with its goroutine, and rescan asks it to read the
 	// folder now.
@@ -285,6 +286,8 @@ func New(cx *core.Scope, opts Options) *Editor {
 		focus:  core.NewSignal(cx, focusing{}), page: core.NewSignal(cx, ""), probe: core.NewSignal[*probe](cx, nil), scanned: core.NewSignal(cx, false)}
 	e.langs = core.NewMemoFunc(cx, func() []string { return e.assets.Get().languages() }, slices.Equal[[]string])
 	e.blank = e.newDocument(flowfile.File{}, "")
+	e.export = newExportState(cx, e, opts.Remember)
+	cx.Cleanup(e.export.close)
 	if opts.Server != nil {
 		opts.Server.Attach(e)
 	}
@@ -629,6 +632,7 @@ func (e *Editor) relTo(dir, path string) string {
 // setFolder opens the folder at dir, whose project's files the scan
 // finds.
 func (e *Editor) setFolder(dir string) {
+	e.export.close()
 	dir = e.treeFor(dir).abs(dir)
 	t := e.treeFor(dir)
 	e.mu.Lock()
@@ -1309,7 +1313,7 @@ func (e *Editor) ShowTaps() {
 }
 
 // ElementSelected says an element of the design shown is selected, which
-// ExportSelectedPNG exports alone.
+// ExportSelected exports alone.
 func (e *Editor) ElementSelected() bool { return e.cur().element.Get() != "" }
 
 // canvas is the camera of the canvas shown, as the components cover the

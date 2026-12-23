@@ -389,7 +389,7 @@ func menu(cx *core.Scope, t *tabs, settings, install func()) []desktop.MenuItem 
 			{Label: tr.ReopenClosedTab(), Shortcut: "mod+shift+t", Disabled: !t.canReopen(), OnSelect: t.reopen},
 			{Separator: true},
 			{Label: w.Save(), Shortcut: "mod+s", Disabled: home, OnSelect: do((*scenraview.Editor).Save)},
-			{Label: w.ExportPNG(), Shortcut: "mod+shift+e", Disabled: !is((*scenraview.Editor).CanExportPNG), OnSelect: do((*scenraview.Editor).ExportSelectedPNG)},
+			{Label: w.ExportImage(), Shortcut: "mod+shift+e", Disabled: !is((*scenraview.Editor).CanExport), OnSelect: do((*scenraview.Editor).ExportSelected)},
 			{Separator: true},
 			{Label: closeLabel, Shortcut: "mod+w", OnSelect: t.closeShown},
 		}},

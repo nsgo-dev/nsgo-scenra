@@ -150,7 +150,7 @@ func TestDevice3DSingleScreenAndExport(t *testing.T) {
 	}
 	app.Post(func() {
 		onCam(customCam)
-		e.ExportPNG()
+		e.Export()
 	})
 	app.WaitUntil(3*time.Second, func() bool {
 		models.mu.Lock()
@@ -162,11 +162,16 @@ func TestDevice3DSingleScreenAndExport(t *testing.T) {
 	rshell := models.renderShell
 	models.mu.Unlock()
 	if rcam != customCam {
-		t.Fatalf("ExportPNG rendered camera %v, want %v", rcam, customCam)
+		t.Fatalf("Export rendered camera %v, want %v", rcam, customCam)
 	}
 	if rshell.Kind != DeviceShellTablet || rshell.Finish != ShellFinishBlack || rshell.Screen == nil {
-		t.Fatalf("ExportPNG rendered shell (%q, %q, screen=%v)", rshell.Kind, rshell.Finish, rshell.Screen != nil)
+		t.Fatalf("Export rendered shell (%q, %q, screen=%v)", rshell.Kind, rshell.Finish, rshell.Screen != nil)
 	}
+
+	// Dismiss the export dialog before exiting 3D mode.
+	app.WaitFor("id:export-cancel", 2*time.Second)
+	app.Press("id:export-cancel")
+	app.WaitUntil(2*time.Second, func() bool { return !core.Untracked(e.cx, e.export.open.Get) })
 
 	// Exit 3D mode via toolbar button.
 	app.WaitFor("id:device3d-exit", 2*time.Second)

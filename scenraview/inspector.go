@@ -479,10 +479,10 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 					}
 				}},
 				ui.MenuItem{
-					Text:     tr.ExportPNG(),
+					Text:     tr.ExportImage(),
 					Icon:     lucide.ImageDown,
-					OnSelect: func() { e.ExportLayerPNG(key()) },
-					TestID:   "layer-export-png",
+					OnSelect: func() { e.ExportLayer(key()) },
+					TestID:   "layer-export",
 				},
 			}
 			return ui.ContextMenu{

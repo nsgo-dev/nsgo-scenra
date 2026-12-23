@@ -257,7 +257,7 @@ func flowPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 	if !noToolbar {
 		tools := []core.Node{tool(lucide.ArrowRightLeft, tr.LeftToRight(), full, e.ToggleDirection, "direction")}
 		tools = append(tools, zoomTools(cx, e, pc, "", full)...)
-		toolbar = canvasToolbar(cx, nil, append(tools, tool(lucide.ImageDown, tr.ExportPNG(), full, e.ExportPNG, "flow-export-png"))...)
+		toolbar = canvasToolbar(cx, nil, append(tools, tool(lucide.ImageDown, tr.ExportImage(), full, e.Export, "flow-export"))...)
 	}
 	doc := func() flowfile.File { return e.cur().doc.Get() }
 	count := core.NewMemo(cx, func() int { return len(doc().Flows) })

@@ -370,6 +370,7 @@ func workspacePane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 				return core.View{Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0)},
 					Children: []core.Node{variablesPane(cx, e)}}
 			}},
+			exportDialog(cx, e),
 		}}}}
 }
 

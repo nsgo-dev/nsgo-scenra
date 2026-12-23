@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"image/color"
 	"image/png"
 	"math"
 	"os"
@@ -31,8 +32,8 @@ const (
 	exportFlowPadding = core.Points(24)
 )
 
-// CanExportPNG reports whether the open document can be exported to a PNG image.
-func (e *Editor) CanExportPNG() bool {
+// CanExport reports whether the open document can be exported to an image.
+func (e *Editor) CanExport() bool {
 	if e.empty() || e.page.Get() != "" || e.cur().unread() {
 		return false
 	}
@@ -43,24 +44,22 @@ func (e *Editor) CanExportPNG() bool {
 	return slices.ContainsFunc(f.Screens, func(s flowfile.Screen) bool { return len(s.UI) > 0 })
 }
 
-// ExportPNG renders the open design, component, or flow chart to PNG and
-// opens the system save dialog.
-func (e *Editor) ExportPNG() {
+// Export opens the export dialog for the open design, component, or flow chart.
+func (e *Editor) Export() {
 	e.exportCurrent(false)
 }
 
-// ExportSelectedPNG renders the selected element when one is selected, or
-// otherwise the open design, component, or flow chart, to PNG and opens
-// the system save dialog.
-func (e *Editor) ExportSelectedPNG() {
+// ExportSelected opens the export dialog for the selected element when one is
+// selected, or otherwise the open design, component, or flow chart.
+func (e *Editor) ExportSelected() {
 	e.exportCurrent(true)
 }
 
-// ExportLayerPNG renders a specific layer of the open document (a screen
-// key "screen:<i>", an element key "<screen>/<path>", or a flow key
-// "flow:<i>") to PNG and opens the system save dialog.
-func (e *Editor) ExportLayerPNG(key string) {
-	if !e.CanExportPNG() {
+// ExportLayer opens the export dialog for a specific layer of the open document
+// (a screen key "screen:<i>", an element key "<screen>/<path>", or a flow key
+// "flow:<i>").
+func (e *Editor) ExportLayer(key string) {
+	if !e.CanExport() {
 		return
 	}
 	d := e.shown()
@@ -73,8 +72,9 @@ func (e *Editor) ExportLayerPNG(key string) {
 			flowIdx = i
 		}
 		name := exportFileStem(d.path, f, flowIdx, "")
+		sid := e.export.beginSession(name, e.exportMatte())
 		e.renderFlowPNG(f, flowIdx, func(data []byte, _ core.Size, err error) {
-			e.saveExportPNG(name, data, err)
+			e.export.finishCapture(sid, data, err)
 		})
 		return
 	}
@@ -92,17 +92,18 @@ func (e *Editor) ExportLayerPNG(key string) {
 		return
 	}
 	name := exportFileStem(d.path, f, screenIdx, elementPath)
+	sid := e.export.beginSession(name, e.exportMatte())
 	e.renderTargetPNG(target, elementPath, func(data []byte, _ core.Size, err error) {
-		e.saveExportPNG(name, data, err)
+		e.export.finishCapture(sid, data, err)
 	})
 }
 
 func (e *Editor) exportCurrent(preferSelection bool) {
-	if !e.CanExportPNG() {
+	if !e.CanExport() {
 		return
 	}
 	if e.Device3D() {
-		e.ExportDevice3DPNG()
+		e.ExportDevice3D()
 		return
 	}
 	d := e.shown()
@@ -115,8 +116,9 @@ func (e *Editor) exportCurrent(preferSelection bool) {
 			}
 		}
 		name := exportFileStem(d.path, f, flowIdx, "")
+		sid := e.export.beginSession(name, e.exportMatte())
 		e.renderFlowPNG(f, flowIdx, func(data []byte, _ core.Size, err error) {
-			e.saveExportPNG(name, data, err)
+			e.export.finishCapture(sid, data, err)
 		})
 		return
 	}
@@ -136,9 +138,26 @@ func (e *Editor) exportCurrent(preferSelection bool) {
 		return
 	}
 	name := exportFileStem(d.path, f, screenIdx, elementPath)
+	sid := e.export.beginSession(name, e.exportMatte())
 	e.renderTargetPNG(target, elementPath, func(data []byte, _ core.Size, err error) {
-		e.saveExportPNG(name, data, err)
+		e.export.finishCapture(sid, data, err)
 	})
+}
+
+// exportMatte returns the opaque background color used to flatten transparency
+// when encoding JPEG images, matching the design's resolved appearance.
+func (e *Editor) exportMatte() color.RGBA {
+	dark := false
+	switch e.DesignTheme() {
+	case core.AppearanceDark:
+		dark = true
+	case core.AppearanceSystem:
+		dark = e.cx.Env().Appearance() == core.AppearanceDark
+	}
+	if dark {
+		return color.RGBA{R: 0x1c, G: 0x1c, B: 0x1e, A: 0xff}
+	}
+	return color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 }
 
 func (e *Editor) currentTarget(d *document, screenIdx int) (layoutTarget, bool) {
@@ -165,28 +184,6 @@ func (e *Editor) currentTarget(d *document, screenIdx int) (layoutTarget, bool) 
 		return targets[screenIdx], true
 	}
 	return targets[0], true
-}
-
-func (e *Editor) saveExportPNG(stem string, data []byte, err error) {
-	if err != nil {
-		e.showExportError(err)
-		return
-	}
-	name := sanitizeExportName(stem) + ".png"
-	e.cx.SaveFile(core.SaveOptions{Name: name, MIME: "image/png", Data: data}, func(saved bool, path string, err error) {
-		if err != nil {
-			e.showExportError(err)
-			return
-		}
-		if !saved {
-			return
-		}
-		shown := name
-		if path != "" {
-			shown = filepath.Base(path)
-		}
-		e.toasts.Show(ui.ToastContent{Type: ui.ToastSuccess, Title: locales.For(e.cx).Exported(shown)})
-	})
 }
 
 func (e *Editor) showExportError(err error) {

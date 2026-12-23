@@ -49,7 +49,7 @@ func TestAHostDrawsTheToolsOfEveryPage(t *testing.T) {
 		if got := app.Find("id:host-tools").Text; got != want {
 			t.Fatalf("the host's tools tell %q, want %q", got, want)
 		}
-		for _, id := range []string{"design-zoom-in", "design-theme", "design-export-png", "design-show-taps", "zoom-in", "direction", "showcase-zoom-in", "showcase-theme"} {
+		for _, id := range []string{"design-zoom-in", "design-theme", "design-export", "design-show-taps", "zoom-in", "direction", "showcase-zoom-in", "showcase-theme"} {
 			if app.Exists("id:" + id) {
 				t.Fatalf("%s shows", id)
 			}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -197,7 +198,91 @@ func TestServerGetImage(t *testing.T) {
 	}
 }
 
-func TestUserExportPNG(t *testing.T) {
+func TestEncodeExportImage(t *testing.T) {
+	// Build a 120x80 RGBA image with both textured pixels and transparent corners
+	// so JPEG compression and alpha matting are exercised meaningfully.
+	img := image.NewNRGBA(image.Rect(0, 0, 120, 80))
+	for y := range 80 {
+		for x := range 120 {
+			if x < 20 && y < 20 {
+				img.SetNRGBA(x, y, color.NRGBA{R: 0, G: 0, B: 0, A: 0})
+				continue
+			}
+			img.SetNRGBA(x, y, color.NRGBA{
+				R: uint8((x * 7) % 256),
+				G: uint8((y * 11) % 256),
+				B: uint8(((x + y) * 5) % 256),
+				A: 0xff,
+			})
+		}
+	}
+	var srcBuf bytes.Buffer
+	if err := png.Encode(&srcBuf, img); err != nil {
+		t.Fatal(err)
+	}
+	srcPNG := srcBuf.Bytes()
+	white := color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
+	dark := color.RGBA{R: 0x1c, G: 0x1c, B: 0x1e, A: 0xff}
+	var cache exportScaleCache
+
+	// 1. PNG at original size passes sourcePNG through unchanged.
+	got, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatPNG, width: 120, height: 80}, white, &cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, srcPNG) {
+		t.Fatal("PNG at 100% did not return sourcePNG verbatim")
+	}
+
+	// 2. PNG scaled 50% produces 60x40 PNG.
+	scaledPNG, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatPNG, width: 60, height: 40}, white, &cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(scaledPNG))
+	if err != nil || cfg.Width != 60 || cfg.Height != 40 {
+		t.Fatalf("scaled PNG config = (%+v, %v), want 60x40", cfg, err)
+	}
+
+	// 3. JPEG at high vs low quality compresses smaller at lower quality and composites transparency onto matte.
+	hiJPEG, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatJPEG, quality: 95, width: 60, height: 40}, white, &cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loJPEG, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatJPEG, quality: 20, width: 60, height: 40}, white, &cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loJPEG) >= len(hiJPEG) {
+		t.Fatalf("JPEG quality 20 (%d B) not smaller than quality 95 (%d B)", len(loJPEG), len(hiJPEG))
+	}
+	decWhite, err := jpeg.Decode(bytes.NewReader(hiJPEG))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := decWhite.Bounds(); b.Dx() != 60 || b.Dy() != 40 {
+		t.Fatalf("decoded JPEG bounds = %v, want 60x40", b)
+	}
+	r, g, b, _ := decWhite.At(2, 2).RGBA()
+	if r>>8 < 240 || g>>8 < 240 || b>>8 < 240 {
+		t.Fatalf("transparent corner over white matte = (%d,%d,%d), want near white", r>>8, g>>8, b>>8)
+	}
+
+	darkJPEG, err := encodeExportImage(srcPNG, img, exportSpec{format: exportFormatJPEG, quality: 95, width: 60, height: 40}, dark, &cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decDark, err := jpeg.Decode(bytes.NewReader(darkJPEG))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dr, dg, db, _ := decDark.At(2, 2).RGBA()
+	if dr>>8 > 50 || dg>>8 > 50 || db>>8 > 50 {
+		t.Fatalf("transparent corner over dark matte = (%d,%d,%d), want near dark matte", dr>>8, dg>>8, db>>8)
+	}
+}
+
+func TestUserExportDialog(t *testing.T) {
 	if nsgotest.Target() != "" {
 		t.Skip("headless SaveFile test")
 	}
@@ -219,7 +304,7 @@ func TestUserExportPNG(t *testing.T) {
 		e = New(cx, Options{})
 		return Window{Editor: e}
 	}, nsgotest.Environment(core.Environment{OS: core.OSMacOS}), nsgotest.Size(1280, 800))
-	wantPNG := testPNG(t, 16, 16)
+	wantPNG := testPNG(t, 200, 100)
 	e.captureFn = func(_ *core.Scope, _ *core.Ref, _ core.Size, done func([]byte, error)) {
 		done(wantPNG, nil)
 	}
@@ -230,46 +315,128 @@ func TestUserExportPNG(t *testing.T) {
 		return dst
 	}
 
-	if core.Untracked(e.cx, e.CanExportPNG) {
-		t.Fatal("CanExportPNG true before opening a folder")
+	if core.Untracked(e.cx, e.CanExport) {
+		t.Fatal("CanExport true before opening a folder")
 	}
 
 	openPath(t, app, e, filepath.Join(dir, "main.scenra"))
-	app.WaitFor("id:design-export-png", 3*time.Second)
+	app.WaitFor("id:design-export", 3*time.Second)
 
-	if !core.Untracked(e.cx, e.CanExportPNG) {
-		t.Fatal("CanExportPNG false with design open")
+	if !core.Untracked(e.cx, e.CanExport) {
+		t.Fatal("CanExport false with design open")
 	}
 
-	// 1. Export whole design via toolbar button.
-	app.Press("id:design-export-png")
+	// 1. Export whole design as default PNG via toolbar button and dialog.
+	app.Press("id:design-export")
+	app.WaitFor("id:export-dialog", 3*time.Second)
+	app.WaitUntil(3*time.Second, func() bool {
+		return !core.Untracked(e.cx, e.export.capturing.Get) && core.Untracked(e.cx, e.export.previewBytes.Get) > 0
+	})
+	if app.Exists("id:export-quality") {
+		t.Fatal("JPEG quality slider visible when format is PNG")
+	}
+	if sizeText := app.Find("id:export-file-size").Text; !strings.Contains(sizeText, "200 × 100 px") {
+		t.Fatalf("export file size text = %q, want 200 × 100 px", sizeText)
+	}
+	app.Press("id:export-confirm")
 	app.WaitUntil(3*time.Second, func() bool { return len(app.Saves) == 1 })
 	if app.Saves[0].Name != "main.png" || app.Saves[0].MIME != "image/png" || !bytes.Equal(app.Saves[0].Data, wantPNG) {
 		t.Fatalf("design export save = %+v", app.Saves[0])
 	}
+	app.WaitUntil(3*time.Second, func() bool { return !core.Untracked(e.cx, e.export.open.Get) })
 
-	// 2. Export a specific layer via ExportLayerPNG.
-	app.Post(func() { e.ExportLayerPNG("0/0.1") })
+	// 2. Export a specific layer as JPEG at 50% scale and 70% quality using UI controls.
+	app.Post(func() { e.ExportLayer("0/0.1") })
+	app.WaitFor("id:export-dialog", 3*time.Second)
+	app.WaitUntil(3*time.Second, func() bool { return !core.Untracked(e.cx, e.export.capturing.Get) })
+	app.Press("id:export-format")
+	app.WaitFor("id:export-format-jpeg", 3*time.Second)
+	app.Press("id:export-format-jpeg")
+	app.WaitFor("id:export-quality", 3*time.Second)
+	app.Post(func() {
+		e.export.quality.Set(70)
+		e.export.scalePct.Set(50)
+	})
+	app.WaitUntil(3*time.Second, func() bool {
+		if core.Untracked(e.cx, e.export.encoding.Get) {
+			return false
+		}
+		return strings.Contains(app.Find("id:export-file-size").Text, "100 × 50 px")
+	})
+	app.Press("id:export-confirm")
 	app.WaitUntil(3*time.Second, func() bool { return len(app.Saves) == 2 })
-	if app.Saves[1].Name != "main-0.1.png" || !bytes.Equal(app.Saves[1].Data, wantPNG) {
-		t.Fatalf("layer export save = %+v", app.Saves[1])
+	if app.Saves[1].Name != "main-0.1.jpg" || app.Saves[1].MIME != "image/jpeg" {
+		t.Fatalf("layer jpeg export save = name:%q mime:%q", app.Saves[1].Name, app.Saves[1].MIME)
+	}
+	jcfg, err := jpeg.DecodeConfig(bytes.NewReader(app.Saves[1].Data))
+	if err != nil || jcfg.Width != 100 || jcfg.Height != 50 {
+		t.Fatalf("layer jpeg config = (%+v, %v), want 100x50", jcfg, err)
 	}
 
-	// 3. Export selected element via ExportSelectedPNG.
+	// 3. Export selected element with Custom dimensions and aspect-ratio lock.
 	app.Post(func() {
 		e.shown().element.Set("0/0.0")
-		e.ExportSelectedPNG()
+		e.ExportSelected()
 	})
+	app.WaitFor("id:export-dialog", 3*time.Second)
+	app.WaitUntil(3*time.Second, func() bool { return !core.Untracked(e.cx, e.export.capturing.Get) })
+	app.Press("id:export-format")
+	app.WaitFor("id:export-format-png", 3*time.Second)
+	app.Press("id:export-format-png")
+	app.Press("id:export-size-mode")
+	app.WaitFor("id:export-size-custom", 3*time.Second)
+	app.Press("id:export-size-custom")
+	app.WaitFor("id:export-width", 3*time.Second)
+	app.Post(func() {
+		e.export.setCustomWidth(80)
+	})
+	app.WaitUntil(3*time.Second, func() bool {
+		return !core.Untracked(e.cx, e.export.encoding.Get) &&
+			strings.Contains(app.Find("id:export-file-size").Text, "80 × 40 px")
+	})
+	// Unlock aspect ratio and set independent height.
+	app.Press("id:export-lock-aspect")
+	app.Post(func() {
+		e.export.setCustomHeight(60)
+	})
+	app.WaitUntil(3*time.Second, func() bool {
+		return !core.Untracked(e.cx, e.export.encoding.Get) &&
+			strings.Contains(app.Find("id:export-file-size").Text, "80 × 60 px")
+	})
+	app.Press("id:export-confirm")
 	app.WaitUntil(3*time.Second, func() bool { return len(app.Saves) == 3 })
-	if app.Saves[2].Name != "main-0.0.png" || !bytes.Equal(app.Saves[2].Data, wantPNG) {
-		t.Fatalf("selected export save = %+v", app.Saves[2])
+	if app.Saves[2].Name != "main-0.0.png" || app.Saves[2].MIME != "image/png" {
+		t.Fatalf("selected custom export save = name:%q mime:%q", app.Saves[2].Name, app.Saves[2].MIME)
+	}
+	pcfg, err := png.DecodeConfig(bytes.NewReader(app.Saves[2].Data))
+	if err != nil || pcfg.Width != 80 || pcfg.Height != 60 {
+		t.Fatalf("selected custom png config = (%+v, %v), want 80x60", pcfg, err)
 	}
 
-	// 4. Open flow file and export flow chart to PNG.
+	// 4. Open flow file, cancel once, then export flow chart.
 	app.Press("id:tab-flows")
 	app.Press("id:files >> label:pay")
-	app.WaitFor("id:flow-export-png", 3*time.Second)
-	app.Press("id:flow-export-png")
+	app.WaitFor("id:flow-export", 3*time.Second)
+	app.Press("id:flow-export")
+	app.WaitFor("id:export-dialog", 3*time.Second)
+	app.Press("id:export-cancel")
+	app.WaitUntil(3*time.Second, func() bool { return !core.Untracked(e.cx, e.export.open.Get) })
+	if len(app.Saves) != 3 {
+		t.Fatalf("cancel still saved: %d saves", len(app.Saves))
+	}
+
+	app.Press("id:flow-export")
+	app.WaitFor("id:export-dialog", 3*time.Second)
+	app.WaitUntil(3*time.Second, func() bool { return !core.Untracked(e.cx, e.export.capturing.Get) })
+	app.Post(func() {
+		e.export.format.Set(exportFormatPNG)
+		e.export.scalePct.Set(100)
+	})
+	app.WaitUntil(3*time.Second, func() bool {
+		return !core.Untracked(e.cx, e.export.encoding.Get) &&
+			strings.Contains(app.Find("id:export-file-size").Text, "200 × 100 px")
+	})
+	app.Press("id:export-confirm")
 	app.WaitUntil(3*time.Second, func() bool { return len(app.Saves) == 4 })
 	if app.Saves[3].Name != "pay.png" || app.Saves[3].MIME != "image/png" || !bytes.Equal(app.Saves[3].Data, wantPNG) {
 		t.Fatalf("flow export save = %+v", app.Saves[3])

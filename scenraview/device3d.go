@@ -323,9 +323,9 @@ func (e *Editor) canSpinDevice3D() bool {
 	return e.cx.Env().SupportsGPU() && !e.cx.Env().ReduceMotion()
 }
 
-// ExportDevice3DPNG renders the active 3D device shell at its current orbit angle
-// to a transparent PNG and opens the system save dialog.
-func (e *Editor) ExportDevice3DPNG() {
+// ExportDevice3D renders the active 3D device shell at its current orbit angle
+// and opens the export dialog.
+func (e *Editor) ExportDevice3D() {
 	r := e.deviceShellRenderer()
 	if r == nil || !core.Untracked(e.cx, e.CanShowDevice3D) {
 		return
@@ -338,21 +338,22 @@ func (e *Editor) ExportDevice3DPNG() {
 	}
 	stem := exportFileStem(d.path, f, idx, "") + "-3d"
 	cam := e.device3DOrbit
+	sid := e.export.beginSession(stem, e.exportMatte())
 
 	renderShell := func(sh DeviceShell) {
 		go func() {
 			img, err := r.RenderDeviceShell(e.cx.Context(), sh, cam, device3DExportPixels, device3DExportPixels)
 			if err != nil {
-				e.cx.Post(func() { e.showExportError(err) })
+				e.cx.Post(func() { e.export.finishCapture(sid, nil, err) })
 				return
 			}
 			var buf bytes.Buffer
 			if err := png.Encode(&buf, img); err != nil {
-				e.cx.Post(func() { e.showExportError(err) })
+				e.cx.Post(func() { e.export.finishCapture(sid, nil, err) })
 				return
 			}
 			data := buf.Bytes()
-			e.cx.Post(func() { e.saveExportPNG(stem, data, nil) })
+			e.cx.Post(func() { e.export.finishCapture(sid, data, nil) })
 		}()
 	}
 
@@ -365,7 +366,7 @@ func (e *Editor) ExportDevice3DPNG() {
 	// Capture screen on demand if the interactive preview has not produced one yet.
 	target, ok := e.currentTarget(d, idx)
 	if !ok {
-		e.showExportError(errors.New("no design to export"))
+		e.export.finishCapture(sid, nil, errors.New("no design to export"))
 		return
 	}
 	kind := core.Untracked(e.cx, e.Device3DKind)
@@ -373,13 +374,13 @@ func (e *Editor) ExportDevice3DPNG() {
 	radius := defaultScreenRadius(f.Screens[idx].Device)
 	e.renderTargetPNGWith(target, "", true, func(data []byte, size core.Size, err error) {
 		if err != nil {
-			e.showExportError(err)
+			e.export.finishCapture(sid, nil, err)
 			return
 		}
 		go func() {
 			rgba, derr := decodeRGBA(data)
 			if derr != nil {
-				e.cx.Post(func() { e.showExportError(derr) })
+				e.cx.Post(func() { e.export.finishCapture(sid, nil, derr) })
 				return
 			}
 			renderShell(DeviceShell{
@@ -793,9 +794,9 @@ func device3DToolbar(cx *core.Scope, e *Editor) core.Node {
 		designThemeTool(cx, e, "device3d"),
 		ui.IconButton{
 			Icon:    lucide.ImageDown,
-			Label:   tr.ExportPNG(),
-			OnPress: e.ExportDevice3DPNG,
-			TestID:  "device3d-export-png",
+			Label:   tr.ExportImage(),
+			OnPress: e.ExportDevice3D,
+			TestID:  "device3d-export",
 		},
 	)
 }

@@ -47,7 +47,7 @@ Press ⌘L or click the composer, describe what you want and send it. The conver
 | Hide Side Panels | ⌘B |
 | Components | ⌘⇧K |
 | Wireframe Mode | ⌘Y |
-| Export PNG… (the selected element, or the file shown) | ⌘⇧E |
+| Export Image… (the selected element, or the file shown) | ⌘⇧E |
 | Reopen Closed Tab | ⌘⇧T |
 
 The **View** menu also shows the folder's **Variables**, hides component outlines and lays a flow chart out **Left to Right**. The canvas toolbar picks the language and theme the designs show in. On Windows and Linux, ⌘ is Ctrl.

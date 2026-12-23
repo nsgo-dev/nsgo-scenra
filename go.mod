@@ -7,6 +7,7 @@ require (
 	github.com/nsgo-dev/nsgo v0.7.1-nightly.20261222.0.20261223032243-0d43b84ea3bb
 	github.com/nsgo-dev/nsgo-agio v0.5.2-0.20261223075204-fdb5a25ac9f0
 	go.yaml.in/yaml/v3 v3.0.6
+	golang.org/x/image v0.49.0
 	golang.org/x/text v0.45.0
 )
 
@@ -41,7 +42,6 @@ require (
 	github.com/yuin/goldmark v1.8.7 // indirect
 	github.com/zalando/go-keyring v0.2.9 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
-	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
