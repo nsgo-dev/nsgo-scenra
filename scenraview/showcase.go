@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 	"github.com/nsgo-dev/nsgo-scenra/scenraview/locales"
 )
 
@@ -19,32 +20,25 @@ import (
 // those that do not parse as a component too, which the showcase marks,
 // those in no group first and then by their groups' names, and by path
 // in each.
-func componentEntries(files []entry) []entry {
-	var out []entry
+func componentEntries(files []flowproject.Entry) []flowproject.Entry {
+	var out []flowproject.Entry
 	for _, f := range files {
-		if isComponentFile(f.path) {
+		if flowproject.IsComponentFile(f.Path) {
 			out = append(out, f)
 		}
 	}
-	slices.SortFunc(out, func(a, b entry) int {
-		ga, _ := groupOf(a.title())
-		gb, _ := groupOf(b.title())
+	slices.SortFunc(out, func(a, b flowproject.Entry) int {
+		ga, _ := groupOf(a.Title())
+		gb, _ := groupOf(b.Title())
 		if c := strings.Compare(strings.ToLower(ga), strings.ToLower(gb)); c != 0 {
 			return c
 		}
 		if c := strings.Compare(ga, gb); c != 0 {
 			return c
 		}
-		return strings.Compare(a.path, b.path)
+		return strings.Compare(a.Path, b.Path)
 	})
 	return out
-}
-
-// isComponentFile says the file at path names a component, which the
-// showcase shows instead of the tree.
-func isComponentFile(path string) bool {
-	_, ok := flowfile.ComponentName(path)
-	return ok
 }
 
 // The showcase gives each component at least the larger of
@@ -98,7 +92,7 @@ const variantGap = 32
 
 // stillSelection draws screens, drawn from parts and assets, only to
 // show them: nothing selects or plays.
-func stillSelection(cx *core.Scope, screens []flowfile.Screen, parts components, pics assets) selection {
+func stillSelection(cx *core.Scope, screens []flowfile.Screen, parts flowproject.Components, pics flowproject.Assets) selection {
 	play := newPlayer(cx, func() string { return "" })
 	sel := selection{selected: func() string { return "" }, frames: map[string]frame{}, play: play,
 		parts: parts, assets: pics, choose: func(string) {}, tap: func(flowfile.Tap, int, string) {}}
@@ -145,12 +139,12 @@ func withVariants(cx *core.Scope, f flowfile.File, i int, drawing core.Node, sti
 // showcaseFile is the components of entries as one file of components,
 // each a design drawing its elements of parts at its size, named as its
 // file names it without its group.
-func showcaseFile(entries []entry, parts components) flowfile.File {
+func showcaseFile(entries []flowproject.Entry, parts flowproject.Components) flowfile.File {
 	f := flowfile.File{Kind: flowfile.Component}
 	for _, en := range entries {
-		name, _ := flowfile.ComponentName(en.path)
-		_, title := groupOf(en.title())
-		s := en.screen()
+		name, _ := flowfile.ComponentName(en.Path)
+		_, title := groupOf(en.Title())
+		s := en.Screen()
 		s.ID, s.Name, s.UI = name, title, parts[name].UI
 		f.Screens = append(f.Screens, s)
 	}
@@ -159,10 +153,10 @@ func showcaseFile(entries []entry, parts components) flowfile.File {
 
 // showcaseGroups are the groups of entries, in order: each one's name,
 // "" for the components in none, and the indexes of its components.
-func showcaseGroups(entries []entry) []componentGroup {
+func showcaseGroups(entries []flowproject.Entry) []componentGroup {
 	var out []componentGroup
 	for i, en := range entries {
-		g, _ := groupOf(en.title())
+		g, _ := groupOf(en.Title())
 		if n := len(out); n == 0 || out[n-1].name != g {
 			out = append(out, componentGroup{name: g})
 		}
@@ -253,7 +247,7 @@ func groupHeading(cx *core.Scope, text string, at core.Point, width core.Points,
 // their 3D models, following their files when follow says so. It only
 // shows them: nothing opens, plays or selects here. Without components it draws
 // empty.
-func showcaseBoard(cx *core.Scope, files func() []entry, parts func() components, pics func() assets, bare func() bool, zoom func() float64,
+func showcaseBoard(cx *core.Scope, files func() []flowproject.Entry, parts func() flowproject.Components, pics func() flowproject.Assets, bare func() bool, zoom func() float64,
 	locale func() string, appearance func() core.Appearance, models Models, follow bool, empty core.Node, testID string) core.Node {
 	colors := ui.ColorsOf(cx)
 	lang := func() string {
@@ -262,7 +256,7 @@ func showcaseBoard(cx *core.Scope, files func() []entry, parts func() components
 		}
 		return i18n.Language(cx)
 	}
-	entries := core.NewMemoFunc(cx, func() []entry { return componentEntries(localized(files(), pics(), lang())) }, slices.Equal[[]entry])
+	entries := core.NewMemoFunc(cx, func() []flowproject.Entry { return componentEntries(localized(files(), pics(), lang())) }, slices.Equal[[]flowproject.Entry])
 	look := core.NewMemoFunc(cx, func() lookOf {
 		p, a := parts(), pics()
 		return lookOf{parts: p, assets: a, deps: lookDeps{assets: collectPartsAssets(p)}}
@@ -354,7 +348,7 @@ func showcaseBoard(cx *core.Scope, files func() []entry, parts func() components
 				s.zoom = func() float64 { return zoom() * placed.Get().scales[i] }
 			}
 			drawing := withVariants(cx, f, i, screenView(cx, f, i, s), s)
-			if list[i].kind != flowfile.Component {
+			if list[i].Kind != flowfile.Component {
 				w, _ := f.Size(i)
 				if w == 0 {
 					w = brokenWidth
@@ -465,30 +459,31 @@ type Showcase struct {
 // Render implements core.Node.
 func (s Showcase) Render(cx *core.Scope) core.Node {
 	type project struct {
-		files []entry
-		parts components
-		pics  assets
+		files []flowproject.Entry
+		parts flowproject.Components
+		pics  flowproject.Assets
 	}
 	read := core.NewSignalFunc(cx, project{}, func(a, b project) bool {
-		return slices.Equal(a.files, b.files) && sameComponents(a.parts, b.parts) && sameAssets(a.pics, b.pics)
+		return slices.Equal(a.files, b.files) && sameComponents(a.parts, b.parts) && a.pics.Same(b.pics)
 	})
 	if s.Project != "" {
 		go func() {
-			files, parts, pics, _, _, _ := scan(s.Project, nil)
+			p := flowproject.Disk.Scan(s.Project, nil)
+			files, parts, pics := p.Files, p.Parts, p.Assets
 			cx.Post(func() { read.Set(project{files, parts, pics}) })
 		}()
 	}
 	bare := func() bool { return true }
 	one := func() float64 { return 1 }
-	board := showcaseBoard(cx, func() []entry { return read.Get().files }, func() components { return read.Get().parts },
-		func() assets { return read.Get().pics }, bare, one, nil, nil, s.Models, false, nil, "showcase")
+	board := showcaseBoard(cx, func() []flowproject.Entry { return read.Get().files }, func() flowproject.Components { return read.Get().parts },
+		func() flowproject.Assets { return read.Get().pics }, bare, one, nil, nil, s.Models, false, nil, "showcase")
 	return core.View{TestID: s.TestID, Style: core.Style{AlignItems: core.AlignStart}.Merge(s.Style), Children: []core.Node{board}}
 }
 
 // modesBeside are the modes of the project's axes the component that is
 // f's design at i draws beside it: those it does not show, in order.
-func modesBeside(f flowfile.File, i int, pics assets) []string {
-	vars := pics.variables()
+func modesBeside(f flowfile.File, i int, pics flowproject.Assets) []string {
+	vars := pics.Variables()
 	if vars == nil || f.Kind != flowfile.Component {
 		return nil
 	}

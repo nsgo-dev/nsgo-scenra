@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 	"github.com/nsgo-dev/nsgo-scenra/scenraview/locales"
 )
 
@@ -73,19 +74,17 @@ func tabKind(key string) string {
 // projects: its screens when it has any and each nested project's, then
 // its flows, views and components, which always show, so every project
 // has the same tabs, unless it has no Scenra file at all.
-func tabsOf(root string, projects []string) []sideTab { return disk.tabsOf(root, projects) }
-
-func (t tree) tabsOf(root string, projects []string) []sideTab {
+func tabsOf(t flowproject.Tree, root string, projects []string) []sideTab {
 	out := []sideTab{}
-	if device, ok := t.firstScreen(root); ok {
+	if device, ok := firstScreen(t, root); ok {
 		out = append(out, sideTab{screensTab(""), device})
 	}
 	for _, sub := range projects {
-		device, _ := t.firstScreen(t.joinRel(root, sub))
+		device, _ := firstScreen(t, t.JoinRel(root, sub))
 		out = append(out, sideTab{screensTab(sub), device})
 	}
 	kinds := []string{tabFlows, tabViews, tabComponents}
-	if len(out) == 0 && !slices.ContainsFunc(kinds, func(kind string) bool { return t.hasScenra(t.join(root, kind)) }) {
+	if len(out) == 0 && !slices.ContainsFunc(kinds, func(kind string) bool { return hasScenra(t, t.Join(root, kind)) }) {
 		return out
 	}
 	for _, kind := range kinds {
@@ -96,15 +95,13 @@ func (t tree) tabsOf(root string, projects []string) []sideTab {
 
 // firstScreen is the device of the first design at the top of the
 // folder dir, and whether it has one.
-func firstScreen(dir string) (string, bool) { return disk.firstScreen(dir) }
-
-func (t tree) firstScreen(dir string) (string, bool) {
-	entries, _ := t.readDir(dir)
+func firstScreen(t flowproject.Tree, dir string) (string, bool) {
+	entries, _ := t.ReadDir(dir)
 	for _, en := range entries {
-		if en.IsDir() || skipped(en.Name()) || !strings.HasSuffix(en.Name(), ".scenra") {
+		if en.IsDir() || flowproject.Skipped(en.Name()) || !strings.HasSuffix(en.Name(), ".scenra") {
 			continue
 		}
-		if f, err := t.readFlow(t.join(dir, en.Name())); err == nil && f.Kind == flowfile.Design && len(f.Screens) > 0 {
+		if f, err := t.ReadFlow(t.Join(dir, en.Name())); err == nil && f.Kind == flowfile.Design && len(f.Screens) > 0 {
 			return f.Screens[0].Device, true
 		}
 	}
@@ -112,12 +109,10 @@ func (t tree) firstScreen(dir string) (string, bool) {
 }
 
 // hasScenra says the folder dir holds a Scenra file at its top.
-func hasScenra(dir string) bool { return disk.hasScenra(dir) }
-
-func (t tree) hasScenra(dir string) bool {
-	entries, _ := t.readDir(dir)
+func hasScenra(t flowproject.Tree, dir string) bool {
+	entries, _ := t.ReadDir(dir)
 	return slices.ContainsFunc(entries, func(en fs.DirEntry) bool {
-		return !en.IsDir() && !skipped(en.Name()) && strings.HasSuffix(en.Name(), ".scenra")
+		return !en.IsDir() && !flowproject.Skipped(en.Name()) && strings.HasSuffix(en.Name(), ".scenra")
 	})
 }
 
@@ -131,13 +126,13 @@ func (e *Editor) tabOf(path string) string {
 	case sub != "":
 		return screensTab(sub)
 	}
-	rel := e.relTo(e.tree().projectDir(e.folder.GetUntracked()), path)
+	rel := e.relTo(e.tree().ProjectDir(e.folder.GetUntracked()), path)
 	switch {
-	case isViewFile(rel):
+	case flowproject.IsViewFile(rel):
 		return tabViews
-	case isComponentFile(rel):
+	case flowproject.IsComponentFile(rel):
 		return tabComponents
-	case isFlowFile(rel):
+	case flowproject.IsFlowFile(rel):
 		return tabFlows
 	}
 	return screensTab("")
@@ -146,21 +141,21 @@ func (e *Editor) tabOf(path string) string {
 // tabFiles are the files among files, the project shown's, that the tab
 // at key lists: those of its kind, or the designs at the top for one of
 // screens.
-func tabFiles(key string, files []entry) []entry {
+func tabFiles(key string, files []flowproject.Entry) []flowproject.Entry {
 	var of func(string) bool
 	switch key {
 	case tabViews:
-		of = isViewFile
+		of = flowproject.IsViewFile
 	case tabComponents:
-		of = isComponentFile
+		of = flowproject.IsComponentFile
 	case tabFlows:
-		of = isFlowFile
+		of = flowproject.IsFlowFile
 	default:
 		of = func(p string) bool { return !strings.Contains(p, "/") }
 	}
-	var out []entry
+	var out []flowproject.Entry
 	for _, f := range files {
-		if of(f.path) {
+		if of(f.Path) {
 			out = append(out, f)
 		}
 	}

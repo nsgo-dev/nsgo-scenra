@@ -267,36 +267,6 @@ func TestSourcesChangingDrawNoDesignAgain(t *testing.T) {
 	}
 }
 
-func TestCheckReportsModelsThatCannotDraw(t *testing.T) {
-	dir := folderOfFiles(t, map[string]string{
-		"assets/mug.cad.yaml":       "parts: []\n",
-		"assets/mug.yaml":           "parts: []\n",
-		"assets/walk.cutscene.yaml": "version: 2\n",
-		"fine.scenra":               "design\nmodel \"Mug\" src=assets/mug.cad.yaml anim=assets/walk.cutscene.yaml\nmodel \"Later\"\n",
-		"missing.scenra":            "design\nmodel \"Mug\" src=assets/gone.glb anim=assets/missing.cutscene.yaml\n",
-		"kind.scenra":               "design\nmodel \"Mug\" src=assets/mug.yaml anim=assets/mug.yaml\n",
-		"remote.scenra":             "design\nmodel \"Mug\" src=https://example.com/mug.glb\n",
-	})
-	got, err := Check(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{
-		`missing.scenra: model src "assets/gone.glb": there is no assets/gone.glb`,
-		`missing.scenra: model anim "assets/missing.cutscene.yaml": there is no assets/missing.cutscene.yaml`,
-		`kind.scenra: model src "assets/mug.yaml": put the model in assets/, as a file ending in .cad.yaml, .sculpt.yaml, .assembly.yaml, .scene.yaml, .glb, .gltf, .obj, .stl, and name it there`,
-		`kind.scenra: model anim "assets/mug.yaml": put the cutscene in assets/, as a file ending in .cutscene.yaml, and name it there`,
-		`remote.scenra: model src "https://example.com/mug.glb": put the model in assets/`,
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("no %q in:\n%s", want, got)
-		}
-	}
-	if strings.Contains(got, "fine.scenra") {
-		t.Errorf("a model drawing a file of the project has problems:\n%s", got)
-	}
-}
-
 func TestPicturesOfModelsStayWithinTheirLimit(t *testing.T) {
 	for _, c := range []struct {
 		size  core.Size

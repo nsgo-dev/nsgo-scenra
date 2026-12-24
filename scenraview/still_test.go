@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -198,5 +199,41 @@ func TestStillPacksSeveralDesignsAsTheEditorDoes(t *testing.T) {
 	}
 	if len(rows) < 2 {
 		t.Fatal("the designs do not wrap")
+	}
+}
+
+func TestStillDrawsAProjectFromGivenFiles(t *testing.T) {
+	// A project in app, whose mobile folder is a project nested in it.
+	root := folderOfFiles(t, map[string]string{
+		"app/home.scenra":              "design\nuse button\n",
+		"app/components/button.scenra": "component\ntext key=go\n",
+		"app/locales/en.yaml":          "go: Go\nhi: Hello\n",
+		"app/assets/logo.png":          "logo",
+		"app/mobile/x.scenra":          "design\nuse button\ntext key=hi\ntext key=own\nimage src=\"assets/logo.png\"\n",
+		"app/mobile/locales/en.yaml":   "own: Own\n",
+	})
+	files, err := ProjectFiles(root, "app/mobile/x.scenra")
+	if err != nil {
+		t.Fatal(err)
+	}
+	given := fstest.MapFS{}
+	for p, data := range files {
+		given[p] = &fstest.MapFile{Data: data}
+	}
+	source := string(files["app/mobile/x.scenra"])
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		// The project is no folder of the disk, so only the files draw it.
+		return core.View{Children: []core.Node{
+			Still{Source: source, Project: "app/mobile", Files: given, TestID: "given"},
+			Still{Source: source, Project: filepath.Join(root, "app", "mobile"), TestID: "disk"},
+		}}
+	})
+	for _, id := range []string{"given", "disk"} {
+		for _, text := range []string{"Go", "Hello", "Own"} {
+			app.WaitFor("id:"+id+" >> text:"+text, 5*time.Second)
+		}
+	}
+	if g, d := app.Find("id:given").Frame.Size, app.Find("id:disk").Frame.Size; g != d {
+		t.Fatalf("drawn from files at %v, from the folder at %v", g, d)
 	}
 }

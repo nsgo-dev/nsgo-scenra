@@ -25,6 +25,7 @@ import (
 	uiflow "github.com/nsgo-dev/nsgo/ui/flow"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 	"github.com/nsgo-dev/nsgo-scenra/scenraview/locales"
 )
 
@@ -129,7 +130,7 @@ type document struct {
 	// or written to, and broken why the file's latest version does not
 	// parse, "" when it does. A document whose file never parsed holds
 	// no file, which the workspace shows as broken.
-	stamp  stamp
+	stamp  flowproject.Stamp
 	broken *core.Signal[string]
 }
 
@@ -165,14 +166,14 @@ type Editor struct {
 	project *core.Signal[string]
 	tab     *core.Signal[string]
 	tabs    *core.Signal[[]sideTab]
-	files   *core.Signal[[]entry]
+	files   *core.Signal[[]flowproject.Entry]
 	nested  *core.Signal[[]string]
 	// lastShown is the file each tab, by its key, showed when another
 	// was shown, which showing it again shows.
 	lastShown map[string]string
-	parts     *core.Signal[components]
-	designs   *core.Signal[designs]
-	assets    *core.Signal[assets]
+	parts     *core.Signal[flowproject.Components]
+	designs   *core.Signal[flowproject.Designs]
+	assets    *core.Signal[flowproject.Assets]
 	langs     *core.Memo[[]string]
 	changes   *core.Signal[changes]
 	active    *core.Signal[*document]
@@ -261,10 +262,10 @@ type Editor struct {
 	mu            sync.Mutex
 	scanning, sub string
 	scans         int
-	scanCache     map[string]scanned
+	scanCache     map[string]flowproject.Scanned
 	shownDoc      *document
 	shownPath     string
-	shownStamp    stamp
+	shownStamp    flowproject.Stamp
 	shownGone     bool
 	rescan        chan struct{}
 }
@@ -276,15 +277,15 @@ func New(cx *core.Scope, opts Options) *Editor {
 	if toasts == nil {
 		toasts = ui.NewToaster(cx)
 	}
-	e := &Editor{cx: cx, opts: opts, folder: core.NewSignal(cx, ""), root: core.NewSignal(cx, ""), project: core.NewSignal(cx, ""), tab: core.NewSignal(cx, screensTab("")), tabs: core.NewSignalFunc(cx, []sideTab(nil), slices.Equal[[]sideTab]), files: core.NewSignalFunc(cx, []entry(nil), slices.Equal[[]entry]), nested: core.NewSignalFunc(cx, []string(nil), slices.Equal[[]string]),
-		parts: core.NewSignalFunc(cx, components(nil), sameComponents), designs: core.NewSignalFunc(cx, designs(nil), sameDesigns), assets: core.NewSignalFunc(cx, assets(nil), sameAssets),
+	e := &Editor{cx: cx, opts: opts, folder: core.NewSignal(cx, ""), root: core.NewSignal(cx, ""), project: core.NewSignal(cx, ""), tab: core.NewSignal(cx, screensTab("")), tabs: core.NewSignalFunc(cx, []sideTab(nil), slices.Equal[[]sideTab]), files: core.NewSignalFunc(cx, []flowproject.Entry(nil), slices.Equal[[]flowproject.Entry]), nested: core.NewSignalFunc(cx, []string(nil), slices.Equal[[]string]),
+		parts: core.NewSignalFunc(cx, flowproject.Components(nil), sameComponents), designs: core.NewSignalFunc(cx, flowproject.Designs(nil), sameDesigns), assets: core.NewSignalFunc(cx, flowproject.Assets(nil), flowproject.Assets.Same),
 		changes: core.NewSignalFunc(cx, changes(nil), sameChanges),
 		active:  core.NewSignal[*document](cx, nil),
 		camera:  &camera.State{}, toasts: toasts, reloads: core.NewSignal(cx, 0), panelsHidden: core.NewSignal(cx, false), insets: core.NewSignal(cx, core.Edges{}), covered: core.NewSignal(cx, core.Points(0)), trailed: core.NewSignal(cx, 0), panes: core.NewSignal(cx, 0), sidebarWidth: core.NewSignal(cx, core.Points(sidebarWidth)), inspectorWidth: core.NewSignal(cx, core.Points(inspectorWidth)), layersHeight: core.NewSignal(cx, core.Points(layersHeight)), outlinesHidden: core.NewSignal(cx, false), wireframe: core.NewSignal(cx, false), designLocale: core.NewSignal(cx, ""), designTheme: core.NewSignal(cx, core.AppearanceSystem),
 		device3D: core.NewSignal(cx, false), device3DScreen: core.NewSignal(cx, 0), device3DFinish: core.NewSignal(cx, ShellFinishSilver), device3DKind: core.NewSignal(cx, ""), device3DDesktop: core.NewSignal(cx, DeviceShellLaptop), device3DCamera: core.NewSignal(cx, DefaultDeviceShellCamera), device3DOrbit: DefaultDeviceShellCamera, device3DSpin: core.NewSignal(cx, false), device3DReset: core.NewSignal(cx, 0), device3DLatest: core.NewSignal(cx, DeviceShell{}), selectedScreen: -1,
 		rescan: make(chan struct{}, 1),
 		focus:  core.NewSignal(cx, focusing{}), page: core.NewSignal(cx, ""), probe: core.NewSignal[*probe](cx, nil), scanned: core.NewSignal(cx, false)}
-	e.langs = core.NewMemoFunc(cx, func() []string { return e.assets.Get().languages() }, slices.Equal[[]string])
+	e.langs = core.NewMemoFunc(cx, func() []string { return e.assets.Get().Languages() }, slices.Equal[[]string])
 	e.blank = e.newDocument(flowfile.File{}, "")
 	e.export = newExportState(cx, e, opts.Remember)
 	cx.Cleanup(e.export.close)
@@ -345,10 +346,12 @@ func New(cx *core.Scope, opts Options) *Editor {
 }
 
 // tree is the file tree the editor reads from, bounded to the open folder.
-func (e *Editor) tree() tree { return e.treeFor(e.folder.GetUntracked()) }
+func (e *Editor) tree() flowproject.Tree { return e.treeFor(e.folder.GetUntracked()) }
 
 // treeFor is the file tree the editor reads from, bounded to dir.
-func (e *Editor) treeFor(dir string) tree { return tree{files: e.opts.Files, bound: dir} }
+func (e *Editor) treeFor(dir string) flowproject.Tree {
+	return flowproject.Tree{Files: e.opts.Files, Bound: dir}
+}
 
 // setActive sets the active document and mirrors its path and stamp under e.mu
 // so watch can poll it off the UI goroutine.
@@ -358,7 +361,7 @@ func (e *Editor) setActive(d *document) {
 	if d != nil {
 		e.shownPath, e.shownStamp, e.shownGone = d.path, d.stamp, d.gone
 	} else {
-		e.shownPath, e.shownStamp, e.shownGone = "", stamp{}, false
+		e.shownPath, e.shownStamp, e.shownGone = "", flowproject.Stamp{}, false
 	}
 	e.mu.Unlock()
 	e.active.Set(d)
@@ -372,7 +375,7 @@ func (e *Editor) setShownGone(d *document, gone bool) {
 	e.mu.Unlock()
 }
 
-func (d *document) setStamp(st stamp) {
+func (d *document) setStamp(st flowproject.Stamp) {
 	d.stamp = st
 	if d.e != nil {
 		d.e.mu.Lock()
@@ -529,7 +532,7 @@ func (e *Editor) restore(folderKey, fileKey string) {
 }
 
 // readFile reads the Scenra file at path.
-func readFile(path string) (flowfile.File, error) { return disk.readFlow(path) }
+func readFile(path string) (flowfile.File, error) { return flowproject.Disk.ReadFlow(path) }
 
 // load is a document of the Scenra file at path, broken when the file
 // does not parse, so the user can have it fixed; it fails only when the
@@ -539,13 +542,13 @@ func (e *Editor) load(path string) (*document, error) {
 		e.mu.Lock()
 		c, ok := e.scanCache[path]
 		e.mu.Unlock()
-		if ok && c.file != nil {
-			d := e.makeDocument(*c.file, path)
-			d.stamp = c.stamp
+		if ok && c.File != nil {
+			d := e.makeDocument(*c.File, path)
+			d.stamp = c.Stamp
 			return d, nil
 		}
 	}
-	data, err := e.tree().readFile(path)
+	data, err := e.tree().ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -613,8 +616,8 @@ func (e *Editor) inside(path string) bool {
 		return false
 	}
 	t := e.tree()
-	rel, ok := t.rel(dir, path)
-	return ok && rel != ".." && !strings.HasPrefix(rel, "../") && t.nestedIn(dir, rel) == ""
+	rel, ok := t.Rel(dir, path)
+	return ok && rel != ".." && !strings.HasPrefix(rel, "../") && t.NestedIn(dir, rel) == ""
 }
 
 // rel is path relative to the open project, with slashes.
@@ -622,7 +625,7 @@ func (e *Editor) rel(path string) string { return e.relTo(e.root.GetUntracked(),
 
 // relTo is path relative to dir, with slashes.
 func (e *Editor) relTo(dir, path string) string {
-	rel, ok := e.tree().rel(dir, path)
+	rel, ok := e.tree().Rel(dir, path)
 	if !ok {
 		return path
 	}
@@ -633,7 +636,7 @@ func (e *Editor) relTo(dir, path string) string {
 // finds.
 func (e *Editor) setFolder(dir string) {
 	e.export.close()
-	dir = e.treeFor(dir).abs(dir)
+	dir = e.treeFor(dir).Abs(dir)
 	t := e.treeFor(dir)
 	e.mu.Lock()
 	e.scanning, e.sub, e.scanCache = dir, "", nil
@@ -641,7 +644,7 @@ func (e *Editor) setFolder(dir string) {
 	e.lastShown = nil
 	e.cx.Batch(func() {
 		e.folder.Set(dir)
-		e.root.Set(t.projectDir(dir))
+		e.root.Set(t.ProjectDir(dir))
 		e.project.Set("")
 		e.tab.Set(screensTab(""))
 		e.tabs.Set(nil)
@@ -660,7 +663,7 @@ func (e *Editor) setFolder(dir string) {
 // changes of the document shown are saved; the open folder stays when
 // saving fails.
 func (e *Editor) openFolder(dir string) bool {
-	if e.treeFor(dir).abs(dir) == e.folder.GetUntracked() {
+	if e.treeFor(dir).Abs(dir) == e.folder.GetUntracked() {
 		return true
 	}
 	if !e.SaveChanges() {
@@ -685,7 +688,7 @@ func (e *Editor) setProject(sub string) {
 	dir := e.folder.GetUntracked()
 	e.cx.Batch(func() {
 		e.project.Set(sub)
-		e.root.Set(e.treeFor(dir).projectRoot(dir, sub))
+		e.root.Set(e.treeFor(dir).ProjectRoot(dir, sub))
 		e.files.Set(nil)
 		e.nested.Set(nil)
 		e.parts.Set(nil)
@@ -705,7 +708,7 @@ func (e *Editor) projectOf(path string) (string, bool) {
 		return "", false
 	}
 	t := e.treeFor(dir)
-	return t.projectHolding(t.projectDir(dir), path)
+	return t.ProjectHolding(t.ProjectDir(dir), path)
 }
 
 // OpenFolder asks for a folder and opens it.
@@ -720,23 +723,12 @@ func (e *Editor) OpenFolder() {
 	})
 }
 
-// ProjectOf is the folder an editor opens for the Scenra file at path,
-// that of its project: the one holding it, or that folder's parent when
-// it is the project's flows, views or components folder.
-func ProjectOf(path string) string {
-	dir := filepath.Dir(path)
-	if slices.Contains([]string{flowsDir, viewsDir, flowfile.ComponentsDir}, filepath.Base(dir)) {
-		return filepath.Dir(dir)
-	}
-	return dir
-}
-
 // OpenPath opens the folder at path, or shows the Scenra file at path,
 // opening the project holding it first when it is not in the open one.
 func (e *Editor) OpenPath(path string) error {
 	t := e.tree()
-	path = t.abs(path)
-	info, err := t.statInfo(path)
+	path = t.Abs(path)
+	info, err := t.StatInfo(path)
 	if err != nil {
 		return err
 	}
@@ -748,7 +740,7 @@ func (e *Editor) OpenPath(path string) error {
 	if err != nil {
 		return err
 	}
-	if _, ok := e.projectOf(path); !ok && !e.openFolder(t.projectOfFile(path)) {
+	if _, ok := e.projectOf(path); !ok && !e.openFolder(t.ProjectOf(path)) {
 		return nil
 	}
 	e.setTrail(nil)
@@ -789,18 +781,20 @@ func (e *Editor) openDoc(d *document) {
 // its designs by: its file name without .scenra, at the top or in the
 // views folder.
 func (e *Editor) designName(path string) string {
-	return nameOf(e.rel(path))
+	return flowproject.NameOf(e.rel(path))
 }
 
 // designFile is the path of the file of designs named name, relative to
 // the folder: the one at the top, or else the view of that name.
 func (e *Editor) designFile(name string) string {
 	files := e.files.GetUntracked()
-	has := func(p string) bool { return slices.ContainsFunc(files, func(f entry) bool { return f.path == p }) }
-	if top := flowfile.DesignPath(name); has(top) || !has(viewPath(name)) {
+	has := func(p string) bool {
+		return slices.ContainsFunc(files, func(f flowproject.Entry) bool { return f.Path == p })
+	}
+	if top := flowfile.DesignPath(name); has(top) || !has(flowproject.ViewPath(name)) {
 		return top
 	}
-	return viewPath(name)
+	return flowproject.ViewPath(name)
 }
 
 // designPath is the path of the file of designs named name: the project
@@ -809,17 +803,17 @@ func (e *Editor) designFile(name string) string {
 func (e *Editor) designPath(name string) string {
 	root := e.root.GetUntracked()
 	t := e.tree()
-	own := t.joinRel(root, e.designFile(name))
-	if t.exists(own) {
+	own := t.JoinRel(root, e.designFile(name))
+	if t.Exists(own) {
 		return own
 	}
-	for up := t.parentProject(root); up != ""; up = t.parentProject(up) {
-		if p := t.joinRel(up, viewPath(name)); t.fileExists(p) {
+	for up := t.ParentProject(root); up != ""; up = t.ParentProject(up) {
+		if p := t.JoinRel(up, flowproject.ViewPath(name)); t.FileExists(p) {
 			return p
 		}
 	}
 	for _, rel := range e.nested.GetUntracked() {
-		if p := t.joinRel(root, rel+"/"+name+".scenra"); t.fileExists(p) {
+		if p := t.JoinRel(root, rel+"/"+name+".scenra"); t.FileExists(p) {
 			return p
 		}
 	}
@@ -913,7 +907,7 @@ func (d *document) name() string {
 	if d.path == "" {
 		return ""
 	}
-	return d.e.tree().base(d.path)
+	return d.e.tree().Base(d.path)
 }
 
 // unread says the document's file never parsed, so it holds nothing to
@@ -1201,7 +1195,7 @@ func (e *Editor) Path() string { return e.cur().path }
 // Contains says path is in the open folder's project or one nested in
 // it, where OpenPath shows a file without opening another folder.
 func (e *Editor) Contains(path string) bool {
-	path = e.tree().abs(path)
+	path = e.tree().Abs(path)
 	if e.root.Get() == "" {
 		return false
 	}
@@ -1226,10 +1220,10 @@ func (e *Editor) Title() string {
 		return locales.For(e.cx).Variables()
 	}
 	f := e.cur().doc.Get()
-	if name := e.assets.Get().named(i18n.Language(e.cx), f.TitleKey(), f.Title()); name != "" {
+	if name := named(e.assets.Get(), i18n.Language(e.cx), f.TitleKey(), f.Title()); name != "" {
 		return name
 	}
-	return keyName(e.cur().name())
+	return flowproject.BaseName(e.cur().name())
 }
 
 // Edited says the document shown changed since it was last saved, which

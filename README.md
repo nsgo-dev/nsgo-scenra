@@ -115,7 +115,7 @@ nsgo.Run(func(cx *core.Scope) core.Node {
 })
 ```
 
-`flowfile` reads and writes the format without NSGo.
+`flowfile` reads and writes the format without NSGo, and `flowproject` and `flowcheck` read and check projects in programs without a window.
 
 ## Development
 

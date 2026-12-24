@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 	"github.com/nsgo-dev/nsgo-scenra/scenraview/locales"
 )
 
@@ -142,12 +143,12 @@ func deviceIconFor(device string) func() *core.SVG {
 	}
 }
 
-func screenDisplayName(f flowfile.File, i int, pics assets, lang string) string {
+func screenDisplayName(f flowfile.File, i int, pics flowproject.Assets, lang string) string {
 	if i < 0 || i >= len(f.Screens) {
 		return ""
 	}
 	s := f.Screens[i]
-	if name := pics.named(lang, s.Key, s.Name); name != "" {
+	if name := named(pics, lang, s.Key, s.Name); name != "" {
 		return name
 	}
 	if s.ID != "" {

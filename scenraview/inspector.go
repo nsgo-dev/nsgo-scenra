@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 	"github.com/nsgo-dev/nsgo-scenra/scenraview/locales"
 )
 
@@ -594,11 +595,11 @@ func inspector(cx *core.Scope, e *Editor, floating bool) core.Node {
 }
 
 // layerLabel is the display label of a layer row in the tree.
-func layerLabel(f flowfile.File, pics assets, lang, key string, tr locales.Messages) string {
+func layerLabel(f flowfile.File, pics flowproject.Assets, lang, key string, tr locales.Messages) string {
 	if f.Kind == flowfile.Chart {
 		if i, ok := parseFlowLayer(key); ok && i < len(f.Flows) {
 			fl := f.Flows[i]
-			if name := pics.named(lang, fl.Key, fl.Name); name != "" {
+			if name := named(pics, lang, fl.Key, fl.Name); name != "" {
 				return name
 			}
 			if fl.ID != "" {
@@ -616,7 +617,7 @@ func layerLabel(f flowfile.File, pics assets, lang, key string, tr locales.Messa
 	}
 	if i, ok := parseScreenLayer(key); ok && i < len(f.Screens) {
 		s := f.Screens[i]
-		if name := pics.named(lang, s.Key, s.Name); name != "" {
+		if name := named(pics, lang, s.Key, s.Name); name != "" {
 			return name
 		}
 		if s.ID != "" {
@@ -634,7 +635,7 @@ func layerLabel(f flowfile.File, pics assets, lang, key string, tr locales.Messa
 	switch el.Kind {
 	case "text":
 		if k := el.Attr("key"); k != "" {
-			return pics.say(lang, k, el.Text)
+			return say(pics, lang, k, el.Text)
 		}
 		if el.Text != "" {
 			return el.Text
@@ -666,12 +667,12 @@ func layerLabel(f flowfile.File, pics assets, lang, key string, tr locales.Messa
 }
 
 // heldName is the first words, component or icon in els and what they hold, depth first, "" for none.
-func heldName(els []flowfile.Element, pics assets, lang string) string {
+func heldName(els []flowfile.Element, pics flowproject.Assets, lang string) string {
 	for _, el := range els {
 		switch el.Kind {
 		case "text":
 			if k := el.Attr("key"); k != "" {
-				if s := pics.say(lang, k, el.Text); s != "" {
+				if s := say(pics, lang, k, el.Text); s != "" {
 					return s
 				}
 			}
@@ -925,7 +926,7 @@ func propGroups(cx *core.Scope, groups ...[]core.Node) core.Node {
 
 // parseSVGSource parses an SVG from an inline <svg> document, a
 // data:image/svg+xml URI (raw, URL-encoded or base64), or a project .svg asset.
-func parseSVGSource(value string, pics assets) (*core.SVG, bool) {
+func parseSVGSource(value string, pics flowproject.Assets) (*core.SVG, bool) {
 	s := strings.TrimSpace(value)
 	if s == "" {
 		return nil, false
@@ -969,7 +970,7 @@ func parseSVGSource(value string, pics assets) (*core.SVG, bool) {
 	}
 	if p, ok := flowfile.AssetPath(s); ok && strings.EqualFold(path.Ext(p), ".svg") {
 		if pic, ok := pics[p]; ok {
-			if data := pic.bytes(); len(data) > 0 {
+			if data := pic.Bytes(); len(data) > 0 {
 				doc, err := core.ParseSVG(data)
 				return doc, err == nil
 			}
@@ -991,7 +992,7 @@ func svgCaption(src string) string {
 
 // elementProperties renders the read-only Sketch-style properties of a selected
 // design or component element.
-func elementProperties(cx *core.Scope, f flowfile.File, pics assets, key string, el flowfile.Element, tr locales.Messages) core.Node {
+func elementProperties(cx *core.Scope, f flowfile.File, pics flowproject.Assets, key string, el flowfile.Element, tr locales.Messages) core.Node {
 	identity := []core.Node{
 		propField(cx, tr.PropKind(), el.Kind, true, "prop-kind"),
 		propField(cx, tr.PropPath(), keyLabel(f, key), true, "prop-path"),

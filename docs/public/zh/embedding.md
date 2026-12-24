@@ -5,7 +5,7 @@ group: 开发者
 order: 80
 ---
 
-`scenraview` 为其他 [NSGo](https://nsgo.dev/zh/) 应用提供 Scenra 的 `.scenra` 文件编辑器，`flowfile` 不依赖 NSGo 就能读写这种格式。
+`scenraview` 为其他 [NSGo](https://nsgo.dev/zh/) 应用提供 Scenra 的 `.scenra` 文件编辑器，`flowfile`、`flowproject` 和 `flowcheck` 让没有窗口的 Go 程序也能读写和检查这些文件。
 
 ```sh
 go get github.com/nsgo-dev/nsgo-scenra
@@ -49,6 +49,11 @@ nsgo.Run(func(cx *core.Scope) core.Node {
 ## 不打开编辑器做检查
 
 `Check` 不打开编辑器就能报告文件夹或文件的问题，例如作为智能体的检查工具。它报告的内容与服务器相同，但不含设计的布局问题。
+
+没有窗口的程序（例如服务器）不必导入 `scenraview`，可直接导入它背后的包：
+
+- `flowcheck` 提供同样的 `Check`，以及还会说明是否发现问题的 `Checked`。它只链接 NSGo 的 `core`。
+- `flowproject` 提供 `ProjectFiles`，收集 `Still` 在另一台机器上绘制文件所需的文件。它完全不链接 NSGo。
 
 ## 不依赖 NSGo 读写格式
 

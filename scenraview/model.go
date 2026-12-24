@@ -13,7 +13,9 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-scenra/flowcheck"
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 // Models draws the 3D models of designs with a 3D engine of the host's, which scenraview links none of itself. Where a host gives none, a model is a placeholder its text describes.
@@ -61,30 +63,12 @@ type ModelLook struct {
 	OnShown func(shown bool)
 }
 
-// ModelProblem is a diagnostic reported when checking or building a 3D model's source file.
-type ModelProblem struct {
-	// Severity is "error" or "warning" ("" counts as "error").
-	Severity string
-	// File is the path of the file holding the problem, "" for the checked model itself.
-	File string
-	// Line is the 1-based line number in File, 0 when unknown.
-	Line int
-	// Message describes what is wrong.
-	Message string
-	// Fix suggests how to resolve the problem, "" for none.
-	Fix string
-}
-
-// ModelChecker is an optional interface a host's Models may implement to check 3D model sources for problems.
-// Implementations should cache results by dependency files and be safe for concurrent use; scenraview calls CheckModel off the UI goroutine.
-type ModelChecker interface {
-	CheckModel(ctx context.Context, path string) ([]ModelProblem, error)
-}
-
-// ModelAnimChecker is an optional interface a host's Models may implement to check a cutscene file against its model/scene.
-type ModelAnimChecker interface {
-	CheckModelAnim(ctx context.Context, path, animPath string) ([]ModelProblem, error)
-}
+// What checks 3D models is flowcheck's, which reports their problems.
+type (
+	ModelProblem     = flowcheck.ModelProblem
+	ModelChecker     = flowcheck.ModelChecker
+	ModelAnimChecker = flowcheck.ModelAnimChecker
+)
 
 // StandardModelViews are the default six viewpoints rendered for a turnaround sheet, AllModelViews every standard viewpoint preset ModelRenderer accepts, and AllModelRenderShadings every shading mode ModelRenderer accepts.
 var (
@@ -170,11 +154,11 @@ const (
 )
 
 // modelDrawing is what a model's element holds: the model at pic, the file its src names, over an icon while it builds and the placeholder when it cannot.
-func modelDrawing(cx *core.Scope, el flowfile.Element, key string, pic asset, sel selection) []core.Node {
+func modelDrawing(cx *core.Scope, el flowfile.Element, key string, pic flowproject.Asset, sel selection) []core.Node {
 	state := core.NewSignal(cx, modelBuilding)
 	m := Model{
-		File:        pic.file,
-		Files:       pic.files,
+		File:        pic.File,
+		Files:       pic.Files,
 		Camera:      el.Camera(),
 		HasCamera:   el.HasCamera(),
 		SceneCamera: el.SceneCamera(),
@@ -194,8 +178,8 @@ func modelDrawing(cx *core.Scope, el flowfile.Element, key string, pic asset, se
 	if anim := el.ModelAnim(); anim != "" {
 		if ap, ok := flowfile.AssetPath(anim); ok && flowfile.IsCutscene(ap) {
 			if aa, there := sel.assets[ap]; there {
-				m.Anim = aa.file
-				m.AnimFiles = aa.files
+				m.Anim = aa.File
+				m.AnimFiles = aa.Files
 			}
 		}
 	}
@@ -506,7 +490,7 @@ func (e *Editor) setCamera(d *document, key string, c flowfile.Camera) {
 func drawnText(f flowfile.File) string {
 	f = f.Clone()
 	for _, s := range f.Screens {
-		walk(s.UI, func(el flowfile.Element) {
+		flowfile.Walk(s.UI, func(el flowfile.Element) {
 			if el.Kind == "model" {
 				delete(el.Attrs, "camera")
 			}

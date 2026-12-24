@@ -115,7 +115,7 @@ nsgo.Run(func(cx *core.Scope) core.Node {
 })
 ```
 
-`flowfile` 不依赖 NSGo 即可读写该格式。
+`flowfile` 不依赖 NSGo 即可读写该格式，`flowproject` 和 `flowcheck` 让没有窗口的程序也能读取和检查项目。
 
 ## 开发
 

@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 	"github.com/nsgo-dev/nsgo-scenra/scenraview/locales"
 )
 
@@ -118,7 +119,7 @@ type lookDeps struct {
 // collectLookDeps walks f, the components it uses transitively, its outlet
 // hosts and any designs currently shown in its outlets to collect the exact
 // components, image, video and model assets, posters included, and designs whose changes affect rendering.
-func collectLookDeps(name string, f flowfile.File, parts components, ds designs, shown fills) lookDeps {
+func collectLookDeps(name string, f flowfile.File, parts flowproject.Components, ds flowproject.Designs, shown fills) lookDeps {
 	deps := lookDeps{
 		parts:   map[string]struct{}{},
 		assets:  map[string]struct{}{},
@@ -171,12 +172,12 @@ func collectLookDeps(name string, f flowfile.File, parts components, ds designs,
 		}
 	}
 	walkFile(f)
-	withSelf := ds.with(name, f)
+	withSelf := ds.With(name, f)
 	for i := range f.Screens {
 		if _, in := f.HostOf(i); !in {
 			continue
 		}
-		hops, msg := withSelf.hosts(place{name, i})
+		hops, msg := withSelf.Hosts(flowproject.Place{Name: name, Index: i})
 		if msg != "" {
 			// Host chain is currently broken; track all designs so adding a
 			// missing host redraws.
@@ -184,9 +185,9 @@ func collectLookDeps(name string, f flowfile.File, parts components, ds designs,
 			continue
 		}
 		for _, h := range hops {
-			deps.designs[h.name] = struct{}{}
-			if hf, ok := withSelf[h.name]; ok && h.index < len(hf.Screens) {
-				walkEls(hf.Screens[h.index].UI)
+			deps.designs[h.Name] = struct{}{}
+			if hf, ok := withSelf[h.Name]; ok && h.Index < len(hf.Screens) {
+				walkEls(hf.Screens[h.Index].UI)
 			}
 		}
 	}
@@ -195,9 +196,9 @@ func collectLookDeps(name string, f flowfile.File, parts components, ds designs,
 			continue
 		}
 		top := stack[len(stack)-1]
-		deps.designs[top.name] = struct{}{}
-		if sf, ok := withSelf[top.name]; ok && top.index < len(sf.Screens) {
-			walkEls(sf.Screens[top.index].UI)
+		deps.designs[top.Name] = struct{}{}
+		if sf, ok := withSelf[top.Name]; ok && top.Index < len(sf.Screens) {
+			walkEls(sf.Screens[top.Index].UI)
 		}
 	}
 	return deps
@@ -205,7 +206,7 @@ func collectLookDeps(name string, f flowfile.File, parts components, ds designs,
 
 // collectPartsAssets returns the image, video and model asset paths, posters included, referenced by any component
 // in parts (including variants).
-func collectPartsAssets(parts components) map[string]struct{} {
+func collectPartsAssets(parts flowproject.Components) map[string]struct{} {
 	out := map[string]struct{}{}
 	addAttrs := func(attrs map[string]string) {
 		for k, v := range attrs {
@@ -238,7 +239,7 @@ func samePart(x, y flowfile.Part) bool {
 	})
 }
 
-func sameComponentsFor(a, b components, names map[string]struct{}) bool {
+func sameComponentsFor(a, b flowproject.Components, names map[string]struct{}) bool {
 	for name := range names {
 		x, okA := a[name]
 		y, okB := b[name]
@@ -249,18 +250,14 @@ func sameComponentsFor(a, b components, names map[string]struct{}) bool {
 	return true
 }
 
-func sameAsset(x, y asset) bool {
-	return x.stamp == y.stamp && slices.Equal(x.lent, y.lent)
-}
-
 // sameAssetsFor reports whether a and b agree on all assets but images and 3D
 // models (locales, variables, fonts) and on every one of those in used, ignoring
 // unrelated files.
-func sameAssetsFor(a, b assets, used map[string]struct{}) bool {
+func sameAssetsFor(a, b flowproject.Assets, used map[string]struct{}) bool {
 	for p := range used {
 		x, okA := a[p]
 		y, okB := b[p]
-		if okA != okB || (okA && !sameAsset(x, y)) {
+		if okA != okB || (okA && !x.Same(y)) {
 			return false
 		}
 	}
@@ -268,7 +265,7 @@ func sameAssetsFor(a, b assets, used map[string]struct{}) bool {
 		if flowfile.IsAsset(k) || flowfile.IsModel(k) || flowfile.IsCutscene(k) {
 			continue
 		}
-		if y, ok := b[k]; !ok || !sameAsset(x, y) {
+		if y, ok := b[k]; !ok || !x.Same(y) {
 			return false
 		}
 	}
@@ -283,7 +280,7 @@ func sameAssetsFor(a, b assets, used map[string]struct{}) bool {
 	return true
 }
 
-func sameDesignsFor(a, b designs, names map[string]struct{}, all bool) bool {
+func sameDesignsFor(a, b flowproject.Designs, names map[string]struct{}, all bool) bool {
 	if all {
 		return sameDesigns(a, b)
 	}
@@ -303,9 +300,9 @@ type lookOf struct {
 	text    string
 	name    string
 	doc     flowfile.File
-	parts   components
-	assets  assets
-	designs designs
+	parts   flowproject.Components
+	assets  flowproject.Assets
+	designs flowproject.Designs
 	deps    lookDeps
 }
 
@@ -366,9 +363,9 @@ func designPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 		return lookOf{text: text, name: name, doc: f, parts: parts, assets: pics, designs: ds, deps: deps}
 	}, sameLook)
 	// The outlets play the folder's designs, the one shown as it is here.
-	play.designs = func() designs {
+	play.designs = func() flowproject.Designs {
 		lk := look.Get()
-		return lk.designs.with(lk.name, lk.doc)
+		return lk.designs.With(lk.name, lk.doc)
 	}
 	// hosted are the outlets the designs filling them lay out at, by the
 	// designs' index.
@@ -498,7 +495,7 @@ func designPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 		if !ok || el.Kind != "use" {
 			return flowfile.Part{}, false
 		}
-		return look.Get().parts.find(el.Text)
+		return look.Get().parts.Find(el.Text)
 	}
 	// A use opens its component's file.
 	sel.enter = func(key string) bool {
@@ -506,7 +503,7 @@ func designPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 		if !ok || part.Path == "" {
 			return false
 		}
-		e.open(e.tree().joinRel(e.root.GetUntracked(), part.Path))
+		e.open(e.tree().JoinRel(e.root.GetUntracked(), part.Path))
 		return true
 	}
 	// mark outlines the element at path, its line width points on screen
@@ -602,7 +599,7 @@ func designPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 		shownLocale := e.shownLocale(cx)
 		sel.locale = func() string { return e.shownLocale(cx) }
 		sel.appearance = e.DesignTheme()
-		sel.isView = isViewFile(e.rel(core.Untracked(cx, e.cur).path))
+		sel.isView = flowproject.IsViewFile(e.rel(core.Untracked(cx, e.cur).path))
 		// What the outlets show draws again as it changes, and the
 		// designs filling outlets as their outlets lay out.
 		shown, ds := play.shown.Get(), play.designs()
@@ -634,7 +631,7 @@ func designPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 				continue
 			}
 			if _, in := s.HostOf(i); in {
-				if hops, msg := ds.hosts(place{file, i}); msg == "" && len(hops) > 0 {
+				if hops, msg := ds.Hosts(flowproject.Place{Name: file, Index: i}); msg == "" && len(hops) > 0 {
 					style.Opacity = core.Alpha(0)
 				}
 			}
@@ -654,7 +651,7 @@ func designPane(cx *core.Scope, e *Editor, noToolbar bool) core.Node {
 			style.Width, style.Height = core.Pt(total.Width), core.Pt(total.Height)
 			for i, screen := range s.Screens {
 				w, _ := sizeOf(s, i, sel.hosted)
-				name := sel.assets.named(shownLocale, screen.Key, screen.Name)
+				name := named(sel.assets, shownLocale, screen.Key, screen.Name)
 				if name == "" {
 					name = screen.ID
 				}
@@ -795,7 +792,7 @@ func hostsOf(cx *core.Scope, e *Editor, look *core.Memo[lookOf], hosted *core.Si
 		lk := look.Get()
 		d := core.Untracked(cx, e.cur)
 		name, f := e.designName(d.path), d.doc.GetUntracked()
-		ds := lk.designs.with(name, f)
+		ds := lk.designs.With(name, f)
 		return unseen("design-hosts", outletHosts(cx, ds, name, f, lk.parts, lk.assets, hosted))
 	})
 }
@@ -805,7 +802,7 @@ func hostsOf(cx *core.Scope, e *Editor, look *core.Memo[lookOf], hosted *core.Si
 // outlet, to lay out unseen, keeping how the outlet of each design, by
 // its index, lays out in hosted. A host whose outlet does not lay out, as
 // one in a box hidden, leaves its design the size of its device.
-func outletHosts(cx *core.Scope, ds designs, name string, f flowfile.File, parts components, pics assets, hosted *core.Signal[map[int]hosting]) []core.Node {
+func outletHosts(cx *core.Scope, ds flowproject.Designs, name string, f flowfile.File, parts flowproject.Components, pics flowproject.Assets, hosted *core.Signal[map[int]hosting]) []core.Node {
 	var pending map[int]hosting
 	record := func(i int, h hosting) {
 		if pending == nil {
@@ -833,17 +830,17 @@ func outletHosts(cx *core.Scope, ds designs, name string, f flowfile.File, parts
 		if _, ok := f.HostOf(i); !ok {
 			continue
 		}
-		hops, msg := ds.hosts(place{name, i})
+		hops, msg := ds.Hosts(flowproject.Place{Name: name, Index: i})
 		if msg != "" || len(hops) == 0 {
 			continue
 		}
-		one, shown, key := composed(ds, hops, place{name, i})
+		one, shown, key := composed(ds, hops, flowproject.Place{Name: name, Index: i})
 		still := stillSelection(cx, one.Screens, parts, pics)
 		still.fills = func(k string) ([]flowfile.Element, bool) { return fillOf(shown, ds, k) }
 		still.unseen = true
 		device := one.Screens[0].Device
 		var look string
-		if out, ok := flowfile.ElementAt(ds[hops[0].name].Screens[hops[0].index].UI, flowfile.FormatPath(hops[0].outlet)); ok {
+		if out, ok := flowfile.ElementAt(ds[hops[0].Name].Screens[hops[0].Index].UI, flowfile.FormatPath(hops[0].Outlet)); ok {
 			look = outletLook(out.Attr("class"))
 		}
 		still.report = func(k string, fr frame) {

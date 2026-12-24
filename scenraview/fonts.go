@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 // fontRegistry registers a project's font files with NSGo once per
@@ -26,11 +27,11 @@ var projectFonts fontRegistry
 
 // registerFonts registers any newly discovered font files in pics with
 // cx, deduplicating by content hash.
-func registerFonts(cx *core.Scope, pics assets) {
+func registerFonts(cx *core.Scope, pics flowproject.Assets) {
 	projectFonts.registerAll(cx, pics)
 }
 
-func (r *fontRegistry) registerAll(cx *core.Scope, pics assets) {
+func (r *fontRegistry) registerAll(cx *core.Scope, pics flowproject.Assets) {
 	if len(pics) == 0 {
 		return
 	}
@@ -49,12 +50,12 @@ func (r *fontRegistry) registerAll(cx *core.Scope, pics assets) {
 			continue
 		}
 		a := pics[p]
-		if len(a.data) == 0 {
+		if len(a.Data) == 0 {
 			continue
 		}
-		sum := a.hash
+		sum := a.Hash
 		if sum == ([32]byte{}) {
-			sum = sha256.Sum256(a.data)
+			sum = sha256.Sum256(a.Data)
 		}
 		r.mu.Lock()
 		_, ok := r.seen[sum]
@@ -68,6 +69,6 @@ func (r *fontRegistry) registerAll(cx *core.Scope, pics assets) {
 		if ok {
 			continue
 		}
-		_ = fn(cx, a.data)
+		_ = fn(cx, a.Data)
 	}
 }

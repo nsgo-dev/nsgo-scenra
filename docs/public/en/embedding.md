@@ -5,7 +5,7 @@ group: For developers
 order: 80
 ---
 
-`scenraview` gives other [NSGo](https://nsgo.dev/) apps Scenra's editor for `.scenra` files, and `flowfile` reads and writes the format without NSGo.
+`scenraview` gives other [NSGo](https://nsgo.dev/) apps Scenra's editor for `.scenra` files, and `flowfile`, `flowproject` and `flowcheck` read, write and check them in Go programs without a window.
 
 ```sh
 go get github.com/nsgo-dev/nsgo-scenra
@@ -49,6 +49,11 @@ The assistant runs the agents of an [Agio](https://github.com/nsgo-dev/nsgo-agio
 ## Check without an editor
 
 `Check` reports the problems of a folder or file without opening an editor, such as for an agent's check tool. It tells what the server would, apart from how designs lay out.
+
+A program without a window, such as a server, imports the packages behind it instead of `scenraview`:
+
+- `flowcheck` has the same `Check`, and `Checked`, which also says whether it found problems. Of NSGo it links only `core`.
+- `flowproject` has `ProjectFiles`, which gathers the files `Still` draws a file from on another machine. It links nothing of NSGo.
 
 ## Read the format without NSGo
 

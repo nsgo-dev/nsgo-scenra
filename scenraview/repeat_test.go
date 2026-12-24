@@ -1,14 +1,13 @@
 package scenraview
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 func TestImageObjectFitAndPositionClasses(t *testing.T) {
@@ -41,33 +40,11 @@ func TestImageObjectFitAndPositionClasses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if unknown := unknownClasses(f.Screens[0], nil); len(unknown) > 0 {
-		t.Fatalf("unknownClasses flagged valid object-* classes: %v", unknown)
-	}
-
-	// Check reports no problems for a folder using all object-* classes on images.
-	dir := folderOfFiles(t, map[string]string{
-		"scene.scenra": b.String(),
-	})
-	assetsDir := filepath.Join(dir, "assets")
-	if err := os.MkdirAll(assetsDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(assetsDir, "bg.png"), encodeTestPNG(t, 64, 32), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	report, err := Check(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(report, "No problems found.") {
-		t.Fatalf("Check reported problems for valid object-* classes:\n%s", report)
-	}
 
 	// elementBody passes object-* fit and position classes through to core.Image.
 	sel := selection{
-		assets: assets{
-			"assets/bg.png": {data: encodeTestPNG(t, 64, 32), width: 64, height: 32},
+		assets: flowproject.Assets{
+			"assets/bg.png": {Data: encodeTestPNG(t, 64, 32)},
 		},
 	}
 	for i, cls := range fitAndPosClasses {
@@ -80,15 +57,6 @@ func TestImageObjectFitAndPositionClasses(t *testing.T) {
 		if !strings.Contains(img.Class, cls) {
 			t.Fatalf("core.Image.Class = %q, want %q", img.Class, cls)
 		}
-	}
-
-	// Sanity check: an invalid object-* class is still flagged by unknownClasses.
-	badFile, err := flowfile.Parse("design\nimage \"Bad\" src=\"assets/bg.png\" class=\"object-bogus\"\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if unknown := unknownClasses(badFile.Screens[0], nil); len(unknown) != 1 || unknown[0] != "object-bogus" {
-		t.Fatalf("unknownClasses(object-bogus) = %v, want [object-bogus]", unknown)
 	}
 }
 
@@ -164,8 +132,8 @@ func TestTileRegions(t *testing.T) {
 func TestTiledImageElementBodyAndCanvasDrawing(t *testing.T) {
 	pngData := encodeTestPNG(t, 16, 16)
 	sel := selection{
-		assets: assets{
-			"assets/stone.png": {data: pngData, width: 16, height: 16},
+		assets: flowproject.Assets{
+			"assets/stone.png": {Data: pngData},
 		},
 	}
 
@@ -276,29 +244,5 @@ func TestTiledImageElementBodyAndCanvasDrawing(t *testing.T) {
 	}
 	if op := dOver.Ops[1]; op.X != 0 || op.Y != 32 || op.W != 32 || op.H != 32 {
 		t.Fatalf("overridden second tile = %+v", op)
-	}
-}
-
-func TestCheckReportsInvalidImageRepeat(t *testing.T) {
-	dir := folderOfFiles(t, map[string]string{
-		"bad-repeat.scenra":      "design\nimage \"Wall\" src=\"assets/stone.png\" repeat=diagonal\n",
-		"bad-scale.scenra":       "design\nimage \"Wall\" src=\"assets/stone.png\" repeat=both tile-scale=0\n",
-		"bad-override.scenra":    "design\nuse card label.repeat=both\n",
-		"bad-scale-ovr.scenra":   "design\nuse card label.tile-scale=2\n",
-		"components/card.scenra": "component\ntext \"Hi\" name=label\n",
-	})
-	got, err := Check(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{
-		`bad-repeat.scenra: line 2: unknown repeat "diagonal"`,
-		`bad-scale.scenra: line 2: invalid tile-scale "0"`,
-		`bad-override.scenra: use "card": label.repeat="both" sets the repeat of label, a text, which only images take`,
-		`bad-scale-ovr.scenra: use "card": label.tile-scale="2" sets the tile-scale of label, a text, which only images take`,
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("no %q in:\n%s", want, got)
-		}
 	}
 }

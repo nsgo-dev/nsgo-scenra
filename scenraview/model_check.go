@@ -11,153 +11,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo-scenra/flowcheck"
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
-
-// usedModel is a 3D model source file referenced by one or more Scenra files of a project, with an optional cutscene animation attached to it.
-type usedModel struct {
-	rel     string
-	abs     string
-	animRel string
-	animAbs string
-}
-
-// usedModels returns the unique existing local-disk 3D model files (and any model+cutscene pairs) referenced by files matching keep, in the order first written.
-func usedModels(files []fileView, pics assets, keep func(fileView) bool) []usedModel {
-	var out []usedModel
-	seen := map[string]bool{}
-	add := func(src, anim string) {
-		p, ok := flowfile.AssetPath(src)
-		if !ok || !flowfile.IsModel(p) {
-			return
-		}
-		a, there := pics[p]
-		if !there || a.file == "" || a.files != nil {
-			return
-		}
-		var animRel, animAbs string
-		if anim != "" {
-			if ap, aok := flowfile.AssetPath(anim); aok && flowfile.IsCutscene(ap) {
-				if aa, athere := pics[ap]; athere && aa.file != "" && aa.files == nil {
-					animRel, animAbs = ap, aa.file
-				}
-			}
-		}
-		key := a.file + "\x00" + animAbs
-		if seen[key] {
-			return
-		}
-		seen[key] = true
-		out = append(out, usedModel{rel: p, abs: a.file, animRel: animRel, animAbs: animAbs})
-	}
-	var walkEls func(els []flowfile.Element)
-	walkEls = func(els []flowfile.Element) {
-		for _, el := range els {
-			if el.Kind == "model" {
-				add(el.Attr("src"), el.Attr("anim"))
-			}
-			walkEls(el.Children)
-		}
-	}
-	for _, f := range files {
-		if !keep(f) {
-			continue
-		}
-		for _, s := range f.file.Screens {
-			walkEls(s.UI)
-			for _, src := range flowfile.Models(s.UI) {
-				add(src, "")
-			}
-		}
-	}
-	return out
-}
-
-// checkUsedModels runs ModelChecker (and ModelAnimChecker for cutscenes) on each model in used and formats any reported problems into a problems section, or "" when there are none or models does not implement ModelChecker.
-func checkUsedModels(ctx context.Context, root string, models Models, used []usedModel) string {
-	checker, ok := models.(ModelChecker)
-	if !ok || len(used) == 0 {
-		return ""
-	}
-	animChecker, hasAnimChecker := models.(ModelAnimChecker)
-	var lines []string
-	for _, u := range used {
-		if ctx.Err() != nil {
-			break
-		}
-		var probs []ModelProblem
-		var err error
-		if u.animAbs != "" && hasAnimChecker {
-			probs, err = animChecker.CheckModelAnim(ctx, u.abs, u.animAbs)
-		} else {
-			probs, err = checker.CheckModel(ctx, u.abs)
-		}
-		if err != nil {
-			if ctx.Err() != nil {
-				break
-			}
-			probs = []ModelProblem{{Severity: "error", File: u.abs, Message: err.Error()}}
-		}
-		for _, l := range formatModelProblems(root, u.rel, probs) {
-			if !slices.Contains(lines, l) {
-				lines = append(lines, l)
-			}
-		}
-	}
-	if len(lines) == 0 {
-		return ""
-	}
-	var b strings.Builder
-	b.WriteString("Problems in the 3D models designs use:\n")
-	for _, l := range lines {
-		b.WriteString("- " + l + "\n")
-	}
-	return b.String()
-}
-
-// formatModelProblems formats probs into single-line bullets with relative file paths, line numbers, severity, message and fix.
-func formatModelProblems(root, fallbackRel string, probs []ModelProblem) []string {
-	var out []string
-	for _, p := range probs {
-		if p.Severity == "info" {
-			continue
-		}
-		file := fallbackRel
-		if p.File != "" {
-			file = relModelPath(root, p.File)
-		}
-		loc := file
-		if p.Line > 0 {
-			loc = fmt.Sprintf("%s:%d", file, p.Line)
-		}
-		sev := p.Severity
-		if sev == "" {
-			sev = "error"
-		}
-		line := fmt.Sprintf("%s: %s: %s", loc, sev, p.Message)
-		if p.Fix != "" {
-			line += " (fix: " + p.Fix + ")"
-		}
-		out = append(out, line)
-	}
-	return out
-}
-
-// relModelPath expresses file relative to root with slashes when it lies inside root, or else as slashed path.
-func relModelPath(root, file string) string {
-	if root == "" {
-		return filepath.ToSlash(file)
-	}
-	rRoot := realPath(root)
-	rFile := realPath(file)
-	if rel, err := filepath.Rel(rRoot, rFile); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return filepath.ToSlash(rel)
-	}
-	if rel, err := filepath.Rel(root, file); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return filepath.ToSlash(rel)
-	}
-	return filepath.ToSlash(file)
-}
 
 // modelRequest is a validated get_model call ready to resolve against an editor.
 type modelRequest struct {
@@ -298,19 +155,19 @@ func (e *Editor) resolveAssetLocal(path string, check func(string) bool, kindNam
 	if !check(rel) {
 		return "", "", "", fmt.Sprintf("%s is not a supported %s in %s/; use a file ending in %s.", rel, kindName, flowfile.AssetsDir, strings.Join(exts, ", "))
 	}
-	root = projectRoot(dir, e.project.GetUntracked())
+	root = flowproject.Disk.ProjectRoot(dir, e.project.GetUntracked())
 	local := filepath.FromSlash(rel)
 	if filepath.IsLocal(local) {
 		cand := filepath.Join(root, local)
-		if within(realPath(root), realPath(cand)) {
+		if within(flowproject.RealPath(root), flowproject.RealPath(cand)) {
 			if info, err := os.Stat(cand); err == nil && !info.IsDir() {
 				return root, rel, cand, ""
 			}
 		}
 	}
-	if a, there := e.assets.GetUntracked()[rel]; there && a.file != "" && a.files == nil {
-		if info, err := os.Stat(a.file); err == nil && !info.IsDir() {
-			return root, rel, a.file, ""
+	if a, there := e.assets.GetUntracked()[rel]; there && a.File != "" && a.Files == nil {
+		if info, err := os.Stat(a.File); err == nil && !info.IsDir() {
+			return root, rel, a.File, ""
 		}
 	}
 	return "", "", "", fmt.Sprintf("There is no %s in %s.", rel, root)
@@ -349,7 +206,7 @@ func renderModelToText(ctx context.Context, renderer ModelRenderer, root, rel, a
 		return fmt.Sprintf("Model %s is still building at full quality in the background. Call %s again in a few seconds to get the rendered PNG.", rel, ToolModel), false
 	}
 	if res.Image == nil {
-		lines := formatModelProblems(root, rel, res.Diagnostics)
+		lines := flowcheck.FormatModelProblems(root, rel, res.Diagnostics)
 		if len(lines) == 0 {
 			return fmt.Sprintf("Could not build %s.", rel), true
 		}
@@ -388,7 +245,7 @@ func renderModelToText(ctx context.Context, renderer ModelRenderer, root, rel, a
 		b.WriteString("\n\n")
 		b.WriteString(s)
 	}
-	if warns := formatModelProblems(root, rel, res.Diagnostics); len(warns) > 0 {
+	if warns := flowcheck.FormatModelProblems(root, rel, res.Diagnostics); len(warns) > 0 {
 		b.WriteString("\n\nWarnings:\n")
 		for _, w := range warns {
 			b.WriteString("- " + w + "\n")

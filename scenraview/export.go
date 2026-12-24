@@ -21,6 +21,7 @@ import (
 	uiflow "github.com/nsgo-dev/nsgo/ui/flow"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 	"github.com/nsgo-dev/nsgo-scenra/scenraview/locales"
 )
 
@@ -164,7 +165,7 @@ func (e *Editor) currentTarget(d *document, screenIdx int) (layoutTarget, bool) 
 	f := d.doc.GetUntracked()
 	rel := d.path
 	if root := e.root.GetUntracked(); root != "" {
-		if r, ok := e.tree().rel(root, d.path); ok {
+		if r, ok := e.tree().Rel(root, d.path); ok {
 			rel = r
 		}
 	}
@@ -199,37 +200,37 @@ func (e *Editor) imageOf(path, id, variant, element string, done func(text strin
 		return
 	}
 	_, files, _, _ := e.readFolder(dir)
-	i := slices.IndexFunc(files, func(f fileView) bool { return f.path == path || f.path == path+".scenra" })
+	i := slices.IndexFunc(files, func(f fileView) bool { return f.Path == path || f.Path == path+".scenra" })
 	if i < 0 {
 		done(fmt.Sprintf("There is no Scenra file %s in the open folder.", path), true)
 		return
 	}
 	f := files[i]
-	if f.file.Kind == "" || f.file.Kind == flowfile.Chart {
-		done(fmt.Sprintf("%s holds no design or component to render.", f.path), true)
+	if f.Content.Kind == "" || f.Content.Kind == flowfile.Chart {
+		done(fmt.Sprintf("%s holds no design or component to render.", f.Path), true)
 		return
 	}
 	var targets []layoutTarget
-	for _, t := range targetsOf(f.path, f.file, e.allDesigns()) {
+	for _, t := range targetsOf(f.Path, f.Content, e.allDesigns()) {
 		switch {
 		case t.component != "" && t.variant != variant:
-		case t.component == "" && id != "" && !strings.HasSuffix(t.name, "#"+id) && !(id == f.file.Screens[0].ID && !f.file.Several()):
+		case t.component == "" && id != "" && !strings.HasSuffix(t.name, "#"+id) && !(id == f.Content.Screens[0].ID && !f.Content.Several()):
 		default:
 			targets = append(targets, t)
 		}
 	}
 	if len(targets) == 0 {
-		done(fmt.Sprintf("%s has no design %q or variant %q.", f.path, id, variant), true)
+		done(fmt.Sprintf("%s has no design %q or variant %q.", f.Path, id, variant), true)
 		return
 	}
 	if len(targets) > 1 {
-		ids := make([]string, 0, len(f.file.Screens))
-		for _, s := range f.file.Screens {
+		ids := make([]string, 0, len(f.Content.Screens))
+		for _, s := range f.Content.Screens {
 			if s.ID != "" {
 				ids = append(ids, s.ID)
 			}
 		}
-		done(fmt.Sprintf("%s has several designs (%s); pass design to pick one.", f.path, strings.Join(ids, ", ")), true)
+		done(fmt.Sprintf("%s has several designs (%s); pass design to pick one.", f.Path, strings.Join(ids, ", ")), true)
 		return
 	}
 	target := targets[0]
@@ -411,7 +412,7 @@ func (e *Editor) renderFlowPNG(f flowfile.File, flowIndex int, done func(data []
 			}
 			return charts[i]
 		}
-		board, _ := flowBoard(wcx, func() flowfile.File { return f }, func() assets { return pics }, chart, func() float64 { return 1 }, nil, "export-flows")
+		board, _ := flowBoard(wcx, func() flowfile.File { return f }, func() flowproject.Assets { return pics }, chart, func() float64 { return 1 }, nil, "export-flows")
 		return core.View{
 			Ref:      ref,
 			TestID:   "export-target",

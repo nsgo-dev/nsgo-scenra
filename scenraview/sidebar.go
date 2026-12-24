@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 	"github.com/nsgo-dev/nsgo-scenra/scenraview/locales"
 )
 
@@ -60,21 +61,21 @@ func (e *Editor) SidebarGroups(cx *core.Scope) []SidebarGroup {
 	for _, g := range gs {
 		files := make([]SidebarEntry, 0, len(g.files))
 		for _, en := range g.files {
-			group, name := groupOf(en.title())
-			full := en.path
+			group, name := groupOf(en.Title())
+			full := en.Path
 			if folder != "" && root != "" {
-				if r, ok := t.rel(folder, t.joinRel(root, en.path)); ok {
+				if r, ok := t.Rel(folder, t.JoinRel(root, en.Path)); ok {
 					full = r
 				}
 			}
 			files = append(files, SidebarEntry{
-				Path:   en.path,
+				Path:   en.Path,
 				Full:   full,
 				Name:   name,
 				Group:  group,
-				Kind:   en.kind,
-				Device: en.screen().Device,
-				IsView: isViewFile(en.path),
+				Kind:   en.Kind,
+				Device: en.Screen().Device,
+				IsView: flowproject.IsViewFile(en.Path),
 			})
 		}
 		out = append(out, SidebarGroup{Name: g.name, Files: files})
@@ -95,7 +96,7 @@ func (e *Editor) ShowsVariables() bool {
 
 // VariableCount is the number of variables in the open project's variables.yaml.
 func (e *Editor) VariableCount() int {
-	if v := e.assets.Get().variables(); v != nil {
+	if v := e.assets.Get().Variables(); v != nil {
 		return len(v.Names)
 	}
 	return 0
@@ -122,7 +123,7 @@ func (e *Editor) EntryPath(rel string) string {
 	if root == "" {
 		return ""
 	}
-	return e.tree().joinRel(root, rel)
+	return e.tree().JoinRel(root, rel)
 }
 
 // OpenEntry opens the file at rel relative to the active project root. If that

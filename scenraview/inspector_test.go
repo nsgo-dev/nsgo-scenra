@@ -8,6 +8,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 func TestInspectorShowsDesignLayersAndProperties(t *testing.T) {
@@ -214,8 +216,8 @@ end
 
 func TestParseSVGSource(t *testing.T) {
 	svgDoc := `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/></svg>`
-	pics := assets{
-		"assets/logo.svg": {data: []byte(svgDoc)},
+	pics := flowproject.Assets{
+		"assets/logo.svg": {Data: []byte(svgDoc)},
 	}
 	cases := []struct {
 		name string
