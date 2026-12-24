@@ -13,6 +13,7 @@ import (
 	uiflow "github.com/nsgo-dev/nsgo/ui/flow"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 // stillName is the name a Still's file takes among its project's designs,
@@ -71,36 +72,38 @@ func (s Still) Render(cx *core.Scope) core.Node {
 			}
 			return charts[i]
 		}
-		board, _ := flowBoard(cx, func() flowfile.File { return f }, func() assets { return nil }, chart, func() float64 { return 1 }, nil, "flows")
+		board, _ := flowBoard(cx, func() flowfile.File { return f }, func() flowproject.Assets { return nil }, chart, func() float64 { return 1 }, nil, "flows")
 		return core.View{TestID: s.TestID, Style: core.Style{AlignItems: core.AlignStart}.Merge(s.Style), Children: []core.Node{board}}
 	}
 	type project struct {
-		parts components
-		pics  assets
-		docs  designs
+		parts flowproject.Components
+		pics  flowproject.Assets
+		docs  flowproject.Designs
 		read  bool
 	}
 	var initial project
 	reads := s.Project != "" || s.Files != nil
 	if reads && s.wait {
-		t, root := disk, s.Project
+		t, root := flowproject.Disk, s.Project
 		if s.Files != nil {
-			t, root = tree{files: s.Files}, path.Clean(filepath.ToSlash(root))
+			t, root = flowproject.Tree{Files: s.Files}, path.Clean(filepath.ToSlash(root))
 		}
-		_, parts, pics, _, docs, _ := t.scan(root, nil)
+		p := t.Scan(root, nil)
+		parts, pics, docs := p.Parts, p.Assets, p.Designs
 		registerFonts(cx, pics)
 		initial = project{parts, pics, docs, true}
 	}
 	read := core.NewSignalFunc(cx, initial, func(a, b project) bool {
-		return a.read == b.read && sameComponents(a.parts, b.parts) && sameAssets(a.pics, b.pics) && sameDesigns(a.docs, b.docs)
+		return a.read == b.read && sameComponents(a.parts, b.parts) && a.pics.Same(b.pics) && sameDesigns(a.docs, b.docs)
 	})
 	if reads && !s.wait {
-		t, root := disk, s.Project
+		t, root := flowproject.Disk, s.Project
 		if s.Files != nil {
-			t, root = tree{files: s.Files}, path.Clean(filepath.ToSlash(root))
+			t, root = flowproject.Tree{Files: s.Files}, path.Clean(filepath.ToSlash(root))
 		}
 		go func() {
-			_, parts, pics, _, docs, _ := t.scan(root, nil)
+			p := t.Scan(root, nil)
+			parts, pics, docs := p.Parts, p.Assets, p.Designs
 			cx.Post(func() {
 				registerFonts(cx, pics)
 				read.Set(project{parts, pics, docs, true})
@@ -141,7 +144,7 @@ func (s Still) Render(cx *core.Scope) core.Node {
 		sel.bare = func() bool { return true }
 		// The file is the project's under a name of its own, as this
 		// version of it may not be the one the project holds.
-		ds := p.docs.with(stillName, f)
+		ds := p.docs.With(stillName, f)
 		hosts := unseen("still-hosts", outletHosts(cx, ds, stillName, f, p.parts, p.pics, hosted))
 		// hosting tells the designs that fill outlets, which wait for the
 		// project to be read to tell whether their hosts are there.
@@ -152,7 +155,7 @@ func (s Still) Render(cx *core.Scope) core.Node {
 			if reads && !p.read {
 				return true
 			}
-			hops, msg := ds.hosts(place{stillName, i})
+			hops, msg := ds.Hosts(flowproject.Place{Name: stillName, Index: i})
 			return msg == "" && len(hops) > 0
 		}
 		// waiting reports whether a design filling an outlet has yet to
@@ -234,7 +237,7 @@ func (s Still) Render(cx *core.Scope) core.Node {
 		})
 		nodes := []core.Node{hosts}
 		for i, screen := range f.Screens {
-			name := sel.assets.named(i18n.Language(cx), screen.Key, screen.Name)
+			name := named(sel.assets, i18n.Language(cx), screen.Key, screen.Name)
 			if name == "" {
 				name = screen.ID
 			}

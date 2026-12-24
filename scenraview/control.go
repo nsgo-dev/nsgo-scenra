@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 // Control is a second MCP server on the loopback interface, for a host's own clients rather than its agents, such as a command line acting on the window: it answers the agents' tools about any editor attached to its Server, and the host's own tools. Agents never get its address or token, so tools a host adds that change what the user sees stay out of their reach.
@@ -312,9 +313,9 @@ func (c *Control) editor(ctx context.Context, tab, folder, path, cwd string) (at
 		}
 		return attached{}, "error: no Scenra tab " + tab + " is open"
 	case folder != "":
-		folder = realPath(folder)
+		folder = flowproject.RealPath(folder)
 		for _, a := range editors {
-			if dir := a.e.folderNow(); dir != "" && realPath(dir) == folder {
+			if dir := a.e.folderNow(); dir != "" && flowproject.RealPath(dir) == folder {
 				return a, ""
 			}
 		}
@@ -357,7 +358,7 @@ func (c *Control) editor(ctx context.Context, tab, folder, path, cwd string) (at
 
 // editorHolding is the editor among editors whose open folder holds path most closely.
 func editorHolding(editors []attached, path string) (attached, bool) {
-	path = realPath(path)
+	path = flowproject.RealPath(path)
 	var best attached
 	depth := -1
 	for _, a := range editors {
@@ -365,7 +366,7 @@ func editorHolding(editors []attached, path string) (attached, bool) {
 		if dir == "" {
 			continue
 		}
-		dir = realPath(dir)
+		dir = flowproject.RealPath(dir)
 		if within(dir, path) && len(dir) > depth {
 			best, depth = a, len(dir)
 		}
@@ -418,7 +419,7 @@ func (e *Editor) steer(name string, s steering) (string, error) {
 		lang := s.Lang
 		if lang == LangApp {
 			lang = ""
-		} else if langs := e.assets.GetUntracked().languages(); lang != "" && !slices.Contains(langs, lang) {
+		} else if langs := e.assets.GetUntracked().Languages(); lang != "" && !slices.Contains(langs, lang) {
 			if len(langs) == 0 {
 				return "", fmt.Errorf("the project has no messages to show designs in %s; designs follow the app's language", lang)
 			}
@@ -468,7 +469,7 @@ func (e *Editor) showFile(path string) error {
 	if dir == "" {
 		return errors.New("no folder is open")
 	}
-	root := projectRoot(dir, e.project.GetUntracked())
+	root := flowproject.Disk.ProjectRoot(dir, e.project.GetUntracked())
 	rel, ok := e.inProject(path)
 	if !ok {
 		return errors.New(strings.TrimSuffix(rel, "."))

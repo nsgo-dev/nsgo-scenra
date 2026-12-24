@@ -1,7 +1,6 @@
 package scenraview
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 // selection is which element of a file's designs is selected, by its
@@ -78,14 +78,14 @@ type selection struct {
 	screen int
 	// parts are the components a use draws, and fills what the outlets
 	// show, by their keys, nil where they show their own elements.
-	parts components
+	parts flowproject.Components
 	fills func(key string) ([]flowfile.Element, bool)
 	// hosted are the outlets designs filling them lay out at, by the
 	// designs' index.
 	hosted map[int]hosting
 	// assets are the pictures of the folder an image's src may name, and
 	// the catalogs a text's key may name a message of.
-	assets assets
+	assets flowproject.Assets
 	scope
 	// holder is the key of the element whose view the elements drawn are
 	// in, "" at the top of a design.
@@ -163,7 +163,7 @@ type slots struct {
 // for a use of a missing component or of one it is in. A use draws its
 // component, a slot what the use's fill of it holds, or else its own,
 // and an outlet the design it shows, or else its own.
-func (sc scope) inside(el flowfile.Element, path []int, parts components) (els []flowfile.Element, in scope, under []int, ok bool) {
+func (sc scope) inside(el flowfile.Element, path []int, parts flowproject.Components) (els []flowfile.Element, in scope, under []int, ok bool) {
 	switch el.Kind {
 	case "use":
 		part, ok := parts[el.Text]
@@ -337,12 +337,12 @@ type player struct {
 	// shown are the designs the outlets show, and designs the folder's,
 	// the file shown as the editor has it.
 	shown   *core.Signal[fills]
-	designs func() designs
+	designs func() flowproject.Designs
 }
 
 func newPlayer(cx *core.Scope, file func() string) *player {
 	return &player{tabs: core.NewSignalFunc(cx, map[string]string(nil), maps.Equal[map[string]string]), file: file,
-		shown: core.NewSignalFunc(cx, fills(nil), sameFills), designs: func() designs { return nil }}
+		shown: core.NewSignalFunc(cx, fills(nil), sameFills), designs: func() flowproject.Designs { return nil }}
 }
 
 // fill is what the outlet at key shows, which a caller reading it
@@ -365,8 +365,8 @@ func (pl *player) open(t flowfile.Tap, screen int) bool {
 	if !ok || !found || screen >= len(pl.ids) {
 		return false
 	}
-	here := place{pl.file(), screen}
-	if (place{name, i}) == here {
+	here := flowproject.Place{Name: pl.file(), Index: screen}
+	if (flowproject.Place{Name: name, Index: i}) == here {
 		if len(pl.shownIn(screen)) == 0 {
 			return false
 		}
@@ -375,12 +375,12 @@ func (pl *player) open(t flowfile.Tap, screen int) bool {
 		pl.shown.Set(shown)
 		return true
 	}
-	hops, _ := ds.hosts(place{name, i})
-	m := slices.IndexFunc(hops, func(h hop) bool { return h.place == here })
+	hops, _ := ds.Hosts(flowproject.Place{Name: name, Index: i})
+	m := slices.IndexFunc(hops, func(h flowproject.Hop) bool { return h.Place == here })
 	if m < 0 {
 		return false
 	}
-	pl.shown.Set(pl.shown.GetUntracked().show(route(hops, m, screenPrefix(screen), place{name, i})))
+	pl.shown.Set(pl.shown.GetUntracked().show(route(hops, m, screenPrefix(screen), flowproject.Place{Name: name, Index: i})))
 	return true
 }
 
@@ -418,7 +418,7 @@ func (pl *player) closing(t flowfile.Tap, screen int, outlet string) (string, bo
 	if !ok || !found {
 		return "", false
 	}
-	want := place{name, i}
+	want := flowproject.Place{Name: name, Index: i}
 	// The outlets showing what was tapped, from the innermost out.
 	shown := pl.shown.GetUntracked()
 	for key := outlet; key != ""; {
@@ -431,12 +431,12 @@ func (pl *player) closing(t flowfile.Tap, screen int, outlet string) (string, bo
 		}
 		key = key[:at]
 	}
-	here := place{pl.file(), screen}
+	here := flowproject.Place{Name: pl.file(), Index: screen}
 	if want == here {
 		return "", true
 	}
-	hops, _ := ds.hosts(here)
-	return "", slices.ContainsFunc(hops, func(h hop) bool { return h.place == want })
+	hops, _ := ds.Hosts(here)
+	return "", slices.ContainsFunc(hops, func(h flowproject.Hop) bool { return h.Place == want })
 }
 
 // forget drops what the outlets of the design at index screen show, as
@@ -449,8 +449,8 @@ func (pl *player) forget(screen int) {
 
 // shownIn are the designs the outlets of the design at index screen
 // show.
-func (pl *player) shownIn(screen int) []place {
-	var out []place
+func (pl *player) shownIn(screen int) []flowproject.Place {
+	var out []flowproject.Place
 	for key, stack := range pl.shown.Get() {
 		if strings.HasPrefix(key, screenPrefix(screen)) && len(stack) > 0 {
 			out = append(out, stack[len(stack)-1])
@@ -461,7 +461,7 @@ func (pl *player) shownIn(screen int) []place {
 
 // scan finds the panels of the designs, of the components they use and
 // of the designs their outlets show, from top.
-func (pl *player) scan(screens []flowfile.Screen, parts components, top func(i int) scope) {
+func (pl *player) scan(screens []flowfile.Screen, parts flowproject.Components, top func(i int) scope) {
 	pl.panels = map[string][]string{}
 	pl.ids = nil
 	var walk func(els []flowfile.Element, sc scope, parent []int)
@@ -511,9 +511,9 @@ func (pl *player) leadsTo(t flowfile.Tap, screen int) bool {
 			file = pl.file()
 		}
 		if shown := pl.shownIn(screen); len(shown) > 0 {
-			return slices.ContainsFunc(shown, func(p place) bool {
-				f := pl.designs()[p.name]
-				return p.name == file && p.index < len(f.Screens) && (id == f.Screens[p.index].ID || id == "" && p.index == 0)
+			return slices.ContainsFunc(shown, func(p flowproject.Place) bool {
+				f := pl.designs()[p.Name]
+				return p.Name == file && p.Index < len(f.Screens) && (id == f.Screens[p.Index].ID || id == "" && p.Index == 0)
 			})
 		}
 		if file != pl.file() || screen >= len(pl.ids) {
@@ -552,7 +552,7 @@ func (pl *player) showTab(name string, screen int) {
 // line marking its bounds unless sel is bare, and is as large as it needs where it sets no
 // size. It shows the modes of the project's variables its line sets.
 func screenView(cx *core.Scope, f flowfile.File, i int, sel selection) core.Node {
-	vars := sel.assets.variables()
+	vars := sel.assets.Variables()
 	sel.modes = vars.WithModes(vars.Defaults(), f.Screens[i].Mode)
 	return modal(cx, func(cx *core.Scope) core.Node {
 		return screenFrame(cx, f, i, sel)
@@ -677,7 +677,7 @@ func element(cx *core.Scope, el flowfile.Element, path []int, sel selection) cor
 	if words == "" {
 		return elementBody(cx, el, path, sel)
 	}
-	vars := sel.assets.variables()
+	vars := sel.assets.Variables()
 	sel.modes = vars.WithModes(sel.modes, words)
 	return modal(cx, func(cx *core.Scope) core.Node {
 		return elementBody(cx, el, path, sel)
@@ -776,13 +776,13 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 				return placeholder(lucide.ImageOff)
 			}
 			if sel.still {
-				if frame := pic.stillFrame(); frame != nil {
+				if frame := pic.StillFrame(); frame != nil {
 					source = core.ImageSource{Pixels: frame}
 					imgW, imgH = frame.Rect.Dx(), frame.Rect.Dy()
 				}
 			}
 			if source.Pixels == nil {
-				data := pic.bytes()
+				data := pic.Bytes()
 				if len(data) == 0 {
 					return placeholder(lucide.ImageOff)
 				}
@@ -854,7 +854,7 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			Children: kids}
 	case "text":
 		if key := el.Attr("key"); key != "" {
-			return core.Text{ContentFunc: func() string { return sel.assets.say(sel.lang(cx), key, el.Text) }, Class: class,
+			return core.Text{ContentFunc: func() string { return say(sel.assets, sel.lang(cx), key, el.Text) }, Class: class,
 				OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
 		}
 		return core.Text{Content: el.Text, Class: class, OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: mergeStyleFunc(hide, sel.wireTextStyle(cx))}
@@ -887,8 +887,8 @@ func elementBody(cx *core.Scope, el flowfile.Element, path []int, sel selection)
 			return placeholder(lucide.VideoOff)
 		}
 		// The player opens the clip from its file rather than its bytes, so only a live canvas showing a project on the local disk plays it.
-		if sel.live && clip.file != "" {
-			return core.Video{Source: clip.file, Muted: true, Repeat: true, ResizeMode: core.Cover, Class: "h-40 overflow-hidden " + class, Label: el.Text,
+		if sel.live && clip.File != "" {
+			return core.Video{Source: clip.File, Muted: true, Repeat: true, ResizeMode: core.Cover, Class: "h-40 overflow-hidden " + class, Label: el.Text,
 				OnPress: press, OnLayout: layout, TestID: testID, StyleFunc: hide}
 		}
 		if poster := el.Attr("poster"); poster != "" {
@@ -1058,95 +1058,4 @@ func imageSampling(el flowfile.Element) core.ImageSampling {
 // match an image element's rendering= attribute.
 func applyImageSampling(d *core.Drawing, el flowfile.Element) *core.Drawing {
 	return d.SetImageSmoothing(imageSampling(el) != core.ImageSamplingNearest)
-}
-
-// componentProblems are what is wrong with the components the design s
-// uses: those missing from the folder, those used inside themselves,
-// directly or through others, the fills of slots they do not have and
-// what uses change in them that is not there. self is the name of the
-// component s is, "" for a design, whose slots and variants are checked
-// too.
-func componentProblems(s flowfile.Screen, self string, parts components) []string {
-	els := s.UI
-	var out []string
-	// loop is the chain of uses from name back to a component of using,
-	// nil when there is none.
-	var loop func(name string, using []string) []string
-	loop = func(name string, using []string) []string {
-		using = append(slices.Clone(using), name)
-		if slices.Index(using, name) < len(using)-1 {
-			return using[slices.Index(using, name):]
-		}
-		for _, n := range flowfile.Uses(parts[name].UI) {
-			if chain := loop(n, using); chain != nil {
-				return chain
-			}
-		}
-		return nil
-	}
-	var using []string
-	if self != "" {
-		using = []string{self}
-		out = append(out, flowfile.SlotProblems(els)...)
-	}
-	for _, name := range flowfile.Uses(els) {
-		if _, ok := parts[name]; !ok {
-			out = append(out, fmt.Sprintf("use %q: there is no %s, nor a design of that name", name, flowfile.ComponentPath(name)))
-		} else if chain := loop(name, using); chain != nil {
-			out = append(out, fmt.Sprintf("use %q: components use each other in a loop, %s; take a use out of it", name, strings.Join(chain, " uses ")))
-		}
-	}
-	find := parts.find
-	if self != "" {
-		find = func(name string) (flowfile.Part, bool) {
-			if name == self {
-				return flowfile.Part{UI: els, Variants: s.Variants}, true
-			}
-			return parts.find(name)
-		}
-	}
-	walk(els, func(el flowfile.Element) {
-		if el.Kind == "use" {
-			out = append(out, flowfile.FillProblems(el, find)...)
-			out = append(out, flowfile.OverrideProblems(el, find)...)
-		}
-	})
-	if self != "" {
-		out = append(out, flowfile.VariantProblems(s, self, find)...)
-	}
-	return out
-}
-
-// unknownClasses are the classes of a design's frame and elements, of a
-// component's backdrop and of what its variants add that draw nothing,
-// those naming the project's variables vars drawing.
-func unknownClasses(s flowfile.Screen, vars *flowfile.Variables) []string {
-	var out []string
-	add := func(class string) {
-		for _, c := range core.UnknownClasses(class) {
-			if !slices.Contains(out, c) && !knownByVariables(c, vars) {
-				out = append(out, c)
-			}
-		}
-	}
-	add(s.Class)
-	for _, layer := range s.Layers() {
-		add(layer)
-	}
-	var walk func(els []flowfile.Element)
-	walk = func(els []flowfile.Element) {
-		for _, el := range els {
-			add(el.Attr("class"))
-			walk(el.Children)
-		}
-	}
-	walk(s.UI)
-	for _, v := range s.Variants {
-		for key, value := range v.Attrs {
-			if key == "class" || strings.HasSuffix(key, ".class") {
-				add(value)
-			}
-		}
-	}
-	return out
 }

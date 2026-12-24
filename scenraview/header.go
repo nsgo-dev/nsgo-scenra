@@ -39,7 +39,7 @@ func header(cx *core.Scope, e *Editor, isTitleBar bool) core.Node {
 		},
 		Children: []core.Node{
 			core.Show{When: func() bool { return e.folder.Get() != "" }, Then: func(*core.Scope) core.Node {
-				return core.Text{ContentFunc: func() string { return e.tree().base(e.folder.Get()) }, MaxLines: 1, TestID: "folder-name",
+				return core.Text{ContentFunc: func() string { return e.tree().Base(e.folder.Get()) }, MaxLines: 1, TestID: "folder-name",
 					Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorTextMuted})}
 			}},
 			core.Show{When: func() bool { return e.folder.Get() != "" && (!e.empty() || e.page.Get() != "") }, Then: func(*core.Scope) core.Node {

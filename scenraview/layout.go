@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 // Agents cannot see the canvas, so the editor lays the folder's designs
@@ -149,9 +150,9 @@ func probeLayer(cx *core.Scope, e *Editor) core.Node {
 
 // allDesigns are the folder's designs, the one shown as the editor has
 // it.
-func (e *Editor) allDesigns() designs {
+func (e *Editor) allDesigns() flowproject.Designs {
 	d := e.shown()
-	return e.designs.GetUntracked().with(e.designName(d.path), d.doc.GetUntracked())
+	return e.designs.GetUntracked().With(e.designName(d.path), d.doc.GetUntracked())
 }
 
 // laidOutOf is where t's elements went, as sel recorded them.
@@ -209,9 +210,9 @@ func laidOutOf(t layoutTarget, sel selection) laidOut {
 // targetsOf are the designs of f, the file at path, named name, or its
 // component, and the variants it draws as, to lay out; a design filling
 // an outlet lays out in its host, as it plays.
-func targetsOf(path string, f flowfile.File, ds designs) []layoutTarget {
+func targetsOf(path string, f flowfile.File, ds flowproject.Designs) []layoutTarget {
 	var out []layoutTarget
-	name := nameOf(path)
+	name := flowproject.NameOf(path)
 	switch f.Kind {
 	case flowfile.Component:
 		self, ok := flowfile.ComponentName(path)
@@ -233,9 +234,9 @@ func targetsOf(path string, f flowfile.File, ds designs) []layoutTarget {
 				title += "#" + s.ID
 			}
 			if _, in := f.HostOf(i); in {
-				hops, msg := ds.hosts(place{name, i})
+				hops, msg := ds.Hosts(flowproject.Place{Name: name, Index: i})
 				if msg == "" && len(hops) > 0 {
-					one, shown, key := composed(ds, hops, place{name, i})
+					one, shown, key := composed(ds, hops, flowproject.Place{Name: name, Index: i})
 					out = append(out, layoutTarget{path: path, name: title, file: one, fills: shown, under: key + outletSep})
 					continue
 				}

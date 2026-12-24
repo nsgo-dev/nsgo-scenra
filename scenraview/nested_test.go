@@ -1,10 +1,7 @@
 package scenraview
 
 import (
-	"maps"
 	"path/filepath"
-	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -12,63 +9,15 @@ import (
 )
 
 // nestedProjects is a project whose mobile folder is a project of its
-// own, drawing the components, messages and pictures it lacks from it.
+// own, drawing the components and messages it lacks from it.
 func nestedProjects(t *testing.T) string {
 	return folderOfFiles(t, map[string]string{
 		"home.scenra":              "design\nuse button\n",
 		"components/button.scenra": "component\ntext key=go\n",
 		"locales/en.yaml":          "go: Go\nhi: Hello\n",
-		"assets/logo.png":          "logo",
-		"mobile/x.scenra":          "design\nuse button\ntext key=hi\ntext key=own\nimage src=\"assets/logo.png\"\n",
+		"mobile/x.scenra":          "design\nuse button\ntext key=hi\ntext key=own\n",
 		"mobile/locales/en.yaml":   "own: Own\n",
 	})
-}
-
-func TestNestedProjectsDrawWhatTheyLackFromTheirParent(t *testing.T) {
-	dir := nestedProjects(t)
-	files, parts, pics, _, _, nested := scan(dir, nil)
-	if !slices.Equal(nested, []string{"mobile"}) || slices.ContainsFunc(files, func(en entry) bool { return strings.HasPrefix(en.path, "mobile/") }) {
-		t.Fatalf("files %v, nested %v", files, nested)
-	}
-	if _, ok := pics["locales/en.yaml"]; !ok {
-		t.Fatalf("pics %v", pics)
-	}
-	mobile := filepath.Join(dir, "mobile")
-	_, parts, pics, _, _, _ = scan(mobile, nil)
-	if parts["button"].Path != "../components/button.scenra" {
-		t.Fatalf("parts %v", parts)
-	}
-	if msgs := pics.messages("en"); msgs["own"] != "Own" || msgs["hi"] != "Hello" {
-		t.Fatalf("messages %v", msgs)
-	}
-	if string(pics["assets/logo.png"].bytes()) != "logo" {
-		t.Fatalf("pics %v", pics)
-	}
-	for _, path := range []string{dir, mobile, filepath.Join(mobile, "x.scenra")} {
-		got, err := Check(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(got, "No problems found.") {
-			t.Errorf("%s:\n%s", path, got)
-		}
-	}
-	if got, _ := Check(dir); !strings.Contains(got, "Projects nested in it") || !strings.Contains(got, ": mobile.") {
-		t.Errorf("the parent does not tell of the nested project:\n%s", got)
-	}
-	if got, _ := Check(mobile); !strings.Contains(got, "nested in the project in "+dir) {
-		t.Errorf("the nested project does not tell of its parent:\n%s", got)
-	}
-}
-
-func TestTheProjectsOwnFoldersHoldNoProject(t *testing.T) {
-	dir := folderOfFiles(t, map[string]string{
-		"home.scenra":                "design\ntext \"Home\"\n",
-		"components/nested/x.scenra": "component\ntext \"Stray\"\n",
-	})
-	if got, _ := Check(dir); !strings.Contains(got, "- components/nested/x.scenra\n") || strings.Contains(got, "Projects nested") {
-		t.Errorf("a stray component is not told:\n%s", got)
-	}
 }
 
 func TestTheSidebarSwitchesToANestedProject(t *testing.T) {
@@ -114,23 +63,6 @@ func TestTheSidebarSwitchesToANestedProject(t *testing.T) {
 	})
 }
 
-func TestProjectsListsNestedProjectsDeep(t *testing.T) {
-	dir := folderOfFiles(t, map[string]string{
-		"home.scenra":                "design\n",
-		"mobile/x.scenra":            "design\n",
-		"mobile/watch/w.scenra":      "design\n",
-		"mobile/components/c.scenra": "component\ntext \"C\"\n",
-		"components/nested/x.scenra": "component\ntext \"Stray\"\n",
-		"node_modules/pkg/y.scenra":  "design\n",
-	})
-	if got := projectsIn(dir); !slices.Equal(got, []string{"mobile", "mobile/watch"}) {
-		t.Fatalf("projects %v", got)
-	}
-	if sub, ok := projectHolding(dir, filepath.Join(dir, "mobile", "watch", "w.scenra")); !ok || sub != "mobile/watch" {
-		t.Fatalf("holding %q %v", sub, ok)
-	}
-}
-
 // platforms is a folder whose own project only shares its components and
 // views with the screens of its desktop and mobile projects.
 func platforms(t *testing.T) string {
@@ -140,34 +72,6 @@ func platforms(t *testing.T) string {
 		"desktop/main.scenra":      "design device=desktop\nbox class=\"flex-col\"\n  box outlet=content\n    text \"Welcome\"\n  end\n  box tap=\"open settings\"\n    use button\n  end\nend\n",
 		"mobile/home.scenra":       "design\nuse button\n",
 	})
-}
-
-func TestNestedProjectsShareTheViewsOfTheirParent(t *testing.T) {
-	dir := platforms(t)
-	_, _, _, _, docs, nested := scan(dir, nil)
-	if _, ok := docs["main"]; !ok || !slices.Equal(nested, []string{"desktop", "mobile"}) {
-		t.Fatalf("the parent does not see the screens its views fill: %v %v", slices.Collect(maps.Keys(docs)), nested)
-	}
-	_, parts, _, _, docs, _ := scan(filepath.Join(dir, "desktop"), nil)
-	if _, ok := docs["settings"]; !ok || parts["settings"].Path != "../views/settings.scenra" {
-		t.Fatalf("desktop does not share the views: %v", parts)
-	}
-	for _, path := range []string{dir, filepath.Join(dir, "desktop"), filepath.Join(dir, "views", "settings.scenra")} {
-		if got, _ := Check(path); !strings.Contains(got, "No problems found.") {
-			t.Errorf("%s:\n%s", path, got)
-		}
-	}
-}
-
-func TestANestedProjectIsToldToMoveWhatItShares(t *testing.T) {
-	dir := folderOfFiles(t, map[string]string{
-		"components/button.scenra":     "component\ntext \"Go\"\n",
-		"mobile/home.scenra":           "design\nuse bar\n",
-		"mobile/components/bar.scenra": "component\ntext \"Bar\"\n",
-	})
-	if got, _ := Check(filepath.Join(dir, "mobile")); !strings.Contains(got, "keeps only its screens at its top: move its components into those at the top of "+dir) {
-		t.Errorf("the nested project is not told to move its components:\n%s", got)
-	}
 }
 
 func TestAFolderThatOnlySharesOpensOnItsScreens(t *testing.T) {

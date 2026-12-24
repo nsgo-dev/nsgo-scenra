@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 // thumbnailModelBudget bounds the total time a thumbnail spends building and rendering 3D models so Finder's 10-second thumbnail limit never drops the whole thumbnail.
@@ -50,7 +51,7 @@ func (t Thumbnail) Render(cx *core.Scope) core.Node {
 		Children: []core.Node{camera.View{
 			State:     &camera.State{},
 			FitMargin: margin,
-			Content:   Still{Source: source, Project: ProjectOf(t.Path), Models: t.Models, wait: true, modelBudget: thumbnailModelBudget, TestID: "thumbnail-still"},
+			Content:   Still{Source: source, Project: flowproject.ProjectOf(t.Path), Models: t.Models, wait: true, modelBudget: thumbnailModelBudget, TestID: "thumbnail-still"},
 		}},
 	}
 }

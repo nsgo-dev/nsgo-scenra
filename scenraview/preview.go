@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 	"github.com/nsgo-dev/nsgo-scenra/scenraview/locales"
 )
 
@@ -43,7 +44,7 @@ func (p Preview) Render(cx *core.Scope) core.Node {
 			source = string(data)
 		}
 		if project == "" {
-			project = ProjectOf(p.Path)
+			project = flowproject.ProjectOf(p.Path)
 		}
 	}
 

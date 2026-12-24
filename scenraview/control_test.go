@@ -228,7 +228,7 @@ func TestControlSteersTheEditor(t *testing.T) {
 		}
 		return core.View{}
 	})
-	app.WaitUntil(5*time.Second, func() bool { return len(e.assets.GetUntracked().languages()) == 2 })
+	app.WaitUntil(5*time.Second, func() bool { return len(e.assets.GetUntracked().Languages()) == 2 })
 	call := func(tool string, args map[string]any) (string, bool) {
 		t.Helper()
 		type result struct {

@@ -12,6 +12,7 @@ import (
 	uiflow "github.com/nsgo-dev/nsgo/ui/flow"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 	"github.com/nsgo-dev/nsgo-scenra/scenraview/locales"
 )
 
@@ -171,7 +172,7 @@ func card(cx *core.Scope, n flowfile.Node) core.Node {
 // same size on screen at zoom; wire gives a diagram what it does beyond
 // showing. It returns the board and where
 // each flow is, which a pane hands the pointer by.
-func flowBoard(cx *core.Scope, doc func() flowfile.File, pics func() assets, chart func(i int) *uiflow.State, zoom func() float64,
+func flowBoard(cx *core.Scope, doc func() flowfile.File, pics func() flowproject.Assets, chart func(i int) *uiflow.State, zoom func() float64,
 	wire func(i int, origin func() core.Point, d *uiflow.Diagram), testID string) (core.Node, func() ([]core.Point, core.Size)) {
 	// A chart's size tracks nothing until its diagram mounts, so the
 	// diagrams' own layouts tell the board to measure them again.
@@ -199,7 +200,7 @@ func flowBoard(cx *core.Scope, doc func() flowfile.File, pics func() assets, cha
 					if i >= len(f.Flows) {
 						return core.Group{}
 					}
-					name := pics().named(i18n.Language(cx), f.Flows[i].Key, f.Flows[i].Name)
+					name := named(pics(), i18n.Language(cx), f.Flows[i].Key, f.Flows[i].Name)
 					if name == "" {
 						name = f.Flows[i].ID
 					}

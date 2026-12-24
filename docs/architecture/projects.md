@@ -69,6 +69,6 @@ A Scenra project is a folder an agent grows file by file. Everything a design na
 
 ## Scanning
 
-- The scan reads a project from the local disk or from files a host gives `Still`, which `ProjectFiles` gathers, so a host drawing a project on another machine never repeats the rules of what a project reads.
+- The scan reads a project from the local disk or from files a host gives `Still`, which `flowproject.ProjectFiles` gathers, so a host drawing a project on another machine never repeats the rules of what a project reads.
 - The scan runs off the UI's goroutine, skips hidden folders and `node_modules` and stops after a limit, so a large folder stays responsive.
 - The scan keeps components, pictures and catalogs alongside the files, so a design redraws as an agent edits any of them.

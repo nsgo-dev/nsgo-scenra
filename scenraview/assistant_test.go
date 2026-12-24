@@ -3,7 +3,6 @@ package scenraview
 import (
 	"context"
 	"encoding/json"
-	"github.com/nsgo-dev/nsgo-scenra/flowfile"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -24,6 +23,9 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-scenra/flowcheck"
+	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 	"github.com/nsgo-dev/nsgo-scenra/scenraview/locales"
 )
 
@@ -598,8 +600,8 @@ func TestTheViewNamesTheDesignsOfAFile(t *testing.T) {
 	tag, _ := flowfile.Parse("component\ntext \"Tag\" note=\"Tagged\"\n")
 	pill, _ := flowfile.Parse("component\ntext \"Pill\" note=\"Unused\"\n")
 	flows, _ := flowfile.Parse("flow pay\nnode a\n\nflow refund\nnode b\n")
-	out := view("/p", "/p", nil, []fileView{{path: "auth.scenra", file: f, shown: &location{element: "1/0"}}, {path: "home.scenra", file: home},
-		{path: "flows/pay.scenra", file: flows}}, nil, nil, nil, NotesAll)
+	out := view("/p", "/p", nil, []fileView{{File: flowcheck.File{Path: "auth.scenra", Content: f}, shown: &location{element: "1/0"}}, {File: flowcheck.File{Path: "home.scenra", Content: home}},
+		{File: flowcheck.File{Path: "flows/pay.scenra", Content: flows}}}, nil, nil, nil, NotesAll)
 	for _, want := range []string{"design auth.scenra open, which holds the designs sign-in, sign-up.", "selected element 0 of design sign-up:",
 		`auth.scenra, design sign-up, element 0: "Up there"`, `auth.scenra: tap "open #reset": auth has no design reset`} {
 		if !strings.Contains(out, want) {
@@ -607,9 +609,9 @@ func TestTheViewNamesTheDesignsOfAFile(t *testing.T) {
 		}
 	}
 	// Notes may be left out, problems never.
-	files := []fileView{{path: "auth.scenra", file: f, shown: &location{}}, {path: "home.scenra", file: home},
-		{path: "components/tag.scenra", file: tag}, {path: "components/pill.scenra", file: pill}}
-	parts := components{"tag": {UI: tag.Screens[0].UI}, "pill": {UI: pill.Screens[0].UI}}
+	files := []fileView{{File: flowcheck.File{Path: "auth.scenra", Content: f}, shown: &location{}}, {File: flowcheck.File{Path: "home.scenra", Content: home}},
+		{File: flowcheck.File{Path: "components/tag.scenra", Content: tag}}, {File: flowcheck.File{Path: "components/pill.scenra", Content: pill}}}
+	parts := flowproject.Components{"tag": {UI: tag.Screens[0].UI}, "pill": {UI: pill.Screens[0].UI}}
 	for notes, want := range map[string][]string{NotesAll: {"Up there", "Down here", "Tagged", "Unused"}, NotesOpen: {"Up there", "Tagged"}, NotesNone: nil} {
 		out := view("/p", "/p", nil, files, parts, nil, nil, notes)
 		for _, note := range []string{"Up there", "Down here", "Tagged", "Unused"} {
@@ -624,7 +626,7 @@ func TestTheViewNamesTheDesignsOfAFile(t *testing.T) {
 	if _, taps, _ := strings.Cut(out, "Taps that lead nowhere:"); strings.Contains(taps, "home#top") || strings.Contains(taps, "auth#sign-up") {
 		t.Errorf("taps that lead somewhere are reported:\n%s", out)
 	}
-	out = view("/p", "/p", nil, []fileView{{path: "flows/pay.scenra", file: flows, shown: &location{node: "1/b"}}}, nil, nil, nil, NotesAll)
+	out = view("/p", "/p", nil, []fileView{{File: flowcheck.File{Path: "flows/pay.scenra", Content: flows}, shown: &location{node: "1/b"}}}, nil, nil, nil, NotesAll)
 	if !strings.Contains(out, `selected node "b" of flow refund`) || !strings.Contains(out, "which holds the flows pay, refund") {
 		t.Errorf("the view of flows:\n%s", out)
 	}

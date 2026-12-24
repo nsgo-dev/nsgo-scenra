@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-agio/mcp"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 // ServerName names the editor's MCP server to agents.
@@ -346,35 +347,15 @@ func (e *Editor) inProject(path string) (string, bool) {
 	if dir == "" {
 		return "No folder is open in Scenra.", false
 	}
-	root := projectRoot(dir, e.project.GetUntracked())
-	rel, err := filepath.Rel(realPath(root), realPath(path))
+	root := flowproject.Disk.ProjectRoot(dir, e.project.GetUntracked())
+	rel, err := filepath.Rel(flowproject.RealPath(root), flowproject.RealPath(path))
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return fmt.Sprintf("%s is not in %s, the project Scenra shows of the folder.", path, root), false
 	}
 	return filepath.ToSlash(rel), true
 }
 
-// realPath is path made absolute with its links resolved, as far as it exists, so two names of a folder, such as /tmp and /private/tmp on macOS, compare alike.
-func realPath(path string) string {
-	path, err := filepath.Abs(path)
-	if err != nil {
-		return path
-	}
-	rest := ""
-	for p := path; ; {
-		if real, err := filepath.EvalSymlinks(p); err == nil {
-			return filepath.Join(real, rest)
-		}
-		parent := filepath.Dir(p)
-		if parent == p {
-			return path
-		}
-		rest = filepath.Join(filepath.Base(p), rest)
-		p = parent
-	}
-}
-
-// within says the path p is the folder dir or lies in it, both resolved by realPath.
+// within says the path p is the folder dir or lies in it, both resolved by RealPath.
 func within(dir, p string) bool {
 	return p == dir || strings.HasPrefix(p, strings.TrimSuffix(dir, string(filepath.Separator))+string(filepath.Separator))
 }

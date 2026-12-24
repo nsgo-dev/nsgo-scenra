@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 // mutableFS is a goroutine-safe fs.FS backed by an fstest.MapFS for testing
@@ -167,13 +168,13 @@ func TestOptionsFilesAndSidebarAPIs(t *testing.T) {
 	}
 
 	// Repo-root assets/ inherited by design/desktop/, with design/assets/ taking precedence.
-	var pics assets
+	var pics flowproject.Assets
 	app.Post(func() { pics = e.assets.GetUntracked() })
 	app.Settle()
-	if got := string(pics["assets/logo.png"].bytes()); got != "root-logo" {
+	if got := string(pics["assets/logo.png"].Bytes()); got != "root-logo" {
 		t.Fatalf("inherited root logo = %q, want %q", got, "root-logo")
 	}
-	if got := string(pics["assets/icon.png"].bytes()); got != "design-icon" {
+	if got := string(pics["assets/icon.png"].Bytes()); got != "design-icon" {
 		t.Fatalf("overridden icon = %q, want %q", got, "design-icon")
 	}
 
@@ -342,13 +343,13 @@ func TestOptionsFilesFolderBoundLimitsAssetInheritance(t *testing.T) {
 	if got := core.Untracked(e.cx, e.Folder); got != "design" {
 		t.Fatalf("Folder = %q, want %q", got, "design")
 	}
-	var pics assets
+	var pics flowproject.Assets
 	app.Post(func() { pics = e.assets.GetUntracked() })
 	app.Settle()
 	if _, ok := pics["assets/logo.png"]; ok {
 		t.Fatal("Folder=\"design\" escaped bound into repo-root assets/")
 	}
-	if got := string(pics["assets/icon.png"].bytes()); got != "design-icon" {
+	if got := string(pics["assets/icon.png"].Bytes()); got != "design-icon" {
 		t.Fatalf("design icon = %q, want %q", got, "design-icon")
 	}
 	var gs []SidebarGroup

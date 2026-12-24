@@ -9,7 +9,9 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-scenra/flowcheck"
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 	"github.com/nsgo-dev/nsgo-scenra/scenraview/locales"
 )
 
@@ -30,18 +32,18 @@ func variablesPane(cx *core.Scope, e *Editor) core.Node {
 				core.Text{Content: text, Style: core.Style{FontSize: 13, LineHeight: 19, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(360), Color: core.ColorTextMuted}},
 			}}
 	}
-	file := core.NewMemoFunc(cx, func() asset { return e.assets.Get()[flowfile.VariablesFile] },
-		func(a, b asset) bool { return a.stamp == b.stamp })
+	file := core.NewMemoFunc(cx, func() flowproject.Asset { return e.assets.Get()[flowfile.VariablesFile] },
+		func(a, b flowproject.Asset) bool { return a.Stamp == b.Stamp })
 	body := core.Dynamic(func(cx *core.Scope) core.Node {
 		a := file.Get()
 		switch {
-		case a.err != "":
-			return problemPane(cx, e, func() string { return tr.VariablesBroken(a.err) }, e.a.ask(),
-				func() string { return tr.FixFilePrompt(flowfile.VariablesFile, a.err) }, "variables-broken")
-		case a.vars == nil || len(a.vars.Names) == 0:
+		case a.Err != "":
+			return problemPane(cx, e, func() string { return tr.VariablesBroken(a.Err) }, e.a.ask(),
+				func() string { return tr.FixFilePrompt(flowfile.VariablesFile, a.Err) }, "variables-broken")
+		case a.Variables == nil || len(a.Variables.Names) == 0:
 			return message(lucide.Palette, tr.VariablesEmpty())
 		}
-		vars := a.vars
+		vars := a.Variables
 		var tabs []core.Node
 		for _, ax := range vars.Axes {
 			var options []ui.Option[string]
@@ -100,8 +102,8 @@ func variablesTable(cx *core.Scope, vars *flowfile.Variables, modes []string) co
 	tr := locales.For(cx)
 	colors := ui.ColorsOf(cx)
 	base := core.DefaultTheme()
-	light := vars.Resolve(append(slices.Clone(modes), "light"), themeColors(base, false))
-	dark := vars.Resolve(append(slices.Clone(modes), "dark"), themeColors(base, true))
+	light := vars.Resolve(append(slices.Clone(modes), "light"), flowcheck.ThemeColors(base, false))
+	dark := vars.Resolve(append(slices.Clone(modes), "dark"), flowcheck.ThemeColors(base, true))
 	line := func() core.Style {
 		return core.Style{Borders: core.Edges{Bottom: 1}, BorderColors: core.EdgeColors{Bottom: colors.Line()}}
 	}

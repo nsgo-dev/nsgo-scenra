@@ -9,10 +9,12 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 | Path | Responsibility |
 | --- | --- |
 | `flowfile/` | The Scenra file format: parsing, canonical formatting and edits. Its package comment is the format's reference. |
+| `flowproject/` | A project in a folder: its layout, the scan reading it, the projects nested in it and the files drawing it takes. |
+| `flowcheck/` | The problems of a project's files, told without an editor. |
 | `scenraview/` | The `Editor` of a folder and its views: `Window`, or the `Header`, `Sidebar`, `Workspace` and `Assistant` a host lays out. |
-| `scenraview/editor.go`, `folder.go`, `diagram.go`, `mockup.go` | The open folder and its scan, the document and its history, the flow chart, and drawing and playing designs. |
+| `scenraview/editor.go`, `folder.go`, `diagram.go`, `mockup.go` | The open folder, the document and its history, the flow chart, and drawing and playing designs. |
 | `scenraview/outlet.go`, `layout.go` | Designs filling others' outlets, and the folder laid out unseen for agents. |
-| `scenraview/assistant.go`, `chat.go`, `server.go`, `control.go`, `check.go` | The folder's conversations and their transcript and composer, the MCP server telling agents what the user sees, the control server a host's own clients drive, and problems told without an editor. |
+| `scenraview/assistant.go`, `chat.go`, `server.go`, `control.go` | The folder's conversations and their transcript and composer, the MCP server telling agents what the user sees, and the control server a host's own clients drive. |
 | `scenraview/model.go` | The interface a host draws 3D models through, and turning them on the canvas. |
 | `scenraview/showcase.go`, `cover.go`, `preview.go`, `thumbnail.go` | Read-only drawings: components together, a project drawn small, previews and thumbnails. |
 | `scenraview/locales/` | The views' messages. |
@@ -27,6 +29,8 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 ## Boundaries
 
 - `flowfile` never imports NSGo, so the format stays testable on its own.
+- `flowproject` never imports NSGo either, and `flowcheck` only NSGo's `core`, which knows the classes and theme designs draw with, so servers without a window can use both. A test in each holds the limit.
+- `scenraview` scans and checks through them, so the editor, its server and the command line tell the same problems.
 - `scenraview` is product-neutral: the host gives it the Agio backend, the server and skills, its toaster and storage prefix. Menus, settings, statistics and the window stay in `cmd/scenra`.
 - `scenraview` ships no app catalog, so it never sets the app's languages; it reports right clicks so a host can open menus of its own.
 - The assistant is a coding agent run through [Agio](https://github.com/nsgo-dev/nsgo-agio), not a model client of Scenra's own, so it brings the user's accounts and can read the project's code.
@@ -57,7 +61,7 @@ Each folder tab is an editor: a sidebar of the folder's Scenra files, the file s
 
 ## Verification
 
-`go tool nsgo test` drives `scenraview`'s views and the app headless against a scripted Agio driver whose agent writes files and calls the server, and covers the format and the skill's coverage of it. Real agents need manual review. Check layout and platform behavior by hand with `go tool nsgo dev cmd/scenra`, or with `go tool nsgo test -target macos`.
+`go tool nsgo test` drives `scenraview`'s views and the app headless against a scripted Agio driver whose agent writes files and calls the server, and covers the format, projects, checks and the skill's coverage of it. Real agents need manual review. Check layout and platform behavior by hand with `go tool nsgo dev cmd/scenra`, or with `go tool nsgo test -target macos`.
 
 ## Subjects
 

@@ -12,10 +12,10 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
-
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 // TestMain gives the platform the main thread under nsgo test -target.
@@ -442,7 +442,7 @@ func TestDesignsDrawOtherDesignsAsComponents(t *testing.T) {
 		"views/order-list.scenra": "design in=\"home#content\"\nbox class=\"gap-2\"\n  text \"Orders\" name=title\nend\n",
 		"components/card.scenra":  "component\ntext \"Card component\"\n",
 	})
-	_, parts, _, _, _, _ := scan(dir, nil)
+	parts := flowproject.Disk.Scan(dir, nil).Parts
 	if parts["order-list"].Path != "views/order-list.scenra" || parts["card"].Path != "components/card.scenra" {
 		t.Fatalf("parts %v", parts)
 	}
@@ -821,37 +821,25 @@ func TestTapsAUseGivesShowThePanelsOfItsDesign(t *testing.T) {
 	}
 }
 
-func TestExamplesDrawEveryClassAndDrawing(t *testing.T) {
-	files, parts, _, _, _, _ := scan("../examples/coffee-shop", nil)
-	for _, en := range files {
-		f, _ := readFile(filepath.Join("../examples/coffee-shop", en.path))
-		self, _ := flowfile.ComponentName(en.path)
-		for _, s := range f.Screens {
-			if p := componentProblems(s, self, parts); len(p) > 0 {
-				t.Errorf("%s: %v", en.path, p)
-			}
-		}
-	}
-	top, _, _, _, _, nested := scan("../examples", nil)
+func TestExamplesDrawEveryDrawing(t *testing.T) {
+	p := flowproject.Disk.Scan("../examples/coffee-shop", nil)
+	files := p.Files
+	p = flowproject.Disk.Scan("../examples", nil)
+	top, nested := p.Files, p.Nested
 	if len(top) == 0 || !slices.Equal(nested, []string{"coffee-shop"}) {
 		t.Fatalf("examples %v, nested %v", top, nested)
 	}
 	var paths []string
 	for _, en := range top {
-		paths = append(paths, filepath.Join("../examples", en.path))
+		paths = append(paths, filepath.Join("../examples", en.Path))
 	}
 	for _, en := range files {
-		paths = append(paths, filepath.Join("../examples/coffee-shop", en.path))
+		paths = append(paths, filepath.Join("../examples/coffee-shop", en.Path))
 	}
 	for _, path := range paths {
 		f, err := readFile(path)
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
-		}
-		for _, s := range f.Screens {
-			if unknown := unknownClasses(s, nil); len(unknown) > 0 {
-				t.Errorf("%s: classes that draw nothing: %v", path, unknown)
-			}
 		}
 		var walk func(els []flowfile.Element)
 		walk = func(els []flowfile.Element) {

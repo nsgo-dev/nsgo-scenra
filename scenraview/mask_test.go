@@ -8,8 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/nsgo-scenra/flowfile"
 	"github.com/nsgo-dev/nsgo/core"
+
+	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 func TestMaskGradientMapping(t *testing.T) {
@@ -115,8 +117,8 @@ func TestMaskElementRenderingAndComposition(t *testing.T) {
 	}
 
 	sel := selection{
-		assets: assets{
-			"assets/hp-liquid.png": {data: buf.Bytes()},
+		assets: flowproject.Assets{
+			"assets/hp-liquid.png": {Data: buf.Bytes()},
 		},
 	}
 
@@ -189,28 +191,5 @@ func TestMaskElementRenderingAndComposition(t *testing.T) {
 	overridden := elementBody(nil, drawn[0], []int{3}, sel).(core.Image)
 	if overridden.Style.Mask == nil || overridden.Style.Mask.Kind != core.GradientLinear || overridden.Style.Mask.Stops[1].At != core.Pct(42) {
 		t.Fatalf("overridden Style.Mask = %+v, want bottom 42%% linear mask", overridden.Style.Mask)
-	}
-}
-
-func TestCheckReportsInvalidMask(t *testing.T) {
-	dir := folderOfFiles(t, map[string]string{
-		"bad-range.scenra":        "design\nbox mask=\"bottom 120%\"\nend\n",
-		"bad-angle.scenra":        "design\nimage \"Skill\" src=\"assets/skill.png\" mask=\"sweep-cw 400deg\"\n",
-		"bad-override.scenra":     "design\nuse badge label.mask=\"bottom 50%\"\n",
-		"components/badge.scenra": "component\ntext \"Hi\" name=label\n",
-	})
-	got, err := Check(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{
-		`bad-range.scenra: line 2:`,
-		`out of range`,
-		`bad-angle.scenra: line 2:`,
-		`bad-override.scenra: use "badge": label.mask="bottom 50%" sets the mask of label, a text, which only boxes and images take`,
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("no %q in:\n%s", want, got)
-		}
 	}
 }

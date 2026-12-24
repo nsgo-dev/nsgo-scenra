@@ -2,7 +2,6 @@ package scenraview
 
 import (
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -70,33 +69,6 @@ func TestDesignsDrawTheVariablesInTheirModes(t *testing.T) {
 		t.Fatalf("the gutters are %v and %v, not 16 and 8", a, b)
 	}
 	app.Find("id:mode-compact")
-}
-
-func TestCheckTellsWhatVariablesGetWrong(t *testing.T) {
-	dir := folderOfFiles(t, map[string]string{
-		"variables.yaml": themeVariables + "  broken: var(--nowhere)\n  ok: var(--primary)\n",
-		"home.scenra":    "design mode=\"tea latte\"\nbox class=\"bg-brand p-(--gutter) text-brand/50 bg-nope\"\nend\n",
-	})
-	got, err := Check(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{
-		"--broken (line 13): there is no variable --nowhere",
-		`home.scenra: mode "latte": there is no such mode`,
-		"home.scenra: bg-nope\n",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("no %q in:\n%s", want, got)
-		}
-	}
-	if strings.Contains(got, "bg-brand") || strings.Contains(got, "gutter)") || strings.Contains(got, "--ok") {
-		t.Errorf("classes naming variables draw nothing:\n%s", got)
-	}
-	bad := folderOfFiles(t, map[string]string{"variables.yaml": "colors: {}\n", "home.scenra": "design\n"})
-	if got, _ := Check(bad); !strings.Contains(got, "unknown section") {
-		t.Errorf("a broken file:\n%s", got)
-	}
 }
 
 func TestTheVariablesShowOnAPageOfTheirOwn(t *testing.T) {

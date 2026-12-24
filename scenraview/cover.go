@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 // coverInset is the least room a Cover leaves around its design.
@@ -31,18 +32,19 @@ type Cover struct {
 func (c Cover) Render(cx *core.Scope) core.Node {
 	type project struct {
 		file  flowfile.File
-		parts components
-		pics  assets
+		parts flowproject.Components
+		pics  flowproject.Assets
 		read  bool
 	}
 	read := core.NewSignalFunc(cx, project{}, func(a, b project) bool { return false })
 	go func() {
-		root := projectDir(c.Folder)
+		root := flowproject.Disk.ProjectDir(c.Folder)
 		// The file shown last may be a nested project's.
-		if sub, ok := projectHolding(root, c.File); ok && c.File != "" {
+		if sub, ok := flowproject.Disk.ProjectHolding(root, c.File); ok && c.File != "" {
 			root = filepath.Join(root, filepath.FromSlash(sub))
 		}
-		entries, parts, pics, _, _, _ := tree{bound: c.Folder}.scan(root, nil)
+		p := flowproject.Tree{Bound: c.Folder}.Scan(root, nil)
+		entries, parts, pics := p.Files, p.Parts, p.Assets
 		f, ok := coverFile(root, c.File, entries)
 		cx.Post(func() {
 			if !ok {
@@ -101,7 +103,7 @@ func (c Cover) Render(cx *core.Scope) core.Node {
 // at path when it holds designs, or else the first file of designs at
 // the project's top, in the views folder or anywhere, as entries list
 // them.
-func coverFile(root, path string, entries []entry) (flowfile.File, bool) {
+func coverFile(root, path string, entries []flowproject.Entry) (flowfile.File, bool) {
 	designs := func(f flowfile.File, err error) bool {
 		return err == nil && f.Kind == flowfile.Design && len(f.Screens) > 0
 	}
@@ -112,19 +114,19 @@ func coverFile(root, path string, entries []entry) (flowfile.File, bool) {
 			}
 		}
 	}
-	rank := func(en entry) int {
-		switch _, named := designNameOf(en.path); {
-		case named && !isViewFile(en.path):
+	rank := func(en flowproject.Entry) int {
+		switch _, named := flowproject.DesignName(en.Path); {
+		case named && !flowproject.IsViewFile(en.Path):
 			return 0
 		case named:
 			return 1
 		}
 		return 2
 	}
-	entries = slices.DeleteFunc(slices.Clone(entries), func(en entry) bool { return en.kind != flowfile.Design })
-	slices.SortStableFunc(entries, func(a, b entry) int { return rank(a) - rank(b) })
+	entries = slices.DeleteFunc(slices.Clone(entries), func(en flowproject.Entry) bool { return en.Kind != flowfile.Design })
+	slices.SortStableFunc(entries, func(a, b flowproject.Entry) int { return rank(a) - rank(b) })
 	for _, en := range entries {
-		if f, err := readFile(filepath.Join(root, filepath.FromSlash(en.path))); designs(f, err) {
+		if f, err := readFile(filepath.Join(root, filepath.FromSlash(en.Path))); designs(f, err) {
 			return f, true
 		}
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-scenra/flowfile"
+	"github.com/nsgo-dev/nsgo-scenra/flowproject"
 )
 
 // placeholderIcon is the icon a placeholder node shows, nil when n is none.
@@ -29,9 +30,9 @@ func placeholderIcon(n core.Node) *core.SVG {
 
 func TestVideosPlayOnTheCanvasAndShowTheirPostersStill(t *testing.T) {
 	poster := encodeTestPNG(t, 4, 4)
-	pics := assets{
-		"assets/turn.mp4": {file: "/project/assets/turn.mp4"},
-		"assets/turn.png": {data: poster, width: 4, height: 4},
+	pics := flowproject.Assets{
+		"assets/turn.mp4": {File: "/project/assets/turn.mp4"},
+		"assets/turn.png": {Data: poster},
 	}
 	video := func(attrs map[string]string) flowfile.Element {
 		attrs["class"] = "w-64 object-contain"
@@ -74,7 +75,7 @@ func TestVideosPlayOnTheCanvasAndShowTheirPostersStill(t *testing.T) {
 		"no poster, still":           {map[string]string{"src": "assets/turn.mp4"}, still, lucide.Video},
 		"a missing clip, still":      {map[string]string{"src": "assets/gone.mp4"}, still, lucide.VideoOff},
 		"a missing poster, still":    {map[string]string{"src": "assets/turn.mp4", "poster": "assets/gone.png"}, still, lucide.ImageOff},
-		"a clip of files a host has": {map[string]string{"src": "assets/far.mp4"}, selection{assets: assets{"assets/far.mp4": {}}, live: true}, lucide.Video},
+		"a clip of files a host has": {map[string]string{"src": "assets/far.mp4"}, selection{assets: flowproject.Assets{"assets/far.mp4": {}}, live: true}, lucide.Video},
 	} {
 		if got := placeholderIcon(elementBody(nil, video(c.attrs), []int{0}, c.sel)); !reflect.DeepEqual(got, c.icon()) {
 			t.Errorf("%s: drew a placeholder of %v", name, got)
@@ -108,37 +109,4 @@ func TestTheEditorPlaysAProjectsVideosAndStillsShowPosters(t *testing.T) {
 		return Still{Source: source, Project: dir, TestID: "still"}
 	})
 	still.WaitUntil(5*time.Second, func() bool { return still.Find("id:still >> id:element-0/0").Kind == nsgotest.KindImage })
-}
-
-func TestCheckReportsClipsVideosCannotPlay(t *testing.T) {
-	dir := folderOfFiles(t, map[string]string{
-		"assets/turn.mp4":        "clip",
-		"assets/turn.png":        "picture",
-		"fine.scenra":            "design\nvideo \"Cup\" src=assets/turn.mp4 poster=assets/turn.png\nuse card clip.src=assets/turn.mp4\n",
-		"missing.scenra":         "design\nvideo \"Cup\" src=assets/gone.mov poster=assets/gone.png\n",
-		"picture.scenra":         "design\nvideo \"Cup\" src=assets/turn.png\n",
-		"remote.scenra":          "design\nvideo \"Cup\" src=https://example.com/cup.mp4\n",
-		"outside.scenra":         "design\nvideo \"Cup\" src=clips/cup.mp4\n",
-		"override.scenra":        "design\nuse card clip.src=assets/gone.m4v\n",
-		"components/card.scenra": "component\nvideo \"Clip\" name=clip\n",
-	})
-	got, err := Check(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{
-		`missing.scenra: video src "assets/gone.mov": there is no assets/gone.mov`,
-		`missing.scenra: src "assets/gone.png": there is no assets/gone.png`,
-		`picture.scenra: video src "assets/turn.png": put the clip in assets/, as a file ending in .mp4, .mov, .m4v, and name it there`,
-		`remote.scenra: video src "https://example.com/cup.mp4": put the clip in assets/`,
-		`outside.scenra: video src "clips/cup.mp4": put the clip in assets/`,
-		`override.scenra: video src "assets/gone.m4v": there is no assets/gone.m4v`,
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("no %q in:\n%s", want, got)
-		}
-	}
-	if strings.Contains(got, "fine.scenra") {
-		t.Errorf("a video playing a clip of the project has problems:\n%s", got)
-	}
 }
