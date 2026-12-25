@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/nsgo-dev/headless-kiln/apps/kiln v0.0.0-20261223071937-08e5fe7f2140
 	github.com/nsgo-dev/nsgo v0.7.1-nightly.20261222.0.20261223032243-0d43b84ea3bb
-	github.com/nsgo-dev/nsgo-agio v0.5.2-0.20261223075204-fdb5a25ac9f0
+	github.com/nsgo-dev/nsgo-agio v0.5.2-0.20261225010536-461d2b3fe8c1
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/image v0.49.0
 	golang.org/x/text v0.45.0
@@ -37,7 +37,7 @@ require (
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/sergi/go-diff v1.4.5 // indirect
 	github.com/udhos/gwob v1.1.0 // indirect
-	github.com/yldm-tech/ai-logo/nsgo v1.22.0 // indirect
+	github.com/yldm-ai/ai-logo/nsgo v1.24.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
 	github.com/zalando/go-keyring v0.2.9 // indirect
