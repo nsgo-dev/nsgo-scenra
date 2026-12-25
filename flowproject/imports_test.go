@@ -15,7 +15,7 @@ func TestThePackageImportsNoNSGo(t *testing.T) {
 	}
 	for dep := range strings.Lines(string(out)) {
 		dep = strings.TrimSpace(dep)
-		for _, module := range []string{"github.com/nsgo-dev/nsgo", "github.com/nsgo-dev/nsgo-agio", "github.com/yldm-tech/ai-logo"} {
+		for _, module := range []string{"github.com/nsgo-dev/nsgo", "github.com/nsgo-dev/nsgo-agio", "github.com/yldm-ai/ai-logo"} {
 			if dep == module || strings.HasPrefix(dep, module+"/") {
 				t.Errorf("the package imports %s", dep)
 			}

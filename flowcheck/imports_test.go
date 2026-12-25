@@ -19,7 +19,7 @@ func TestThePackageImportsOnlyNSGosCore(t *testing.T) {
 	}
 	core := deps("github.com/nsgo-dev/nsgo/core")
 	for _, dep := range deps(".") {
-		for _, module := range []string{"github.com/nsgo-dev/nsgo", "github.com/nsgo-dev/nsgo-agio", "github.com/yldm-tech/ai-logo"} {
+		for _, module := range []string{"github.com/nsgo-dev/nsgo", "github.com/nsgo-dev/nsgo-agio", "github.com/yldm-ai/ai-logo"} {
 			if (dep == module || strings.HasPrefix(dep, module+"/")) && !slices.Contains(core, dep) {
 				t.Errorf("the package imports %s", dep)
 			}
