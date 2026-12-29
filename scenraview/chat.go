@@ -378,12 +378,13 @@ func composer(cx *core.Scope, a *assistant, ref *core.Ref, onFocus func(), open 
 		}
 	}}
 	stopMode := core.NewMemo(cx, func() bool { return running() && empty() }).Get
+	// Named apart, Stop takes no focus from the Send it replaces, so Enter pressed twice does not stop what it sent.
 	action := core.Dynamic(func(cx *core.Scope) core.Node {
 		if stopMode() {
-			return ui.Button{Text: tr.Stop(), Variant: ui.ButtonDanger, OnPress: stop,
+			return ui.Button{Text: tr.Stop(), Variant: ui.ButtonDanger, OnPress: stop, TestID: "composer-stop",
 				Style: core.Style{CornerRadius: 14, FlexShrink: core.NoShrink}}
 		}
-		return ui.Button{Text: tr.Send(), Variant: ui.ButtonPrimary, Disabled: func() bool { return !canSend() }, OnPress: send,
+		return ui.Button{Text: tr.Send(), Variant: ui.ButtonPrimary, Disabled: func() bool { return !canSend() }, OnPress: send, TestID: "composer-send",
 			Style: core.Style{CornerRadius: 14, FlexShrink: core.NoShrink}}
 	})
 	// Closed, the editor's line centers beside Send; open, Send ends the

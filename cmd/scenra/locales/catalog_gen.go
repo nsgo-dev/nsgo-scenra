@@ -383,33 +383,275 @@ var keyOfText = [numTexts]string{
 	"stopDetail",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("ScenraFileEditViewHomeRecentOpen a folder to start designing, or drop a folder or Scenra file here.Remove from RecentClear RecentShow in FinderShow in FolderCopy PathDrop to openCould not open the folderOnly files on this computer can be openedCheck for Updates…Install Command Line Tool…Move Scenra to the Applications folder and open it from there first.Close TabTabsSettingsApplicationAssistantProvidersGeneralLanguageFollow systemThemeFollow systemLightDarkEnglishConversation titlesTitles a new conversation from its first message with a model service, else with that message's first line.Conversation naming modelChoose conversation naming modelUse first messageTitle languageTitles the naming model gives use this language.Same as interfaceReasoning effortHow long the naming model thinks before titling; less is faster.Model defaultOffLowMediumHighMaxOpenAI-compatibleNo providersAdd providerNew providerProvider namee.g. OpenAI or LocalBase URLAPI keyFrom the everyapi CLI sign-inCustom modelModelsNo models yet; fetch theme.g. gpt-5-miniRemoveFetch modelsFetching…CustomFetchedModel nameDisplay nameModel IDPi's modelspi's models.jsonKept in Scenra's configuration folder, where pi uses these providers in place of this computer's own models.json. pi's login and conversations stay as they are.Provider IDe.g. ollamaAPIModele.g. qwen2.5-coder:7bAdd modelStatisticsSend usage statisticsSends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.AboutVersionWebsiteSource codeReport an issueMIT LicenseBuilt with NSGoDesign apps by talking.Release notesFree and open sourceAccountsUsage limitsNo usage limits have been read yet. They show here once an enabled provider you are signed in to reports them.Test the modelTestTesting…Check for updates automaticallyDownload updates automaticallyNot checked yetlocalecolor modeusage analytics telemetry datarename key endpointupgrade automatic downloadhomepage sitewhat's new historycode repositoryreport problem supportopen source legalWindowHelpOpen RecentClear MenuReopen Closed TabClose WindowShow Next TabShow Previous TabClose Other TabsReveal in FinderShow in ExplorerShow in File ManagerAsk AssistantFind in ConversationStop AgentAgent workingCancelStop and CloseStop and QuitStop the agents still working?Changes made so far stay, but can no longer be undone.",
-	[]uint16{
-		6, 4, 4, 4, 4, 6, 71, 18, 12, 14, 14, 9, 12, 25, 41, 20,
-		28, 68, 9, 4, 8, 11, 9, 9, 7, 8, 13, 5, 13, 5, 4, 7,
-		19, 107, 25, 32, 17, 14, 48, 17, 16, 64, 13, 3, 3, 6, 4, 3,
-		17, 12, 12, 12, 13, 20, 8, 7, 29, 12, 6, 25, 15, 6, 12, 11,
-		6, 7, 10, 12, 8, 11, 16, 160, 11, 11, 3, 5, 21, 9, 10, 21,
-		112, 5, 7, 7, 11, 15, 11, 15, 23, 13, 20, 8, 12, 110, 14, 4,
-		10, 31, 30, 15, 6, 10, 30, 19, 26, 13, 18, 15, 22, 17, 6, 4,
-		11, 10, 17, 12, 13, 17, 16, 16, 16, 20, 13, 20, 10, 13, 6, 14,
-		13, 30, 54,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Scenra
+File
+Edit
+View
+Home
+Recent
+Open a folder to start designing, or drop a folder or Scenra file here.
+Remove from Recent
+Clear Recent
+Show in Finder
+Show in Folder
+Copy Path
+Drop to open
+Could not open the folder
+Only files on this computer can be opened
+Check for Updates…
+Install Command Line Tool…
+Move Scenra to the Applications folder and open it from there first.
+Close Tab
+Tabs
+Settings
+Application
+Assistant
+Providers
+General
+Language
+Follow system
+Theme
+Follow system
+Light
+Dark
+English
+Conversation titles
+Titles a new conversation from its first message with a model service, else with that message's first line.
+Conversation naming model
+Choose conversation naming model
+Use first message
+Title language
+Titles the naming model gives use this language.
+Same as interface
+Reasoning effort
+How long the naming model thinks before titling; less is faster.
+Model default
+Off
+Low
+Medium
+High
+Max
+OpenAI-compatible
+No providers
+Add provider
+New provider
+Provider name
+e.g. OpenAI or Local
+Base URL
+API key
+From the everyapi CLI sign-in
+Custom model
+Models
+No models yet; fetch them
+e.g. gpt-5-mini
+Remove
+Fetch models
+Fetching…
+Custom
+Fetched
+Model name
+Display name
+Model ID
+Pi's models
+pi's models.json
+Kept in Scenra's configuration folder, where pi uses these providers in place of this computer's own models.json. pi's login and conversations stay as they are.
+Provider ID
+e.g. ollama
+API
+Model
+e.g. qwen2.5-coder:7b
+Add model
+Statistics
+Send usage statistics
+Sends how often and how long the app is used, with no charts, messages or personal data, to help improve Scenra.
+About
+Version
+Website
+Source code
+Report an issue
+MIT License
+Built with NSGo
+Design apps by talking.
+Release notes
+Free and open source
+Accounts
+Usage limits
+No usage limits have been read yet. They show here once an enabled provider you are signed in to reports them.
+Test the model
+Test
+Testing…
+Check for updates automatically
+Download updates automatically
+Not checked yet
+locale
+color mode
+usage analytics telemetry data
+rename key endpoint
+upgrade automatic download
+homepage site
+what's new history
+code repository
+report problem support
+open source legal
+Window
+Help
+Open Recent
+Clear Menu
+Reopen Closed Tab
+Close Window
+Show Next Tab
+Show Previous Tab
+Close Other Tabs
+Reveal in Finder
+Show in Explorer
+Show in File Manager
+Ask Assistant
+Find in Conversation
+Stop Agent
+Agent working
+Cancel
+Stop and Close
+Stop and Quit
+Stop the agents still working?
+Changes made so far stay, but can no longer be undone.
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Scenra文件编辑显示首页最近打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。从最近中移除清除最近记录在访达中显示在文件夹中显示复制路径松开以打开无法打开文件夹只能打开这台电脑上的文件检查更新…安装命令行工具…请先将 Scenra 移到“应用程序”文件夹，再从那里打开。关闭标签页标签页设置应用助手提供商通用语言跟随系统主题跟随系统浅色深色简体中文对话命名用模型服务根据第一条消息为新对话命名，未设置时使用该消息的首行。对话命名模型选择对话命名模型使用首条消息标题语言命名模型生成的标题使用此语言。跟随界面语言推理强度命名模型生成标题前的思考程度，越低越快。模型默认关闭低中高最高OpenAI 兼容未添加提供商添加提供商新提供商提供商名称例如 OpenAI 或本地服务Base URLAPI 密钥沿用 everyapi CLI 的登录自定义模型模型尚无模型，点获取模型例如 gpt-5-mini删除获取模型正在获取…自定义自动获取模型名称显示的名称模型 IDpi 的模型设置pi 的 models.json保存在 Scenra 的配置目录中，pi 用这些提供商代替本机自己的 models.json；pi 的登录和对话照旧。提供商 ID如 ollamaAPI 类型模型如 qwen2.5-coder:7b添加模型统计发送使用统计发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。关于版本官网源代码反馈问题MIT 许可证基于 NSGo 构建把应用设计，说出来。更新日志免费开源账户用量限制尚未读取到用量限制。启用并登录提供商账户后，会显示在这里。测试模型测试正在测试…自动检查更新自动下载更新尚未检查语言 界面语言 中文 英文 区域主题 外观 深色 浅色 暗色 亮色 夜间 模式 颜色统计 隐私 数据 使用情况 遥测 分析对话 标题 命名 重命名 模型 密钥 接口版本 更新 升级 自动 下载 检查更新官网 网站 主页更新日志 发布 版本说明 新功能源代码 源码 代码 仓库 开源反馈 问题 错误 报告 建议 支持许可证 许可 协议 开源 版权窗口帮助最近打开清除菜单重新打开关闭的标签页关闭窗口显示下一个标签页显示上一个标签页关闭其他标签页在访达中显示在资源管理器中显示在文件管理器中显示询问助手在对话中查找停止智能体智能体工作中取消停止并关闭停止并退出要停止仍在工作的智能体吗？已做的更改会保留，但无法再撤销。",
-	[]uint16{
-		6, 6, 6, 6, 6, 6, 82, 18, 18, 18, 21, 12, 15, 21, 36, 15,
-		24, 74, 15, 9, 6, 6, 6, 9, 6, 6, 12, 6, 12, 6, 6, 12,
-		12, 96, 18, 24, 18, 12, 45, 18, 12, 60, 12, 6, 3, 3, 3, 6,
-		13, 18, 15, 12, 15, 29, 8, 10, 29, 15, 6, 30, 17, 6, 12, 15,
-		9, 12, 12, 15, 9, 18, 18, 125, 12, 10, 10, 6, 20, 12, 6, 18,
-		103, 6, 6, 6, 9, 12, 13, 18, 30, 12, 12, 6, 12, 87, 12, 6,
-		15, 18, 18, 12, 40, 62, 47, 51, 47, 20, 42, 37, 41, 37, 6, 6,
-		12, 12, 30, 12, 24, 24, 21, 18, 27, 27, 12, 18, 15, 18, 6, 15,
-		15, 39, 48,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Scenra
+文件
+编辑
+显示
+首页
+最近
+打开一个文件夹开始设计，或将文件夹、Scenra 文件拖到这里。
+从最近中移除
+清除最近记录
+在访达中显示
+在文件夹中显示
+复制路径
+松开以打开
+无法打开文件夹
+只能打开这台电脑上的文件
+检查更新…
+安装命令行工具…
+请先将 Scenra 移到“应用程序”文件夹，再从那里打开。
+关闭标签页
+标签页
+设置
+应用
+助手
+提供商
+通用
+语言
+跟随系统
+主题
+跟随系统
+浅色
+深色
+简体中文
+对话命名
+用模型服务根据第一条消息为新对话命名，未设置时使用该消息的首行。
+对话命名模型
+选择对话命名模型
+使用首条消息
+标题语言
+命名模型生成的标题使用此语言。
+跟随界面语言
+推理强度
+命名模型生成标题前的思考程度，越低越快。
+模型默认
+关闭
+低
+中
+高
+最高
+OpenAI 兼容
+未添加提供商
+添加提供商
+新提供商
+提供商名称
+例如 OpenAI 或本地服务
+Base URL
+API 密钥
+沿用 everyapi CLI 的登录
+自定义模型
+模型
+尚无模型，点获取模型
+例如 gpt-5-mini
+删除
+获取模型
+正在获取…
+自定义
+自动获取
+模型名称
+显示的名称
+模型 ID
+pi 的模型设置
+pi 的 models.json
+保存在 Scenra 的配置目录中，pi 用这些提供商代替本机自己的 models.json；pi 的登录和对话照旧。
+提供商 ID
+如 ollama
+API 类型
+模型
+如 qwen2.5-coder:7b
+添加模型
+统计
+发送使用统计
+发送应用的使用次数和时长，不含流程图、消息或个人信息，帮助改进 Scenra。
+关于
+版本
+官网
+源代码
+反馈问题
+MIT 许可证
+基于 NSGo 构建
+把应用设计，说出来。
+更新日志
+免费开源
+账户
+用量限制
+尚未读取到用量限制。启用并登录提供商账户后，会显示在这里。
+测试模型
+测试
+正在测试…
+自动检查更新
+自动下载更新
+尚未检查
+语言 界面语言 中文 英文 区域
+主题 外观 深色 浅色 暗色 亮色 夜间 模式 颜色
+统计 隐私 数据 使用情况 遥测 分析
+对话 标题 命名 重命名 模型 密钥 接口
+版本 更新 升级 自动 下载 检查更新
+官网 网站 主页
+更新日志 发布 版本说明 新功能
+源代码 源码 代码 仓库 开源
+反馈 问题 错误 报告 建议 支持
+许可证 许可 协议 开源 版权
+窗口
+帮助
+最近打开
+清除菜单
+重新打开关闭的标签页
+关闭窗口
+显示下一个标签页
+显示上一个标签页
+关闭其他标签页
+在访达中显示
+在资源管理器中显示
+在文件管理器中显示
+询问助手
+在对话中查找
+停止智能体
+智能体工作中
+取消
+停止并关闭
+停止并退出
+要停止仍在工作的智能体吗？
+已做的更改会保留，但无法再撤销。
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

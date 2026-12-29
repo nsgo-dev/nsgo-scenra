@@ -581,41 +581,425 @@ var keyOfText = [numTexts]string{
 	"copyPath",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("EditedOpen Folder…SaveExport Image…Export Selected Layer…Export Design…Export ImageExport…Format:Quality:Size:ScaledCustomScaleWidthHeightWHpxKeep aspect ratioFile size:Rendering…Open a folder to design an app in its Scenra files, a design or a flow chart each.Choose a file in the sidebar, or ask the assistant to design an app or draw a flow.FilesThe designs and flows of this folder appear here.ExpandSettings…Actual SizeZoom InZoom OutFit to WindowLeft to RightHide Side PanelsHide Component OutlinesWireframe Mode3D Device ShellShow in 3D DeviceBack to CanvasDevice FinishSilverSpace BlackStarlightDeep BlueDevice ModelPhoneTabletLaptopDisplayView AngleHero 3/4FrontLeft 3/4BackAuto RotateReset ViewChoose CanvasDesign LanguageDesign ThemeFollow appLightDarkSavedAssistantNew ChatConversationsDelete ConversationLet's design an app togetherDescribe an app or a process, and the assistant asks what it needs and draws its designs and flows in this folder.To doIn progressDoneBlockedSkippedThis flow has no steps yet. Ask the assistant to draw them.This design is empty. Ask the assistant to draw it.This file could not be openedAsk the Assistant to Fix ItNoteCloses this screenCloses the windowShow What Can Be Tapped and NotesFlowsViewsProjectsScreensNo flows yet.No views yet.No components yet.DesktopPhoneTabletComponentsThe components of this folder's components folder show here together.DefaultVariablesThe variables of this folder's variables.yaml show here.NameLightDarkMessageSendStopJump to latestAttach filesAttachSee the attached files.Reply…Describe an app or a process to design…Interrupt and redirect…Looking for coding agents…No coding agent found. Install a supported one, such as Claude Code, Codex or Grok Build, then look again.Look againThe coding agents are turned off. Turn one on in the agents' settings.Agent SettingsThe assistant replied.The assistant ran into a problem.Show the ConversationDesign a sign-in screen for a mobile appDraw the onboarding flow for new usersDesign a checkout with its payment stepsDelete this conversation?CancelDeletenowStarting the agent…Loading the conversation…ThinkingThinkingMinimalLowMediumHighExtra highMaxUltraStandardFastChoose a modelSearch modelsNo matching results.Looking for models…No models are enabled. Enable them in Settings › Agents.Context windowThinkRunReadEditSearchListToolThoughtWorkedLayersPropertiesNo layersNo selectionKindIDNamePathTextLabelDeviceSizeDirectionStatusClassKeySourceInOutletPanelGlassModeTapBackdropVariantsComponentIconCameraScene cameraSpinLightingShadingSkyGridFloorIsolateHideParamsSeedAnimationAnimation timeSlotTop to BottomResize sidebarResize inspectorResize layersBackRestoreAsk the AssistantReveal in FinderShow in ExplorerShow in File ManagerCopy Path",
-	[]uint16{
-		6, 14, 4, 15, 24, 16, 12, 9, 7, 8, 5, 6, 6, 5, 5, 6,
-		1, 1, 2, 17, 10, 12, 82, 83, 5, 49, 6, 11, 11, 7, 8, 13,
-		13, 16, 23, 14, 15, 17, 14, 13, 6, 11, 9, 9, 12, 5, 6, 6,
-		7, 10, 8, 5, 8, 4, 11, 10, 13, 15, 12, 10, 5, 4, 5, 9,
-		8, 13, 19, 28, 114, 5, 11, 4, 7, 7, 59, 51, 29, 27, 4, 18,
-		17, 33, 5, 5, 8, 7, 13, 13, 18, 7, 5, 6, 10, 69, 7, 9,
-		56, 4, 5, 4, 7, 4, 4, 14, 12, 6, 23, 8, 41, 25, 28, 106,
-		10, 70, 14, 22, 33, 21, 40, 38, 40, 25, 6, 6, 3, 21, 27, 8,
-		8, 7, 3, 6, 4, 10, 3, 5, 8, 4, 14, 13, 20, 21, 58, 14,
-		5, 3, 4, 4, 6, 4, 4, 7, 6, 6, 10, 9, 12, 4, 2, 4,
-		4, 4, 5, 6, 4, 9, 6, 5, 3, 6, 2, 6, 5, 5, 4, 3,
-		8, 8, 9, 4, 6, 12, 4, 8, 7, 3, 4, 5, 7, 4, 6, 4,
-		9, 14, 4, 13, 14, 16, 13, 4, 7, 17, 16, 16, 20, 9,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Edited
+Open Folder…
+Save
+Export Image…
+Export Selected Layer…
+Export Design…
+Export Image
+Export…
+Format:
+Quality:
+Size:
+Scaled
+Custom
+Scale
+Width
+Height
+W
+H
+px
+Keep aspect ratio
+File size:
+Rendering…
+Open a folder to design an app in its Scenra files, a design or a flow chart each.
+Choose a file in the sidebar, or ask the assistant to design an app or draw a flow.
+Files
+The designs and flows of this folder appear here.
+Expand
+Settings…
+Actual Size
+Zoom In
+Zoom Out
+Fit to Window
+Left to Right
+Hide Side Panels
+Hide Component Outlines
+Wireframe Mode
+3D Device Shell
+Show in 3D Device
+Back to Canvas
+Device Finish
+Silver
+Space Black
+Starlight
+Deep Blue
+Device Model
+Phone
+Tablet
+Laptop
+Display
+View Angle
+Hero 3/4
+Front
+Left 3/4
+Back
+Auto Rotate
+Reset View
+Choose Canvas
+Design Language
+Design Theme
+Follow app
+Light
+Dark
+Saved
+Assistant
+New Chat
+Conversations
+Delete Conversation
+Let's design an app together
+Describe an app or a process, and the assistant asks what it needs and draws its designs and flows in this folder.
+To do
+In progress
+Done
+Blocked
+Skipped
+This flow has no steps yet. Ask the assistant to draw them.
+This design is empty. Ask the assistant to draw it.
+This file could not be opened
+Ask the Assistant to Fix It
+Note
+Closes this screen
+Closes the window
+Show What Can Be Tapped and Notes
+Flows
+Views
+Projects
+Screens
+No flows yet.
+No views yet.
+No components yet.
+Desktop
+Phone
+Tablet
+Components
+The components of this folder's components folder show here together.
+Default
+Variables
+The variables of this folder's variables.yaml show here.
+Name
+Light
+Dark
+Message
+Send
+Stop
+Jump to latest
+Attach files
+Attach
+See the attached files.
+Reply…
+Describe an app or a process to design…
+Interrupt and redirect…
+Looking for coding agents…
+No coding agent found. Install a supported one, such as Claude Code, Codex or Grok Build, then look again.
+Look again
+The coding agents are turned off. Turn one on in the agents' settings.
+Agent Settings
+The assistant replied.
+The assistant ran into a problem.
+Show the Conversation
+Design a sign-in screen for a mobile app
+Draw the onboarding flow for new users
+Design a checkout with its payment steps
+Delete this conversation?
+Cancel
+Delete
+now
+Starting the agent…
+Loading the conversation…
+Thinking
+Thinking
+Minimal
+Low
+Medium
+High
+Extra high
+Max
+Ultra
+Standard
+Fast
+Choose a model
+Search models
+No matching results.
+Looking for models…
+No models are enabled. Enable them in Settings › Agents.
+Context window
+Think
+Run
+Read
+Edit
+Search
+List
+Tool
+Thought
+Worked
+Layers
+Properties
+No layers
+No selection
+Kind
+ID
+Name
+Path
+Text
+Label
+Device
+Size
+Direction
+Status
+Class
+Key
+Source
+In
+Outlet
+Panel
+Glass
+Mode
+Tap
+Backdrop
+Variants
+Component
+Icon
+Camera
+Scene camera
+Spin
+Lighting
+Shading
+Sky
+Grid
+Floor
+Isolate
+Hide
+Params
+Seed
+Animation
+Animation time
+Slot
+Top to Bottom
+Resize sidebar
+Resize inspector
+Resize layers
+Back
+Restore
+Ask the Assistant
+Reveal in Finder
+Show in Explorer
+Show in File Manager
+Copy Path
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("已编辑打开文件夹…保存导出图片…导出选中图层…导出设计图…导出图片导出…格式：质量：大小：已缩放自定义尺寸缩放比例宽度高度宽高px保持宽高比文件大小：正在渲染…打开一个文件夹，在其中的 Scenra 文件里设计应用，每个文件是一张设计图或一张流程图。在侧边栏选择一个文件，或让助手设计应用、绘制流程。文件这个文件夹中的设计和流程会出现在这里。展开设置…实际大小放大缩小适合窗口从左到右隐藏两侧面板隐藏组件虚线边框线框模式3D 设备外壳在 3D 设备中展示返回画布机身配色银色深空黑星光金深海蓝设备形态手机平板笔记本显示器视角预设展示视角正面左侧视角背面自动旋转重置视角选择画布设计稿语言设计稿主题跟随应用浅色深色已保存助手新对话对话删除对话一起来设计应用描述一个应用或流程，助手会询问所需的细节，并在这个文件夹中画出它的设计和流程。待办进行中已完成受阻已跳过这个流程还没有步骤，让助手画出来吧。这张设计还是空的，让助手画出来吧。无法打开这个文件让助手修复备注关闭这个界面关闭窗口显示可点击的区域和备注流程子视图项目界面还没有流程。还没有子视图。还没有组件。桌面手机平板组件此文件夹 components 中的组件会在这里一起展示。默认变量此文件夹 variables.yaml 中的变量会在这里展示。名称浅色深色消息发送停止跳到最新添加附件添加请查看附件。回复…描述要设计的应用或流程…中断并重新引导…正在查找编程智能体…没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Grok Build，然后重新查找。重新查找编程智能体都已关闭。请在智能体设置中至少开启一个。智能体设置助手已回复。助手遇到了问题。查看对话为移动应用设计一个登录界面画出新用户的引导流程设计一个结账页面及其支付步骤删除这个对话？取消删除刚刚正在启动智能体…正在加载对话…思考思考中…最低低中高超高最高极致标准快速选择模型搜索模型没有匹配结果。正在查找模型…没有已启用的模型。请在“设置 › 智能体”中启用。上下文窗口思考运行读取编辑搜索列出工具已思考已完成图层属性暂无图层未选中图层类型ID名称路径文本标签设备尺寸方向状态样式键来源嵌入插槽口面板玻璃模式点击背景变体组件图标视角场景视角旋转光照着色天空网格地面仅显示隐藏参数种子动画动画时间插槽从上到下调整侧边栏宽度调整检查器宽度调整图层区域高度返回恢复询问助手在访达中显示在资源管理器中显示在文件管理器中显示复制路径",
-	[]uint16{
-		9, 18, 6, 15, 21, 18, 12, 9, 9, 9, 9, 9, 15, 12, 6, 6,
-		3, 3, 2, 15, 15, 15, 119, 75, 6, 57, 6, 9, 12, 6, 6, 12,
-		12, 18, 24, 12, 15, 22, 12, 12, 6, 9, 9, 9, 12, 6, 6, 9,
-		9, 12, 12, 6, 12, 6, 12, 12, 12, 15, 15, 12, 6, 6, 9, 6,
-		9, 6, 12, 21, 117, 6, 9, 9, 6, 9, 54, 51, 24, 15, 6, 18,
-		12, 33, 6, 9, 6, 6, 18, 21, 18, 6, 6, 6, 6, 63, 6, 6,
-		61, 6, 6, 6, 6, 6, 6, 12, 12, 6, 18, 9, 36, 24, 30, 125,
-		12, 75, 15, 18, 24, 12, 39, 30, 42, 21, 6, 6, 6, 24, 21, 6,
-		12, 6, 3, 3, 3, 6, 6, 6, 6, 6, 12, 12, 21, 21, 71, 15,
-		6, 6, 6, 6, 6, 6, 6, 9, 9, 6, 6, 12, 15, 6, 2, 6,
-		6, 6, 6, 6, 6, 6, 6, 6, 3, 6, 6, 9, 6, 6, 6, 6,
-		6, 6, 6, 6, 6, 12, 6, 6, 6, 6, 6, 6, 9, 6, 6, 6,
-		6, 12, 6, 12, 21, 21, 24, 6, 6, 12, 18, 27, 27, 12,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+已编辑
+打开文件夹…
+保存
+导出图片…
+导出选中图层…
+导出设计图…
+导出图片
+导出…
+格式：
+质量：
+大小：
+已缩放
+自定义尺寸
+缩放比例
+宽度
+高度
+宽
+高
+px
+保持宽高比
+文件大小：
+正在渲染…
+打开一个文件夹，在其中的 Scenra 文件里设计应用，每个文件是一张设计图或一张流程图。
+在侧边栏选择一个文件，或让助手设计应用、绘制流程。
+文件
+这个文件夹中的设计和流程会出现在这里。
+展开
+设置…
+实际大小
+放大
+缩小
+适合窗口
+从左到右
+隐藏两侧面板
+隐藏组件虚线边框
+线框模式
+3D 设备外壳
+在 3D 设备中展示
+返回画布
+机身配色
+银色
+深空黑
+星光金
+深海蓝
+设备形态
+手机
+平板
+笔记本
+显示器
+视角预设
+展示视角
+正面
+左侧视角
+背面
+自动旋转
+重置视角
+选择画布
+设计稿语言
+设计稿主题
+跟随应用
+浅色
+深色
+已保存
+助手
+新对话
+对话
+删除对话
+一起来设计应用
+描述一个应用或流程，助手会询问所需的细节，并在这个文件夹中画出它的设计和流程。
+待办
+进行中
+已完成
+受阻
+已跳过
+这个流程还没有步骤，让助手画出来吧。
+这张设计还是空的，让助手画出来吧。
+无法打开这个文件
+让助手修复
+备注
+关闭这个界面
+关闭窗口
+显示可点击的区域和备注
+流程
+子视图
+项目
+界面
+还没有流程。
+还没有子视图。
+还没有组件。
+桌面
+手机
+平板
+组件
+此文件夹 components 中的组件会在这里一起展示。
+默认
+变量
+此文件夹 variables.yaml 中的变量会在这里展示。
+名称
+浅色
+深色
+消息
+发送
+停止
+跳到最新
+添加附件
+添加
+请查看附件。
+回复…
+描述要设计的应用或流程…
+中断并重新引导…
+正在查找编程智能体…
+没有找到编程智能体。请安装受支持的智能体，如 Claude Code、Codex 或 Grok Build，然后重新查找。
+重新查找
+编程智能体都已关闭。请在智能体设置中至少开启一个。
+智能体设置
+助手已回复。
+助手遇到了问题。
+查看对话
+为移动应用设计一个登录界面
+画出新用户的引导流程
+设计一个结账页面及其支付步骤
+删除这个对话？
+取消
+删除
+刚刚
+正在启动智能体…
+正在加载对话…
+思考
+思考中…
+最低
+低
+中
+高
+超高
+最高
+极致
+标准
+快速
+选择模型
+搜索模型
+没有匹配结果。
+正在查找模型…
+没有已启用的模型。请在“设置 › 智能体”中启用。
+上下文窗口
+思考
+运行
+读取
+编辑
+搜索
+列出
+工具
+已思考
+已完成
+图层
+属性
+暂无图层
+未选中图层
+类型
+ID
+名称
+路径
+文本
+标签
+设备
+尺寸
+方向
+状态
+样式
+键
+来源
+嵌入
+插槽口
+面板
+玻璃
+模式
+点击
+背景
+变体
+组件
+图标
+视角
+场景视角
+旋转
+光照
+着色
+天空
+网格
+地面
+仅显示
+隐藏
+参数
+种子
+动画
+动画时间
+插槽
+从上到下
+调整侧边栏宽度
+调整检查器宽度
+调整图层区域高度
+返回
+恢复
+询问助手
+在访达中显示
+在资源管理器中显示
+在文件管理器中显示
+复制路径
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

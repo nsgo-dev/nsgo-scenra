@@ -28,6 +28,10 @@ windows:
   command_line: true
   path: true
 
+# Ad hoc, as the release has no certificate: unsigned, installed copies would refuse the update and macOS would not load the QuickLook extensions.
+sign:
+  identity: "-"
+
 release:
   github: nsgo-dev/nsgo-scenra
 

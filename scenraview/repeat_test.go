@@ -177,8 +177,8 @@ func TestTiledImageElementBodyAndCanvasDrawing(t *testing.T) {
 		t.Fatalf("len(d.Ops) = %d, want 4", len(d.Ops))
 	}
 	for i, op := range d.Ops {
-		if op.Sampling != core.ImageSamplingNearest {
-			t.Fatalf("op[%d].Sampling = %v, want ImageSamplingNearest", i, op.Sampling)
+		if op.Sampling() != core.ImageSamplingNearest {
+			t.Fatalf("op[%d].Sampling = %v, want ImageSamplingNearest", i, op.Sampling())
 		}
 	}
 	last := d.Ops[3]
@@ -199,8 +199,8 @@ func TestTiledImageElementBodyAndCanvasDrawing(t *testing.T) {
 	}
 	dSmooth := core.NewDrawing(nil)
 	smoothCanvas.Draw(dSmooth, core.Size{Width: 48, Height: 32})
-	if len(dSmooth.Ops) != 3 || dSmooth.Ops[0].Sampling != core.ImageSamplingSmooth {
-		t.Fatalf("smooth repeat=x ops = %d, sampling = %v", len(dSmooth.Ops), dSmooth.Ops[0].Sampling)
+	if len(dSmooth.Ops) != 3 || dSmooth.Ops[0].Sampling() != core.ImageSamplingSmooth {
+		t.Fatalf("smooth repeat=x ops = %d, sampling = %v", len(dSmooth.Ops), dSmooth.Ops[0].Sampling())
 	}
 
 	// Wireframe mode draws wireImage (no image ops), not the tiled bitmap.

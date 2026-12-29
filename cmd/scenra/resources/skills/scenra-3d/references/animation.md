@@ -14,7 +14,7 @@ Event: args:{name:any}, name:s, time:n
 FrameKey: frame:s, time:n
 Key: in:[n], interp:s, out:[n], time:n, value:n
 SoundKey: offset:n, pitch:n, sound:s, time:n, volume:n
-Track: capture:b, colors:[ColorKey], extrapolate:constant|linear|cycle|cycleOffset|pingPong, frames:[FrameKey], keys:[Key], noise:any, property:s, target:s
+Track: capture:b, colors:[ColorKey], cyclesAfter:i, cyclesBefore:i, extrapolate:constant|linear|cycle|cycleOffset|pingPong, extrapolateAfter:constant|linear|cycle|cycleOffset|pingPong, extrapolateBefore:constant|linear|cycle|cycleOffset|pingPong, frames:[FrameKey], keys:[Key], noise:any, property:s, target:s
 TrackNoise: amplitude:n, frequency:n, octaves:i, seed:i
 Example:
 type: animation

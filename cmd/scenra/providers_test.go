@@ -77,10 +77,10 @@ func TestSettingsProvidersAddAndRemove(t *testing.T) {
 		ps := loadSavedProviders(t, app)
 		return len(ps) == 1 && ps[0].Agent == agent.Claude
 	})
-	app.WaitFor("id:remove-provider", 5*time.Second)
+	app.WaitFor("id:remove-provider-"+loadSavedProviders(t, app)[0].ID, 5*time.Second)
 	app.WaitFor("id:settings-close", 5*time.Second)
 	app.WaitFor("text:模型 · 1/1 已启用", 5*time.Second)
-	app.Press("id:remove-provider")
+	app.Press("id:remove-provider-" + loadSavedProviders(t, app)[0].ID)
 	app.WaitUntil(5*time.Second, func() bool { return len(loadSavedProviders(t, app)) == 0 })
 
 	// Add an OpenAI-compatible service and a custom model.
@@ -93,7 +93,7 @@ func TestSettingsProvidersAddAndRemove(t *testing.T) {
 		ps := loadSavedProviders(t, app)
 		return len(ps) == 1 && len(ps[0].Models) == 1
 	})
-	app.Press("id:remove-provider")
+	app.Press("id:remove-provider-" + loadSavedProviders(t, app)[0].ID)
 	app.WaitUntil(5*time.Second, func() bool { return len(loadSavedProviders(t, app)) == 0 })
 
 	// Add EveryAPI preset: no Base URL field and starter gpt-image-2 model.
@@ -108,7 +108,7 @@ func TestSettingsProvidersAddAndRemove(t *testing.T) {
 	if app.Exists("text:Base URL") {
 		t.Fatal("EveryAPI showed a Base URL field")
 	}
-	app.Press("id:remove-provider")
+	app.Press("id:remove-provider-" + loadSavedProviders(t, app)[0].ID)
 	app.WaitUntil(5*time.Second, func() bool { return len(loadSavedProviders(t, app)) == 0 })
 }
 

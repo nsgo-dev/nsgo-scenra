@@ -38,7 +38,7 @@ func (f *flaky) Send(id string, m agio.Message) error {
 }
 
 // startAttaching starts an app as startAssistant does, its backend's sends failing at will, with a folder open and the pastes' cache in a folder of the test's.
-func startAttaching(t *testing.T) (*nsgotest.App, *Editor, *scripted, *flaky) {
+func startAttaching(t *testing.T, opts ...nsgotest.Option) (*nsgotest.App, *Editor, *scripted, *flaky) {
 	cache := t.TempDir()
 	userCacheDir = func() (string, error) { return cache, nil }
 	t.Cleanup(func() { userCacheDir = os.UserCacheDir })
@@ -57,7 +57,7 @@ func startAttaching(t *testing.T) (*nsgotest.App, *Editor, *scripted, *flaky) {
 		e = New(cx, Options{Agents: chatview.Bind(cx, b), Remember: "editor"})
 		srv.Attach(e)
 		return core.View{Style: ui.FillRest, Children: []core.Node{Window{Editor: e}, ui.Toasts{Toaster: e.Toaster()}}}
-	}, nsgotest.Size(1280, 800))
+	}, append([]nsgotest.Option{nsgotest.Size(1280, 800)}, opts...)...)
 	app.WaitUntil(5*time.Second, func() bool { return h.State().Ready() })
 	openPath(t, app, e, t.TempDir())
 	waitComposer(app)
