@@ -21,6 +21,7 @@ Layer: Its field (0..1 from pattern, then levels, mapRange, math, pow, steps, in
  bricks: period:i|v2=[4,8], offset=0.5, gap=0.05, bevel=0.1, jitter=0, output:height|mask|cell|edge=height; gap, bevel of the shorter side
  tiles: period:i|v2=4, offset=0, gap=0.05, bevel=0.1, jitter=0, output:height|mask|cell|edge=height
  planks: period:i|v2=[2,6], gap=0.03, bevel=0.1, jitter=0, output:height|mask|cell|edge=height; rows staggered at random
+ hexes: period:i|v2=[7,4], gap=0.05, bevel=0.1, jitter=0, output:height|mask|cell|edge=height; rows of two staggered hexagons, regular at 1.73 columns a row; gap, bevel of the width
  stripes: period:i|v2=[8,0], wave:sine|triangle|saw|square=sine, width=0.5 (square)
  wave: period:i|v2=8, output:bands|rings=bands, wave:sine|triangle|saw=sine, distortion=0, detail:i=2, angle=0 rad
  checker: period:i|v2=4, scale:i, scaleY:i
@@ -36,7 +37,7 @@ ColorStop: pos:n, color!:s
 Strip: name!:s, height!:i px (power of two >= 64; heights add up to the sheet's), preset:s (or texture), texture:s (*.texture.yaml path), seed:i, scale:n
 Graph: Nodes read each other by name in any order; paint steps paint fields as layers do, in order; height names the field the normal map and occlusion derive from. nodes!:[Node], paint:[Paint], height:s
 Node: A field, shaped as a layer's is, or a vector. name!:s, node!:variant, period:i|v2, octaves:i, lacunarity,gain:n, seed:i, metric:s, smoothness,offset,gap,bevel,jitter:n, count:i, length,width,angle:n, wave:s, distortion:n, detail,scale,scaleY:i, weights:[n], bias:n, warp:s, warpAmount:n, levels:v2, mapRange:v4, mapClamp:b, mapInterp,math:s, mathValue:n, mathWith:s, pow:n, steps:i, invert:b
- noise|fbm|voronoi|bricks|tiles|planks|stripes|gradient|scratches|weave|sum|product|perlin|musgrave|ridged|hetero_terrain|wave|checker|linear_gradient|spherical_gradient|diagonal_gradient|cells: a layer pattern and its keys; vector replaces its UV
+ noise|fbm|voronoi|bricks|tiles|planks|stripes|gradient|scratches|weave|sum|product|perlin|musgrave|ridged|hetero_terrain|wave|checker|linear_gradient|spherical_gradient|diagonal_gradient|hexes|cells: a layer pattern and its keys; vector replaces its UV
  height|slope|curvature|cavity: of!:[s]; map of one field over the flat tile
  uv: texture UV
  position|normal: space:object|world=object

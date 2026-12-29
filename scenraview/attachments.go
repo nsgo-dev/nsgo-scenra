@@ -220,23 +220,19 @@ func discard(files []attachment) {
 // chips shows the files waiting, each with a thumbnail when it is an image, its name, its size and a way to remove it.
 func (p *pending) chips(cx *core.Scope) core.Node {
 	tr := locales.For(cx)
-	return core.Dynamic(func(cx *core.Scope) core.Node {
-		files := p.files.Get()
-		if len(files) == 0 {
-			return core.Group(nil)
+	// Each file's chip is its own, so removing one leaves the focus on none of the others.
+	chips := core.Each(p.files.Get, func(f attachment) string { return f.path }, func(cx *core.Scope, item func() attachment, _ func() int) core.Node {
+		f := core.Untracked(cx, item)
+		chip := chat.Attachment{Label: f.name, Detail: fileSize(f.size), RemoveLabel: tr.RemoveAttachment(f.name), OnRemove: func() { p.remove(f.path) }}
+		if f.image {
+			// NSGo loads and caches the file off the UI's goroutine, so the app holds none of its bytes.
+			chip.Image = core.ImageSource{URI: f.path}
 		}
-		nodes := make([]core.Node, len(files))
-		for i, f := range files {
-			path := f.path
-			chip := chat.Attachment{Label: f.name, Detail: fileSize(f.size), RemoveLabel: tr.RemoveAttachment(f.name), OnRemove: func() { p.remove(path) }}
-			if f.image {
-				// NSGo loads and caches the file off the UI's goroutine, so the app holds none of its bytes.
-				chip.Image = core.ImageSource{URI: path}
-			}
-			nodes[i] = core.View{TestID: "attachment-" + f.name, Style: core.Style{MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}, Children: []core.Node{chip}}
-		}
-		return core.View{TestID: "attachments", Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 6, MinWidth: core.Pt(0)}, Children: nodes}
+		return core.View{TestID: "attachment-" + f.name, Style: core.Style{MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)}, Children: []core.Node{chip}}
 	})
+	return core.Show{When: func() bool { return len(p.files.Get()) > 0 }, Then: func(*core.Scope) core.Node {
+		return core.View{TestID: "attachments", Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 6, MinWidth: core.Pt(0)}, Children: []core.Node{chips}}
+	}}
 }
 
 // droppable makes card take files dropped on it into the composer, lit while they are dragged over it.

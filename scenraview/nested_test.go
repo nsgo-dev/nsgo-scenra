@@ -27,7 +27,7 @@ func TestTheSidebarSwitchesToANestedProject(t *testing.T) {
 	app.WaitFor("design >> text:Go", 5*time.Second)
 	app.WaitFor("id:tab-screens-mobile", time.Second)
 	// Both platforms are phones, so the tabs go by their folders.
-	app.Find("id:sidebar-tabs >> label:mobile")
+	app.Find("id:sidebar-tabs >> role:tab mobile")
 	if e.inside(filepath.Join(dir, "mobile", "x.scenra")) {
 		t.Fatal("a file of the nested project is in its parent's")
 	}
@@ -84,7 +84,7 @@ func TestAFolderThatOnlySharesOpensOnItsScreens(t *testing.T) {
 	// The platforms go by their devices, and the shared kinds by theirs.
 	tr := locales.For(e.cx)
 	for _, label := range []string{tr.DesktopScreens(), tr.PhoneScreens(), tr.Views(), tr.Components()} {
-		app.WaitFor("id:sidebar-tabs >> label:"+label, 5*time.Second)
+		app.WaitFor("id:sidebar-tabs >> role:tab "+label, 5*time.Second)
 	}
 	app.WaitFor("id:files >> label:main", 5*time.Second)
 	app.Press("id:files >> label:main")

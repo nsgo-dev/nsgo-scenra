@@ -814,13 +814,16 @@ func (p *prefsStore) modelsOn(pr modelProvider) []bool {
 // conversations.
 func (p *prefsStore) removeProviderButton(cx *core.Scope) core.Node {
 	tr := locales.For(cx)
-	return ui.Button{Text: tr.RemoveProvider(), Icon: lucide.Trash, Variant: ui.ButtonSecondary, TestID: "remove-provider", OnPress: func() {
-		pr, ok := p.providerPage()
-		if !ok {
-			return
+	// Each provider's button is named by it, so the focus does not go on to the next one's, which Enter pressed again would remove too.
+	return core.Each(func() []modelProvider {
+		if pr, ok := p.providerPage(); ok {
+			return []modelProvider{pr}
 		}
-		p.removeProvider(pr)
-	}}
+		return nil
+	}, func(pr modelProvider) string { return pr.ID }, func(cx *core.Scope, item func() modelProvider, _ func() int) core.Node {
+		return ui.Button{Text: tr.RemoveProvider(), Icon: lucide.Trash, Variant: ui.ButtonSecondary, TestID: "remove-provider-" + core.Untracked(cx, item).ID,
+			OnPress: func() { p.removeProvider(item()) }}
+	})
 }
 
 // providerGroups are a service's or the built-in agent's connection and

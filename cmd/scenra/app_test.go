@@ -189,7 +189,7 @@ func TestSettingsRemoveAgentProvider(t *testing.T) {
 	app.Press("id:settings-nav-provider:claude")
 	// The agent's models load before it is removed.
 	app.WaitFor("text:Models · 1/1 enabled", 5*time.Second)
-	app.Press("id:remove-provider")
+	app.Press("id:remove-provider-claude")
 	app.WaitUntil(5*time.Second, func() bool { v, _ := app.Storage().GetItem(keyProviders); return v == "[]" })
 	app.WaitFor("id:settings >> text:No providers", 5*time.Second)
 }
@@ -238,7 +238,7 @@ func TestSettingsShowTheAccountsLimits(t *testing.T) {
 	app.WaitFor("id:settings >> id:quota-codex", 5*time.Second)
 	// Removing Claude hides its quota while keeping Codex's.
 	app.Press("id:settings-nav-provider:claude")
-	app.Press("id:remove-provider")
+	app.Press("id:remove-provider-claude")
 	app.Press("id:settings-nav-accounts")
 	app.WaitUntil(5*time.Second, func() bool { return !app.Exists("id:settings >> id:quota-claude") })
 	app.WaitFor("id:settings >> id:quota-codex", 5*time.Second)

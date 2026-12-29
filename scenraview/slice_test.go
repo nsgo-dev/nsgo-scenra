@@ -155,8 +155,8 @@ func TestNineSliceElementBodyAndCanvasDrawing(t *testing.T) {
 		t.Fatalf("len(d.Ops) = %d, want 9", len(d.Ops))
 	}
 	for i, op := range d.Ops {
-		if op.Sampling != core.ImageSamplingNearest {
-			t.Fatalf("op[%d].Sampling = %v, want ImageSamplingNearest", i, op.Sampling)
+		if op.Sampling() != core.ImageSamplingNearest {
+			t.Fatalf("op[%d].Sampling = %v, want ImageSamplingNearest", i, op.Sampling())
 		}
 	}
 	// Last DrawImageFrom op is bottom-right corner at (84, 44, 16, 16).
@@ -178,8 +178,8 @@ func TestNineSliceElementBodyAndCanvasDrawing(t *testing.T) {
 	}
 	dSmooth := core.NewDrawing(nil)
 	smoothCanvas.Draw(dSmooth, core.Size{Width: 80, Height: 40})
-	if len(dSmooth.Ops) != 9 || dSmooth.Ops[0].Sampling != core.ImageSamplingSmooth {
-		t.Fatalf("smooth drawing ops = %d, sampling = %v", len(dSmooth.Ops), dSmooth.Ops[0].Sampling)
+	if len(dSmooth.Ops) != 9 || dSmooth.Ops[0].Sampling() != core.ImageSamplingSmooth {
+		t.Fatalf("smooth drawing ops = %d, sampling = %v", len(dSmooth.Ops), dSmooth.Ops[0].Sampling())
 	}
 
 	// Wireframe mode draws wireImage (no image ops), not the 9-slice bitmap.
