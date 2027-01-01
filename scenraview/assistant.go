@@ -452,7 +452,7 @@ func (a *assistant) setFocused(on bool) {
 	if on == a.focused.GetUntracked() {
 		return
 	}
-	a.cx.AnimateLayout(openLayout)
+	a.card.AnimateLayout(openLayout)
 	a.focused.Set(on)
 }
 

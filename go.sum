@@ -85,6 +85,8 @@ github.com/nsgo-dev/nsgo v0.7.1-nightly.20261222.0.20261223032243-0d43b84ea3bb h
 github.com/nsgo-dev/nsgo v0.7.1-nightly.20261222.0.20261223032243-0d43b84ea3bb/go.mod h1:1GRfBz0tEweLxrjlgxDdLXTULEql9TQWnRDr7R0HbXY=
 github.com/nsgo-dev/nsgo v0.8.0 h1:dUFJDvkKytMmQjH/sy3ef6+VFCi/T0F8J/ID4qN+3ww=
 github.com/nsgo-dev/nsgo v0.8.0/go.mod h1:fO9Hctbnex4V7bXeKrV0r/VJHnMIovZFUjVlINpok6c=
+github.com/nsgo-dev/nsgo v0.8.1-nightly.20270101.0.20270101055557-71f20f5934ef h1:S/TKVrC+MLZUjsGAj8LQzBt8OUaxDkshdp9tTpyKXUs=
+github.com/nsgo-dev/nsgo v0.8.1-nightly.20270101.0.20270101055557-71f20f5934ef/go.mod h1:fO9Hctbnex4V7bXeKrV0r/VJHnMIovZFUjVlINpok6c=
 github.com/nsgo-dev/nsgo-agio v0.5.2-0.20261225010536-461d2b3fe8c1 h1:6rNqsGZIPwc6gB/oT6SEXhTxkVsizmrMXRwOMuY+ktY=
 github.com/nsgo-dev/nsgo-agio v0.5.2-0.20261225010536-461d2b3fe8c1/go.mod h1:IgUWxi87zi+OC8j4ReUpA/bKaET9eUV7qmdSbwrlwcw=
 github.com/nsgo-dev/nsgo-agio v0.5.2-0.20261229080042-ef1f04e1f526 h1:iLvuC/tSIMIXO1AZsFAO0O6wYaHeGFgSpjLk4LyyV08=
