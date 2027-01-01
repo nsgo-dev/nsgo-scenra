@@ -1016,3 +1016,60 @@ func TestAssistantPopoversKeepComposerExpanded(t *testing.T) {
 		t.Fatal("reopening after workspace click showed a stale effort popover")
 	}
 }
+
+// TestAssistantOpensAndClosesSmoothly follows the docked conversation and composer as they open and close: halfway, both are between their ends, and the composer keeps to the foot of the card under the conversation.
+func TestAssistantOpensAndClosesSmoothly(t *testing.T) {
+	app, e, _ := startAssistant(t, nsgotest.ManualFrames())
+	openPath(t, app, e, t.TempDir())
+	waitComposer(app)
+	app.Advance(time.Second)
+	// shown is where the view id is drawn in the window. The conversation cannot be found once its layout has no height, though it still shows while it closes, so the view found last stands for it.
+	found := map[string]*nsgotest.View{}
+	shown := func(id string) core.Bounds {
+		if views := app.Query(id); len(views) > 0 {
+			found[id] = views[0]
+		}
+		v := found[id]
+		if v == nil {
+			return core.Bounds{}
+		}
+		b := v.ShownFrame
+		for p := v.Parent; p != nil; p = p.Parent {
+			b.Origin.X += p.ShownFrame.Origin.X
+			b.Origin.Y += p.ShownFrame.Origin.Y
+		}
+		return b
+	}
+	bottom := func(b core.Bounds) core.Points { return b.Origin.Y + b.Size.Height }
+	near := func(a, b core.Points) bool { return max(a-b, b-a) <= 1 }
+	between := func(v, a, b core.Points) bool { return v > min(a, b)+1 && v < max(a, b)-1 }
+	foot := bottom(shown("id:assistant"))
+	for _, step := range []struct {
+		name   string
+		change func()
+		open   bool
+	}{{"opening", e.a.focus, true}, {"closing", e.a.collapse, false}} {
+		card, chat, composer := shown("id:assistant"), shown("id:assistant-chat"), shown("id:composer")
+		app.Post(step.change)
+		app.Settle()
+		app.Advance(openLayout.Update.Duration / 2)
+		midCard, midChat, midComposer := shown("id:assistant"), shown("id:assistant-chat"), shown("id:composer")
+		app.Advance(time.Second)
+		endCard, endChat, endComposer := shown("id:assistant"), shown("id:assistant-chat"), shown("id:composer")
+		if chatOpen(app) != step.open {
+			t.Fatalf("%s left the conversation open: %v", step.name, !step.open)
+		}
+		if !between(midCard.Size.Width, card.Size.Width, endCard.Size.Width) || !between(midCard.Origin.Y, card.Origin.Y, endCard.Origin.Y) {
+			t.Errorf("halfway %s, the card is at %v, from %v to %v", step.name, midCard, card, endCard)
+		}
+		if !between(midChat.Size.Height, chat.Size.Height, endChat.Size.Height) {
+			t.Errorf("halfway %s, the conversation is at %v, from %v to %v", step.name, midChat, chat, endChat)
+		}
+		if !between(midComposer.Size.Width, composer.Size.Width, endComposer.Size.Width) || !between(midComposer.Origin.Y, composer.Origin.Y, endComposer.Origin.Y) {
+			t.Errorf("halfway %s, the composer is at %v, from %v to %v", step.name, midComposer, composer, endComposer)
+		}
+		if !near(bottom(midCard), foot) || !near(bottom(midComposer), foot-12) || bottom(midChat) > midComposer.Origin.Y {
+			t.Errorf("halfway %s, the card %v, conversation %v and composer %v come apart from the foot at %v", step.name, midCard, midChat, midComposer, foot)
+		}
+	}
+}
