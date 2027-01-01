@@ -32,6 +32,10 @@ windows:
 sign:
   identity: "-"
 
+# Kiln's internal/scene/sceneimport/LICENSE says in its own words that the package is under the Apache License 2.0, as all of Kiln is, which the license check does not recognize.
+licenses:
+  allow: [github.com/nsgo-dev/headless-kiln/apps/kiln]
+
 release:
   github: nsgo-dev/nsgo-scenra
 
